@@ -18,12 +18,19 @@ export function cleanNote(value) {
 }
 
 // The record to create, or { error } when there is nothing to send.
-export function notePayload({ message, category = "other", language = "ar", screen = "settings", version = "" } = {}) {
+// `attachment` (AUDIT.md A-07): the recent errors the person chose to attach;
+// appended after their words, cut to fit NOTE_MAX, never cutting their words.
+export const NOTE_ATTACHMENT_HEADER = "--- recent errors on this device ---";
+
+export function notePayload({ message, category = "other", language = "ar", screen = "settings", version = "", attachment = "" } = {}) {
   const clean = cleanNote(message);
   if (Array.from(clean).length < NOTE_MIN) return { error: "noteTooShort" };
+  const extra = String(attachment || "").trim();
+  const room = NOTE_MAX - Array.from(clean).length - NOTE_ATTACHMENT_HEADER.length - 3;
+  const body = extra && room > 20 ? `${clean}\n\n${NOTE_ATTACHMENT_HEADER}\n${Array.from(extra).slice(0, room).join("")}` : clean;
   return {
     record: {
-      message: clean,
+      message: body,
       category: NOTE_CATEGORIES.includes(category) ? category : "other",
       language: language === "en" ? "en" : "ar",
       screen: String(screen || "settings").slice(0, 40),

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bug, Check, Lightbulb, Loader2, MessageSquareText, Send, UserPlus, X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { NOTE_CATEGORIES, NOTE_MAX, cleanNote, noteErrorKey, notePayload } from "@/lib/feedbackNote";
+import { formatErrors, readErrors } from "@/lib/errorLog";
 
 const CATEGORY_ICONS = { bug: Bug, idea: Lightbulb, other: MessageSquareText };
 
@@ -15,6 +16,9 @@ export default function FeedbackSheet({ language, isDemo = false, onSend, onCrea
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const input = useRef(null);
+  // AUDIT.md A-07: recent errors on this device, attached only if the person ticks the box.
+  const [errors] = useState(() => { try { return readErrors(window.sessionStorage); } catch { return []; } });
+  const [attach, setAttach] = useState(false);
   useEffect(() => {
     const onKey = (event) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -24,7 +28,7 @@ export default function FeedbackSheet({ language, isDemo = false, onSend, onCrea
 
   const send = async (event) => {
     event.preventDefault();
-    const { record, error: problem } = notePayload({ message, category, language, screen: "settings" });
+    const { record, error: problem } = notePayload({ message, category, language, screen: "settings", attachment: attach ? formatErrors(errors) : "" });
     if (problem) { setError(t(language, problem)); input.current?.focus(); return; }
     setSending(true);
     setError("");
@@ -77,6 +81,15 @@ export default function FeedbackSheet({ language, isDemo = false, onSend, onCrea
               <textarea ref={input} name="feedback-message" rows={5} maxLength={NOTE_MAX} value={message} onChange={(event) => { setMessage(event.target.value); if (error) setError(""); }} placeholder={t(language, "noteMessagePlaceholder")} />
               <small className="note-count" dir="ltr" aria-live="off">{length}/{NOTE_MAX}</small>
             </label>
+            {errors.length > 0 && (
+              <div className="note-attach">
+                <label className="note-attach-toggle">
+                  <input type="checkbox" name="feedback-attach-errors" checked={attach} onChange={(event) => setAttach(event.target.checked)} />
+                  <span>{t(language, "noteAttachErrors")} ({errors.length})</span>
+                </label>
+                {attach && <pre className="note-attach-preview" dir="ltr" aria-label={t(language, "noteAttachPreview")}>{formatErrors(errors)}</pre>}
+              </div>
+            )}
             <p className="note-sheet-privacy">{t(language, "notePrivacy")}</p>
             {error && <p className="gap-sheet-error" role="alert">{error}</p>}
             <button type="submit" className="planner-primary" disabled={sending}>

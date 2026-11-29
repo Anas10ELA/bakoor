@@ -5,7 +5,7 @@
 import { memoryScope } from "./planOutbox.js";
 
 export const LOCATION_DEVICE_KEYS = ["bakoor-prayer-cache-v1", "bakoor-city-zone-v1"];
-export const SESSION_KEYS = ["bakoor-zaid-chat-v1"];
+export const SESSION_KEYS = ["bakoor-zaid-chat-v1", "bakoor-error-log-v1"];
 
 function keysOf(storage) {
   const keys = [];
