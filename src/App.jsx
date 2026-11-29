@@ -11,6 +11,7 @@ import { collectAccountExport, downloadJson, exportFileName, exportRecordCount }
 import { OfflineError, clearOfflineSnapshot, looksOffline, readOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offlineSnapshot";
 import { ZAID_SCHEMA } from "@/lib/zaid";
 import { clearPending, readBlueprintHash, readPending, savePending } from "@/lib/blueprint";
+import { clearAccountDevice, pendingChangeKeys } from "@/lib/signOut";
 
 function deviceStorage() {
   try { return window.localStorage; } catch { return null; }
@@ -257,9 +258,12 @@ export default function App() {
 
   // Keep the on-device copy current with what the account shows (only real
   // data loaded from the server, never the demo, never while offline).
+  // Once sign-out has started, a save still waiting here must not write the
+  // account's copy back after it was cleared (AUDIT.md A-02).
+  const signingOut = useRef(false);
   useEffect(() => {
     if (isDemo || !user?.id || !dataReady || offlineSince) return undefined;
-    const timer = window.setTimeout(() => saveOfflineSnapshot(deviceStorage(), user, dataState), 800);
+    const timer = window.setTimeout(() => { if (!signingOut.current) saveOfflineSnapshot(deviceStorage(), user, dataState); }, 800);
     return () => window.clearTimeout(timer);
   }, [dataState, dataReady, isDemo, offlineSince, user]);
 
@@ -412,8 +416,15 @@ export default function App() {
       setDataReady(false);
       return;
     }
-    // Signing out removes the account copy kept on this device.
-    clearOfflineSnapshot(deviceStorage());
+    // Signing out removes the account's data kept on this device (privacy.html):
+    // the offline copy, unsent changes, the focus session and the city. Unsent
+    // changes would be lost, so the person decides first.
+    const store = deviceStorage();
+    const pending = pendingChangeKeys(store, user?.id).length;
+    if (pending && !window.confirm(t(language, "signOutPendingConfirm"))) return;
+    signingOut.current = true;
+    clearOfflineSnapshot(store);
+    clearAccountDevice(store, user?.id, (() => { try { return window.sessionStorage; } catch { return null; } })());
     base44.auth.logout(window.location.origin);
   };
 

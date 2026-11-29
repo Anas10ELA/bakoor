@@ -2524,6 +2524,24 @@ export default function Dashboard({
     });
   };
 
+  // AUDIT.md A-18: leaving «بصمة يومك» through the header or the bottom tabs
+  // with an unsaved location asks first (the screen registers the check).
+  const fingerprintGuard = useRef(null);
+  const leaveBypass = useRef(false);
+  const guardFingerprintLeave = (event) => {
+    if (leaveBypass.current) { leaveBypass.current = false; return; }
+    if (workspaceView !== "fingerprint" || !fingerprintGuard.current) return;
+    const button = event.target.closest("button");
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    Promise.resolve(fingerprintGuard.current()).then((leave) => {
+      if (!leave) return;
+      leaveBypass.current = true;
+      button.click();
+    });
+  };
+
   const saveFingerprint = async (payload) => {
     fingerprintPrompted.current = true;
     // The very first profile is followed by the one-time welcome (sleep goal
@@ -3090,7 +3108,7 @@ export default function Dashboard({
   return (
     <div className={`planner-app ${workspaceView === "now" ? "is-now" : workspaceView === "planner" ? "is-planning" : ""}`} dir={isArabic ? "rtl" : "ltr"}>
       <header className="planner-topbar">
-        <button type="button" className="brand-home" onClick={openNow} aria-label={t(language, "goHome")}><BakoorLogo language={language} /></button>
+        <button type="button" className="brand-home" onClickCapture={guardFingerprintLeave} onClick={openNow} aria-label={t(language, "goHome")}><BakoorLogo language={language} /></button>
         <div className="planner-date">
           {workspaceView === "now" ? <Focus size={18} /> : workspaceView === "planner" ? <CalendarDays size={18} /> : workspaceView === "habits" ? <Repeat2 size={18} /> : workspaceView === "sleep" ? <BedDouble size={18} /> : workspaceView === "settings" ? <SettingsIcon size={18} /> : <Fingerprint size={18} />}
           <span><strong>{t(language, workspaceView === "now" ? "navNow" : workspaceView === "planner" ? (planningDate === todayDate ? "todayPath" : "tomorrowPath") : workspaceView === "habits" ? "navHabits" : workspaceView === "sleep" ? "navSleep" : workspaceView === "settings" ? "settingsTitle" : ["welcome", "quickstart"].includes(workspaceView) ? "welcomeKicker" : "fingerprintShort")}</strong><small>{["now", "planner"].includes(workspaceView) ? formatDate(language, planningDate) : workspaceView === "habits" ? t(language, "weeklyContinuity") : workspaceView === "sleep" ? t(language, "sleepKicker") : workspaceView === "settings" ? t(language, "settingsKicker") : t(language, "fingerprintKicker")}</small></span>
@@ -3103,7 +3121,7 @@ export default function Dashboard({
       </header>
 
       {isDemo && <div className="planner-demo-banner">{t(language, isShowcase ? "showcaseBanner" : "demoBanner")}</div>}
-      <nav className="workspace-nav" aria-label={t(language, "planningSession")}>
+      <nav className="workspace-nav" aria-label={t(language, "planningSession")} onClickCapture={guardFingerprintLeave}>
         <button type="button" data-view="now" className={workspaceView === "now" ? "active" : ""} aria-current={workspaceView === "now" ? "page" : undefined} onClick={openNow}><span className="nav-icon"><Focus size={22} aria-hidden="true" /></span><span className="nav-label">{t(language, "navNow")}</span></button>
         <button type="button" data-view="planner" className={workspaceView === "planner" ? "active" : ""} aria-current={workspaceView === "planner" ? "page" : undefined} onClick={() => setWorkspaceView("planner")}><span className="nav-icon"><CalendarDays size={22} aria-hidden="true" /></span><span className="nav-label">{t(language, "navDayShort")}</span></button>
         <button type="button" data-view="habits" className={workspaceView === "habits" ? "active" : ""} aria-current={workspaceView === "habits" ? "page" : undefined} onClick={() => setWorkspaceView("habits")}><span className="nav-icon"><Repeat2 size={22} aria-hidden="true" /></span><span className="nav-label">{t(language, "navHabitsShort")}</span></button>
@@ -3226,6 +3244,8 @@ export default function Dashboard({
           asrSchool={asrSchool}
           onAsrSchoolChange={changeAsrSchool}
           onSave={saveFingerprint}
+          onSaveLocation={async (changes) => { await savePreference(changes); setMessage(t(language, "locationSavedNote")); }}
+          registerLeaveGuard={(guard) => { fingerprintGuard.current = guard; }}
           onOpenPlanner={openPlanner}
         />
       ) : workspaceView === "quickstart" ? (

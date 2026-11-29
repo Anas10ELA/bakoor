@@ -25,6 +25,7 @@ import { t } from "@/lib/i18n";
 import { prayerMethods, validPrayerMethod } from "@/lib/prayerMethods";
 import { locationPermissionState, requestDeviceLocation, validCoordinates } from "@/lib/geolocation";
 import { logSaveError } from "@/lib/saveError";
+import { LOCATION_KEYS, locationChanged } from "@/lib/locationEdit";
 import { guessRegion, methodForCountry } from "@/lib/regionDefaults";
 
 const DEFAULT_PROFILE = {
@@ -128,7 +129,7 @@ function ReservationRow({ icon: Icon, title, enabled, time, duration, language, 
   );
 }
 
-export default function DayFingerprint({ preference, language, prayerTimes = {}, latitudeRule = null, onLatitudeRuleChange, asrSchool = 0, onAsrSchoolChange, onSave, onOpenPlanner }) {
+export default function DayFingerprint({ preference, language, prayerTimes = {}, latitudeRule = null, onLatitudeRuleChange, asrSchool = 0, onAsrSchoolChange, onSave, onSaveLocation = null, registerLeaveGuard = null, onOpenPlanner }) {
   const [step, setStep] = useState(1);
   // A new profile starts from the device's region (time zone): country, city
   // and the usual calculation method there, so most people only confirm.
@@ -191,6 +192,39 @@ export default function DayFingerprint({ preference, language, prayerTimes = {},
   const BackIcon = isArabic ? ArrowRight : ArrowLeft;
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const [savingLocation, setSavingLocation] = useState(false);
+  const locationDirty = Boolean(onSaveLocation) && locationChanged(form, preference, DEFAULT_PROFILE);
+  const saveLocation = async () => {
+    if (!usesDevice && (!String(form.city || "").trim() || !String(form.country || "").trim())) { setError(t(language, "locationNeedCity")); return false; }
+    if (!validPrayerMethod(form.calculation_method)) { setError(t(language, "prayerMethodRequired")); return false; }
+    setSavingLocation(true);
+    setError("");
+    setErrorDetail("");
+    try {
+      await onSaveLocation(Object.fromEntries(LOCATION_KEYS
+        .filter((key) => !(["latitude", "longitude"].includes(key) && !validCoordinates(form.latitude, form.longitude)))
+        .map((key) => [key, typeof form[key] === "string" ? form[key].trim() : form[key]])));
+      return true;
+    } catch (issue) {
+      const info = logSaveError("location save", issue, LOCATION_KEYS);
+      setError(info.offline ? info.message : t(language, "fingerprintSaveError"));
+      setErrorDetail(info.offline ? "" : info.detail);
+      return false;
+    } finally {
+      setSavingLocation(false);
+    }
+  };
+  // Leaving with a changed, unsaved location: «موافق» saves it and goes on,
+  // «إلغاء» stays here. Used by «عرض مسار اليوم» and by the bottom tabs.
+  const confirmLeave = async () => {
+    if (!locationDirty) return true;
+    if (!window.confirm(t(language, "fingerprintLeaveConfirm"))) return false;
+    return saveLocation();
+  };
+  useEffect(() => {
+    registerLeaveGuard?.(locationDirty ? confirmLeave : null);
+    return () => registerLeaveGuard?.(null);
+  });
   // The day may end after midnight (up to 06:00): 14:00 → 02:00 is 12 hours.
   const dayMinutes = dayLengthMinutes(form.day_start_time, form.day_end_time);
   const fixedMinutes = useMemo(() => {
@@ -256,7 +290,7 @@ export default function DayFingerprint({ preference, language, prayerTimes = {},
           <p>{t(language, "fingerprintDescription")}</p>
         </div>
         {preference?.onboarding_complete && (
-          <button className="planner-secondary" type="button" onClick={onOpenPlanner}>
+          <button className="planner-secondary" type="button" onClick={async () => { if (await confirmLeave()) onOpenPlanner(); }}>
             <CalendarClock size={18} />{t(language, "openDayPath")}
           </button>
         )}
@@ -293,6 +327,12 @@ export default function DayFingerprint({ preference, language, prayerTimes = {},
                   <label className="planner-field"><span>{t(language, "fingerprintCountry")}</span><input value={form.country} onChange={(event) => { const country = event.target.value; setForm((current) => ({ ...current, country, ...(methodChosen ? {} : { calculation_method: methodForCountry(country) }) })); }} /></label>
                   {detected.place && form.city === detected.place.city && form.country === detected.place.country && <small className="fingerprint-detected-hint" role="status" style={{ gridColumn: "1 / -1", opacity: 0.8 }}>{t(language, "locationDetectedHint")}</small>}
                   </>}
+                  {locationDirty && (
+                    <div className="fingerprint-save-location" style={{ gridColumn: "1 / -1" }}>
+                      <button type="button" className="planner-primary" onClick={saveLocation} disabled={savingLocation}>{savingLocation ? <Loader2 size={16} className="spin" /> : <MapPin size={16} />}{t(language, "fingerprintSaveLocation")}</button>
+                      <small>{t(language, "fingerprintSaveLocationHint")}</small>
+                    </div>
+                  )}
                   <label className="planner-field"><span>{t(language, "prayerMethodLabel")}</span><select value={form.calculation_method} onChange={(event) => { setMethodChosen(true); update("calculation_method", event.target.value === "" ? "" : Number(event.target.value)); }}>
                     <option value="">{t(language, "prayerMethodRequired")}</option>
                     {prayerMethods.map(([id, en, ar]) => <option key={id} value={id}>{isArabic ? ar : en}</option>)}
