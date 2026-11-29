@@ -28,6 +28,7 @@ import { buildHabitResultPayload, canUpdateHabitResult, clearedHabitResult, habi
 import { habitWeekDots, habitWeekResult, missedYesterday, weeklyStats } from "@/lib/habitStats";
 import ActionMenu from "@/components/ActionMenu";
 import SheetFallback from "@/components/SheetFallback";
+import SectionBoundary from "@/components/SectionBoundary";
 import { localizeTitle, t } from "@/lib/i18n";
 import { availableLibraryItems, habitFromLibrary } from "@/lib/habitLibrary";
 
@@ -392,6 +393,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
         </button>
       )}
       {zaidOpen && zaidReady && (
+        <SectionBoundary sheet language={language} onClose={() => setZaidOpen(false)}>
         <Suspense fallback={<SheetFallback language={language} />}>
         <ZaidSheet
           language={language}
@@ -408,6 +410,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
           onClose={() => setZaidOpen(false)}
         />
         </Suspense>
+        </SectionBoundary>
       )}
       {habits.length > 0 && (
         <div className="gap-sheet-durations habits-views" role="tablist" aria-label={t(language, "habitsTitle")}>
@@ -420,6 +423,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
       {editingHabit && <HabitComposer key={editingHabit.id} language={language} habit={editingHabit} onAdd={(changes) => onUpdateHabit(editingHabit.id, changes)} onClose={() => setEditingHabit(null)} />}
 
       {habits.length > 0 && view === "week" ? (
+        <SectionBoundary language={language} onClose={() => setView("list")}>
         <Suspense fallback={<div className="memory-status" role="status"><Loader2 size={16} className="spin" aria-hidden="true" />{t(language, "loading")}</div>}>
         <WeeklyRoutine
           language={language}
@@ -431,6 +435,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
           onShare={(day) => onShareHabits?.(day)}
         />
         </Suspense>
+        </SectionBoundary>
       ) : habits.length === 0 ? (
         <section className="habit-list-section" aria-label={t(language, "habitsAndAwrad")}>
           <div className="habits-empty"><Repeat2 size={28} /><strong>{t(language, "noHabitsTitle")}</strong><p>{t(language, "noHabitsDescription")}</p><HabitLibrary language={language} habits={habits} onAddHabit={onAddHabit} compact /><button className="planner-secondary" type="button" onClick={openComposer}><Pencil size={16} />{t(language, "buildOwnHabit")}</button></div>

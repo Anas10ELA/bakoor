@@ -6,7 +6,7 @@ import { deviceTimeZone, zonedClock } from "@/lib/zonedTime";
 const PRAYER_LABELS = { Fajr: "prayerFajr", Sunrise: "sunrise", Maghrib: "prayerMaghrib", Isha: "prayerIsha" };
 
 function clockText(instant, zone, language) {
-  return zonedClock(instant, zone).toLocaleTimeString(language === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return zonedClock(instant, zone).toLocaleTimeString(language === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
 // Verification state of the prayer times, plus what the person should know

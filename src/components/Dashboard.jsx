@@ -103,6 +103,7 @@ import { donePrayers, prayerDay, readCalendar, recordPrayerDay, writeCalendar } 
 import { readCachedPlan } from "@/lib/offlineSnapshot";
 import { RoutineStartButton, routineTitle } from "@/components/RoutineStart";
 import SheetFallback from "@/components/SheetFallback";
+import SectionBoundary from "@/components/SectionBoundary";
 import { allPrayersDone, readShareEnabled } from "@/lib/shareCard";
 import { routineOffer, routineStepKind } from "@/lib/routine";
 import HabitsView, { HabitCheckInDialog } from "@/components/HabitsView";
@@ -210,7 +211,7 @@ function EnergyMeter({ value, language, compact = false }) {
 
 function formatDate(language, date = getLocalDate()) {
   const [year, month, day] = String(date).split("-").map(Number);
-  return new Intl.DateTimeFormat(language === "ar" ? "ar-EG" : "en-GB", {
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-EG-u-nu-latn" : "en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -1827,7 +1828,7 @@ function ExecutionView({
             </div>
             {nowIsVisible && (
               <div className="live-now-line" style={{ top: `${layout.yForMinute(currentMinute)}px` }}>
-                <time>{t(language, "currentTime", { time: now.toLocaleTimeString(language === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit" }) })}</time>
+                <time>{t(language, "currentTime", { time: now.toLocaleTimeString(language === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit" }) })}</time>
                 <span />
               </div>
             )}
@@ -3143,7 +3144,7 @@ export default function Dashboard({
             Sleep and the day profile also open from here. */}
         <button type="button" data-view="settings" className={`settings-open ${["settings", "sleep", "fingerprint"].includes(workspaceView) ? "active" : ""}`} aria-current={workspaceView === "settings" ? "page" : undefined} onClick={() => setWorkspaceView("settings")}><span className="nav-icon"><UserRound size={22} aria-hidden="true" /></span><span className="nav-label">{t(language, "navAccount")}</span></button>
       </nav>
-      {offlineSince && <div className="memory-status memory-offline" role="status"><TriangleAlert size={18} /><span>{t(language, "offlineBanner", { time: new Date(offlineSince).toLocaleString(isArabic ? "ar-EG" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}</span></div>}
+      {offlineSince && <div className="memory-status memory-offline" role="status"><TriangleAlert size={18} /><span>{t(language, "offlineBanner", { time: new Date(offlineSince).toLocaleString(isArabic ? "ar-EG-u-nu-latn" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}</span></div>}
       {dataError && <div className="memory-status memory-error" role="alert"><TriangleAlert size={18} /><span>{dataError}</span><button type="button" onClick={onReload}><RotateCcw size={15} />{t(language, "reload")}</button></div>}
       {["planner", "now"].includes(workspaceView) && <PrayerDataStatus prayerData={prayerData} language={language} planZone={planZone} planZoneCity={prayerLoc.latitude !== null ? t(language, "myLocation") : preference?.city || ""} executionZone={savedZone ? executionZone : planZone} clockChanges={planClockChanges} onOpenSettings={() => setWorkspaceView("fingerprint")} />}
       <DayMemoryStatus memory={memory} language={language} syncFailed={syncFailed} onSync={syncSavedPlan} />
@@ -3178,6 +3179,7 @@ export default function Dashboard({
           </div>
         </div>
       )}
+      <SectionBoundary language={language} resetKey={workspaceView} onClose={workspaceView === "now" ? null : () => setWorkspaceView("now")}>
       <Suspense fallback={<div className="memory-status" role="status"><Loader2 size={16} className="spin" />{t(language, "loading")}</div>}>
       {workspaceView === "now" ? (
         <NowView
@@ -3443,6 +3445,7 @@ export default function Dashboard({
       )}
 
       </Suspense>
+      </SectionBoundary>
       {undoDrop ? (
         <div className="planner-toast undo-toast" role="status">
           <span>{t(language, "droppedWithUndo", { title: undoDrop.items.map((item) => item.title).join("، ") })}</span>
@@ -3523,6 +3526,7 @@ export default function Dashboard({
           onSubmit={submitDailyReview}
         />
       )}
+      <SectionBoundary sheet language={language} onClose={() => { setRoutineShare(null); setShareOpen(false); setRoutine(null); if (forkOpen && onBlueprintDone) onBlueprintDone(); }}>
       <Suspense fallback={<SheetFallback language={language} />}>
       {routineShare && <BlueprintShareSheet language={language} schedule={routineShare === "day" ? schedule : null} initialDay={routineShare === "day" ? null : routineShare.day} habits={habits} author={profileName({ isDemo, preference, user, guest: "" })} planDay={weekdayOf(planningDate)} weekStartsOn={language === "en" ? 0 : 6} onClose={() => setRoutineShare(null)} />}
       {forkOpen && (
@@ -3551,6 +3555,7 @@ export default function Dashboard({
         />
       )}
       </Suspense>
+      </SectionBoundary>
       {habitCheckIn && (
         <HabitCheckInDialog
           habit={habitCheckIn.habit}

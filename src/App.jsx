@@ -150,6 +150,9 @@ export default function App() {
     const storedDemo = window.sessionStorage.getItem(DEMO_SESSION_KEY) === "true";
 
     if (queryShowcase || queryDemo || storedDemo) {
+      // AUDIT.md A-26: a demo opened by its link stays a demo for this tab, so a
+      // template link opened next (without ?demo=1) lands in the demo, not on sign-in.
+      if (queryDemo) { try { window.sessionStorage.setItem(DEMO_SESSION_KEY, "true"); } catch { /* this visit only */ } }
       setIsDemo(true);
       setIsShowcase(queryShowcase);
       setDataState(queryShowcase ? initialDemoState : getStoredDemoState());

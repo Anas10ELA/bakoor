@@ -414,3 +414,8 @@ a.settings-link { text-decoration: none; }
    once with the dimmed layer and a spinner. */
 .sheet-loading { align-items: center; color: #fff; }
 .zaid-mark-slot { display: inline-block; flex: 0 0 auto; width: 40px; height: 40px; }
+/* AUDIT.md batch 6 (A-15): an error in one part, shown in that part only. */
+.section-error { display: grid; justify-items: center; gap: var(--space-2, 8px); padding: var(--space-6, 24px) var(--space-4, 16px); text-align: center; color: var(--planner-ink); }
+.section-error svg { color: var(--planner-coral); }
+.section-error p { margin: 0; max-width: 34ch; color: var(--planner-muted); font-size: 14px; line-height: 22px; }
+.section-error .planner-secondary { min-height: 44px; }

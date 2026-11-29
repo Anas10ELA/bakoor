@@ -18,7 +18,7 @@ export function PrayerWindowHeader({ window, now, language, source, approved }) 
     : previous ? t(language, "nowAfterIsha") : next ? t(language, "nowBeforeFajr") : t(language, "nowToday");
   const Icon = !previous || previous.key === "Isha" ? Moon : previous.key === "Maghrib" ? Sunset : Sun;
   return <header className="now-period">
-    <div className="now-period-meta"><span><Icon size={18} />{t(language, "nowMoment")}</span><time dir="ltr">{now.toLocaleTimeString(language === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}</time></div>
+    <div className="now-period-meta"><span><Icon size={18} />{t(language, "nowMoment")}</span><time dir="ltr">{now.toLocaleTimeString(language === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false })}</time></div>
     <h1>{label}</h1>
     {window && <div className="now-period-track" aria-hidden="true"><span style={{ width: `${window.progress * 100}%` }} /></div>}
     <div className="now-period-details">
