@@ -121,7 +121,9 @@
 
 /* A shared routine waiting on the sign-in screen. */
 .auth-blueprint { display: grid; gap: 8px; margin: 0 0 16px; padding: 16px; border: 1px solid color-mix(in srgb, #ffc857 55%, transparent); border-radius: 16px; background: color-mix(in srgb, #ffc857 8%, transparent); }
-.auth-blueprint small { color: #b9811f; font-size: 12px; line-height: 16px; font-weight: 700; }
+.auth-blueprint small { color: var(--bakoor-gold-text, #8a5f14); font-size: 12px; line-height: 16px; font-weight: 700; }
 .auth-blueprint strong { font-size: 20px; line-height: 28px; }
 .auth-blueprint p { margin: 0; font-size: 14px; line-height: 20px; opacity: .85; }
 .auth-blueprint .demo-button { min-height: 48px; }
+:root { --bakoor-gold-text: #8a5f14; }
+:root[data-theme="night"] { --bakoor-gold-text: #e4b04e; }

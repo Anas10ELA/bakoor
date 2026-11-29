@@ -188,7 +188,7 @@
 /* Avatar and «ملفك» (8pt): preview 96, choices 56 in 64 touch cells (4 a row), name field 48 */
 .bakoor-avatar { flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 700; line-height: 1; }
 .planner-app .profile-avatar.bakoor-avatar { box-shadow: 0 0 0 3px color-mix(in srgb, var(--planner-gold, #c9892c) 70%, transparent); }
-.planner-app .profile-greeting { margin: 0; color: var(--planner-gold, #c9892c); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); font-weight: 700; }
+.planner-app .profile-greeting { margin: 0; color: var(--bakoor-gold-text, #8a5f14); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); font-weight: 700; }
 .profile-sheet { gap: var(--space-4, 16px); }
 .profile-sheet-preview { display: grid; justify-items: center; gap: var(--space-2, 8px); }
 .profile-sheet-preview .bakoor-avatar { box-shadow: 0 0 0 4px color-mix(in srgb, var(--planner-gold, #c9892c) 70%, transparent); }
@@ -281,7 +281,7 @@ a.settings-link { text-decoration: none; }
 /* «قوالب» (8pt): item rows 64 with a 24 check, a square card preview, the
    fork sheet's statuses in one muted line, one gold action. */
 .blueprint-sheet header p { margin: 4px 0 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
-.blueprint-eyebrow { color: var(--planner-gold, #c9892c); font-size: 12px; line-height: 16px; font-weight: 700; }
+.blueprint-eyebrow { color: var(--bakoor-gold-text, #8a5f14); font-size: 12px; line-height: 16px; font-weight: 700; }
 .blueprint-items { display: grid; gap: var(--space-2, 8px); margin: 0; padding: 0; border: 0; min-width: 0; }
 .blueprint-items legend { margin-bottom: var(--space-2, 8px); color: var(--planner-muted); font-size: 13px; }
 .blueprint-item { position: relative; display: flex; align-items: center; gap: var(--space-3, 12px); min-height: 64px; padding: var(--space-2, 8px) var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 12px; background: var(--planner-panel); cursor: pointer; touch-action: manipulation; }
@@ -294,7 +294,7 @@ a.settings-link { text-decoration: none; }
 .blueprint-item > i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--planner-line); border-radius: 50%; color: #0b132b; }
 .blueprint-item.is-on > i { border-color: var(--planner-gold, #c9892c); background: var(--planner-gold, #c9892c); }
 .blueprint-status { display: inline-flex; align-items: center; gap: 4px; color: var(--planner-muted); font-size: 12px; line-height: 16px; font-style: normal; }
-.blueprint-item.is-moved .blueprint-status { color: var(--planner-gold, #c9892c); }
+.blueprint-item.is-moved .blueprint-status { color: var(--bakoor-gold-text, #8a5f14); }
 .blueprint-item.is-outside .blueprint-status { color: var(--planner-coral, #a55460); }
 .blueprint-preview { display: grid; place-items: center; min-height: 120px; }
 .blueprint-preview img { width: min(100%, 320px); height: auto; aspect-ratio: 1; border-radius: 16px; box-shadow: 0 8px 24px rgb(11 19 43 / .18); }
@@ -358,7 +358,7 @@ a.settings-link { text-decoration: none; }
 .week-routine-head h2 { margin: 0; font-size: 20px; line-height: 28px; }
 .week-routine-head p { margin: 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
 .week-routine-groups { display: grid; gap: var(--space-3, 12px); margin: 0; padding: 0; list-style: none; }
-.week-routine-groups h3 { margin: 0 0 var(--space-1, 4px); color: var(--planner-gold, #c9892c); font-size: 12px; line-height: 16px; font-weight: 700; }
+.week-routine-groups h3 { margin: 0 0 var(--space-1, 4px); color: var(--bakoor-gold-text, #8a5f14); font-size: 12px; line-height: 16px; font-weight: 700; }
 .week-routine-groups ul { display: grid; gap: var(--space-1, 4px); margin: 0; padding: 0; list-style: none; }
 .week-routine-groups ul li { display: grid; gap: 2px; min-height: 56px; align-content: center; padding: var(--space-2, 8px) var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 12px; background: var(--planner-panel); }
 .week-routine-groups strong { font-size: 16px; line-height: 24px; }
@@ -389,3 +389,18 @@ a.settings-link { text-decoration: none; }
 .blueprint-author small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
 .fingerprint-method-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); margin: 0; padding: var(--space-2, 8px) var(--space-3, 12px); border-radius: 12px; background: var(--planner-mint); font-size: 14px; line-height: 20px; }
 .fingerprint-method-suggestion button { min-height: 40px; }
+
+/* AUDIT.md batch 3 (2026-11-29).
+   A-08: gold as small text by day is #8a5f14 (≥ 5:1 on white, #f9fafc and
+   gold-soft); the brand gold stays for fills, lines and large text. At night
+   the brand gold already reads at ~12:1. */
+:root { --bakoor-gold-text: #8a5f14; }
+:root[data-theme="night"] { --bakoor-gold-text: #e4b04e; }
+/* A-21: every control has a touch area of at least 44 px; what is drawn stays
+   the same size. (The 24 px ticks already reach 48 through ::before.) */
+.planner-app .settings-switch::after { content: ""; position: absolute; inset: -7px -2px; }
+.planner-app .composer-chips button,
+.planner-app .settings-segment button,
+.planner-app .habits-views button,
+.planner-app .week-routine-days button { min-height: 44px; }
+.planner-app .minimum-plan-toggle { min-height: 44px; }

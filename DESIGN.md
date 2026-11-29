@@ -19,6 +19,7 @@ colors:
   sun: "#ba7c14"             # --bakoor-sun, small warm accents
   gold: "#b9811f"            # --planner-gold, free-time pills, capacity ribbon, prayer dots
   gold-soft: "#f9eed7"
+  gold-text: "#8a5f14"       # --bakoor-gold-text, gold as small text (>= 5:1); night #e4b04e
   prayer: "#956517"          # --bakoor-prayer
   prayer-soft: "#fbf1db"
   blue: "#2f7190"            # --planner-blue (task tones)
@@ -80,7 +81,7 @@ reorder inside Arabic text.
 
 - **Indigo** (`indigo`): headings accents, active navigation, focus rings, the brand mark. Not a button fill.
 - **Dawn action** (`dawn-action` / `dawn-ink`): the primary button only ("ابنِ يومي", "أضف إلى يومي", "اعتماد المسار").
-- **Gold family** (`gold`, `sun`, `prayer`): prayer dots, free-time pills, the capacity ribbon fill, small celebrations. Gold marks *time*, not *action*.
+- **Gold family** (`gold`, `sun`, `prayer`): prayer dots, free-time pills, the capacity ribbon fill, small celebrations. Gold marks *time*, not *action*. Gold as **small text** (eyebrows, greeting, «نُقلت», week headings) uses `gold-text` (`--bakoor-gold-text`), never `gold`, which reads only 3.4:1 on white; fills, lines and large text keep `gold`.
 - **Coral** (`coral`): errors and an overloaded day. Never decorative.
 - **Neutrals** (`ink`, `muted`, `hairline`, `surface`, `canvas`): everything else.
 - Night theme is selected with `:root[data-theme="night"]`; every colour above has a night value. Never hard-code a light-only colour in a component.
