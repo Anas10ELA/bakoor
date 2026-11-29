@@ -26,7 +26,7 @@ import { prayerMethods, validPrayerMethod } from "@/lib/prayerMethods";
 import { locationPermissionState, requestDeviceLocation, validCoordinates } from "@/lib/geolocation";
 import { logSaveError } from "@/lib/saveError";
 import { LOCATION_KEYS, locationChanged } from "@/lib/locationEdit";
-import { guessRegion, methodForCountry } from "@/lib/regionDefaults";
+import { guessRegion, methodForCountry, knownMethodForCountry } from "@/lib/regionDefaults";
 
 const DEFAULT_PROFILE = {
   city: "",
@@ -337,6 +337,18 @@ export default function DayFingerprint({ preference, language, prayerTimes = {},
                     <option value="">{t(language, "prayerMethodRequired")}</option>
                     {prayerMethods.map(([id, en, ar]) => <option key={id} value={id}>{isArabic ? ar : en}</option>)}
                   </select></label>
+                  {(() => {
+                    // AUDIT.md A-19: a new country suggests its usual method (never applied silently).
+                    const usual = knownMethodForCountry(form.country);
+                    const method = prayerMethods.find(([id]) => id === usual);
+                    if (usesDevice || usual === null || !method || Number(form.calculation_method) === usual) return null;
+                    return (
+                      <p className="fingerprint-method-suggestion" role="status" style={{ gridColumn: "1 / -1" }}>
+                        <span>{t(language, "methodSuggestion", { country: form.country.trim(), method: isArabic ? method[2] : method[1] })}</span>
+                        <button type="button" className="planner-secondary" onClick={() => { setMethodChosen(true); update("calculation_method", usual); }}>{t(language, "methodSuggestionUse")}</button>
+                      </p>
+                    );
+                  })()}
                   {onLatitudeRuleChange && <label className="planner-field"><span>{t(language, "latitudeRuleLabel")}</span><select value={latitudeRule === null ? "3" : String(latitudeRule)} onChange={(event) => onLatitudeRuleChange(event.target.value)} aria-describedby="latitude-rule-hint">
                     <option value="3">{t(language, "latitudeRule_default")}</option>
                     {[1, 2, 0].map((rule) => <option key={rule} value={rule}>{t(language, `latitudeRule_${rule}`)}</option>)}

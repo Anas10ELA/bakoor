@@ -12,8 +12,15 @@
 // docs/next-update-zaid.md. The tests turn it on with ZAID_PREVIEW_KEY.
 export const ZAID_ENABLED = false;
 export const ZAID_PREVIEW_KEY = "bakoor-zaid-preview";
-export function zaidEnabled(storage = (() => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } })()) {
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+// The preview key is for tests on a development machine (AUDIT.md A-04): on
+// the published site it would let anyone spend the app's AI credits.
+export function zaidEnabled(
+  storage = (() => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } })(),
+  host = typeof window === "undefined" ? "" : window.location.hostname,
+) {
   if (ZAID_ENABLED) return true;
+  if (!LOCAL_HOSTS.has(String(host || ""))) return false;
   try { return storage?.getItem(ZAID_PREVIEW_KEY) === "1"; } catch { return false; }
 }
 

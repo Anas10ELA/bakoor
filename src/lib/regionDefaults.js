@@ -70,9 +70,31 @@ const ZONES = {
 
 export const FALLBACK_METHOD = 3; // Muslim World League
 
+// Country names as people type them in Arabic (AUDIT.md A-19: «السعودية»
+// found nothing and fell back to the Muslim World League method).
+const ARABIC_COUNTRY = {
+  "مصر": "Egypt", "ليبيا": "Libya", "السودان": "Sudan", "سوريا": "Syria", "سورية": "Syria", "لبنان": "Lebanon", "العراق": "Iraq", "فلسطين": "Palestine",
+  "السعودية": "Saudi Arabia", "المملكة العربية السعودية": "Saudi Arabia", "اليمن": "Yemen",
+  "الامارات": "United Arab Emirates", "الإمارات": "United Arab Emirates", "الإمارات العربية المتحدة": "United Arab Emirates",
+  "عمان": "Oman", "عُمان": "Oman", "سلطنة عمان": "Oman", "البحرين": "Bahrain", "الكويت": "Kuwait", "قطر": "Qatar",
+  "الأردن": "Jordan", "الاردن": "Jordan", "المغرب": "Morocco", "الجزائر": "Algeria", "تونس": "Tunisia", "موريتانيا": "Mauritania",
+  "تركيا": "Turkey", "إيران": "Iran", "ايران": "Iran", "باكستان": "Pakistan", "الهند": "India", "بنغلاديش": "Bangladesh", "أفغانستان": "Afghanistan", "افغانستان": "Afghanistan",
+  "إندونيسيا": "Indonesia", "اندونيسيا": "Indonesia", "ماليزيا": "Malaysia", "سنغافورة": "Singapore", "بروناي": "Brunei",
+  "فرنسا": "France", "روسيا": "Russia", "البرتغال": "Portugal",
+  "الولايات المتحدة": "United States", "أمريكا": "United States", "امريكا": "United States", "كندا": "Canada",
+  "المملكة المتحدة": "United Kingdom", "بريطانيا": "United Kingdom",
+};
+
+// The usual method for a country this table knows, else null.
+export function knownMethodForCountry(country) {
+  const typed = String(country || "").trim();
+  const english = ARABIC_COUNTRY[typed] || typed;
+  const key = Object.keys(COUNTRY_METHOD).find((name) => name.toLowerCase() === english.toLowerCase());
+  return key ? COUNTRY_METHOD[key] : null;
+}
+
 export function methodForCountry(country) {
-  const key = Object.keys(COUNTRY_METHOD).find((name) => name.toLowerCase() === String(country || "").trim().toLowerCase());
-  return key ? COUNTRY_METHOD[key] : FALLBACK_METHOD;
+  return knownMethodForCountry(country) ?? FALLBACK_METHOD;
 }
 
 function deviceTimeZone() {

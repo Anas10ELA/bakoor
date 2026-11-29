@@ -117,6 +117,7 @@ import { localizeMinimumVersion, localizeTitle, t } from "@/lib/i18n";
 import { describeSaveError, logSaveError } from "@/lib/saveError";
 import { completionMoment, feedback, prewarmFeedback } from "@/lib/feedback";
 import { planMove, stepMove } from "@/lib/moveTask";
+import { prayerNotDue } from "@/lib/prayerDue";
 import { zaidContext, zaidEnabled } from "@/lib/zaid";
 import { profileName } from "@/lib/profile";
 import { forkPreview, habitCount, habitFromItem, previewHabits, taskFromItem, weekdayOf } from "@/lib/blueprint";
@@ -2929,6 +2930,14 @@ export default function Dashboard({
     if (last) setBlockCompleted(last.id, false);
   };
 
+  // A prayer is marked prayed only once its time has come (AUDIT.md A-22).
+  const notYetDue = (block) => {
+    const onAxis = minuteOnPlanDate(planningDate, zonedClock(new Date(), executionZone));
+    if (!prayerNotDue(block, { planDate: planningDate, today: todayDate, nowMinute: onAxis })) return false;
+    setMessage(t(language, "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % (24 * 60)) }));
+    feedback("reject");
+    return true;
+  };
   const toggleComplete = (blockOrId) => {
     if (memory.loading || memory.error || memory.conflicts.length) return;
     const id = typeof blockOrId === "string" ? blockOrId : blockOrId.id;
@@ -2938,6 +2947,7 @@ export default function Dashboard({
       setBlockCompleted(id, false);
       return;
     }
+    if (notYetDue(block)) return;
     if (block.sourceHabitId) {
       const habit = habits.find((item) => item.id === block.sourceHabitId);
       if (habit) {
@@ -2988,6 +2998,7 @@ export default function Dashboard({
       return submitHabitResult(buildHabitResultPayload({ habit, logDate: planningDate, actualAmount: how === "minimum" ? quick.minimum : quick.full, durationMinutes: minutes }));
     }
     if (kind === "task") return completeTaskWithActual(block, minutes, true);
+    if (notYetDue(block)) return null;
     return setBlockCompleted(block.id, true);
   };
 

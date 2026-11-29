@@ -387,3 +387,5 @@ a.settings-link { text-decoration: none; }
 .blueprint-author > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .blueprint-author strong { font-size: 14px; line-height: 20px; }
 .blueprint-author small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+.fingerprint-method-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); margin: 0; padding: var(--space-2, 8px) var(--space-3, 12px); border-radius: 12px; background: var(--planner-mint); font-size: 14px; line-height: 20px; }
+.fingerprint-method-suggestion button { min-height: 40px; }

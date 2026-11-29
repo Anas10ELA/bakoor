@@ -5,6 +5,8 @@
 // Every item becomes a Habit tied to a prayer, so it lands in the friend's
 // day by their own city's prayer times.
 
+import { STARTER_TEMPLATES } from "./starterTemplates.js";
+
 export const BLUEPRINT_VERSION = 1;
 export const BLUEPRINT_MAX_ITEMS = 12;
 export const BLUEPRINT_TITLE_MAX = 40;
@@ -168,9 +170,26 @@ export function normalizeBlueprint(raw) {
   }).filter(Boolean);
   if (!items.length) return null;
   // The creator's display name (as Hevy shows «made by»); never an e-mail.
-  const author = clean(raw.a, BLUEPRINT_AUTHOR_MAX);
   const day = Number.isInteger(raw.d) && raw.d >= 0 && raw.d <= 6 ? raw.d : null;
-  return { name: clean(raw.n, BLUEPRINT_NAME_MAX), author: author.includes("@") ? "" : author, day, language: raw.l === "en" ? "en" : "ar", items };
+  const name = clean(raw.n, BLUEPRINT_NAME_MAX);
+  let author = clean(raw.a, BLUEPRINT_AUTHOR_MAX);
+  if (author.includes("@")) author = "";
+  // «صمّمه بكور» only on Bakoor's own templates, exactly as published
+  // (AUDIT.md A-03): anyone can type that name into a link.
+  if (isReservedAuthor(author) && !isOfficialBlueprint({ name, day, items })) author = "";
+  return { name, author, day, language: raw.l === "en" ? "en" : "ar", items };
+}
+
+// The app's own name, in any spelling or spacing, belongs to it.
+export function isReservedAuthor(author) {
+  const plain = String(author || "").toLowerCase().replace(/[\u064B-\u065F\u0640\s._-]/g, "");
+  return plain.includes("بكور") || plain.includes("bakoor");
+}
+
+// A link that is one of Bakoor's starter templates, unchanged.
+export function isOfficialBlueprint({ name, day = null, items = [] }) {
+  const shape = (list) => JSON.stringify(list.map((item) => [item.title, item.minutes, item.anchor, item.category, Math.min(item.minutes, item.minimum ?? 5), itemDays(item)]));
+  return STARTER_TEMPLATES.some((template) => template.name === name && (template.day ?? null) === day && shape(template.items) === shape(items));
 }
 
 export function encodeBlueprint({ name = "", author = "", day = null, language = "ar", items = [] }) {
