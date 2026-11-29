@@ -1,0 +1,389 @@
+/* Spatial priority on an 8pt grid (see DESIGN.md, "Spacing & sizing").
+   Every space and height is a multiple of 4/8; type follows a Major Third
+   (×1.25) rounded to the grid; every control has a 48×48 touch area even
+   when its visible icon is 24×24. Loaded last: these numbers win. */
+:root {
+  --space-1: 4px;   /* hairline gaps: icon to its label */
+  --space-2: 8px;   /* related things: items in one list, gutter on the timeline */
+  --space-3: 12px;  /* inside a compact row: between icon, text and control */
+  --space-4: 16px;  /* the page edge and a card's inside: one thumb from the edge */
+  --space-6: 24px;  /* between groups on a screen */
+  --space-8: 32px;  /* between sections: a resting place for the eye */
+  --hit: 48px;      /* smallest touch area (Material 48dp, Apple 44pt) */
+  --icon: 24px;     /* visible icon size inside a touch area */
+  /* type: 12 → 16 → 20 → 24 → 32 (Major Third 1.25, rounded to 4) */
+  --text-tertiary: 12px; --lh-tertiary: 16px;   /* times, durations, hints */
+  --text-secondary: 16px; --lh-secondary: 24px; /* task names, body */
+  --text-primary: 20px; --lh-primary: 28px;     /* prayer names on the timeline */
+  --text-title: 24px; --lh-title: 32px;         /* screen titles */
+  --text-display: 32px; --lh-display: 40px;     /* the one big number (countdown) */
+}
+
+/* Page frame: 16 from each edge on phones */
+@media (max-width: 600px) {
+  .planner-app :is(.planner-main, .execution-main, .now-main) { width: calc(100% - 2 * var(--space-4)); }
+}
+
+/* Header: 56 high; Settings is a 48 touch area around a 24 icon */
+.planner-app .planner-topbar { padding-inline: var(--space-4); }
+.planner-app .planner-topbar .settings-open { width: var(--hit); height: var(--hit); min-width: var(--hit); min-height: var(--hit); padding: 0; display: grid; place-items: center; }
+.planner-app .planner-topbar .settings-open svg { width: var(--icon); height: var(--icon); }
+
+/* Bottom bar: 80 = 12 + 32 capsule + 4 + 16 label + 16 */
+@media (max-width: 600px) {
+  .planner-app .workspace-nav { min-height: calc(80px + env(safe-area-inset-bottom, 0px)); padding: var(--space-3) 0 calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+  .planner-app { padding-bottom: calc(80px + var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+}
+.planner-app .workspace-nav button { gap: var(--space-1); padding: 0; min-height: var(--hit); }
+.planner-app .workspace-nav .nav-icon { width: 64px; height: 32px; border-radius: 16px; }
+.planner-app .workspace-nav .nav-icon svg { width: var(--icon); height: var(--icon); }
+.planner-app .workspace-nav .nav-label { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+
+/* Floating add: 56 (the screen's primary action), 16 above the bar and the edge */
+.planner-app .live-add-fab { width: 56px; height: 56px; inset-inline-end: var(--space-4); bottom: calc(80px + var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+.planner-app .live-add-fab svg { width: var(--icon); height: var(--icon); }
+@media (min-width: 601px) { .planner-app .live-add-fab { bottom: var(--space-8); } }
+
+/* Live day head: title 24/32, one 48 menu button, 16 below */
+.planner-app .execution-header.is-calm { margin-bottom: var(--space-4); gap: var(--space-3); }
+.planner-app .execution-header.is-calm h1 { font-size: var(--text-title); line-height: var(--lh-title); }
+.planner-app .action-menu-toggle { width: var(--hit); height: var(--hit); min-width: var(--hit); min-height: var(--hit); padding: 0; display: grid; place-items: center; }
+.planner-app .action-menu-list button { min-height: var(--hit); padding: var(--space-3) var(--space-4); gap: var(--space-3); }
+
+/* Routine button: 72 = 12 + 48 icon + 12 */
+.planner-app .routine-start { min-height: 72px; padding: var(--space-3) var(--space-4); gap: var(--space-3); margin-bottom: var(--space-4); border-radius: 16px; }
+.planner-app .routine-start-icon { width: var(--hit); height: var(--hit); }
+.planner-app .routine-start-copy strong { font-size: var(--text-secondary); line-height: var(--lh-secondary); }
+.planner-app .routine-start-copy small { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+
+/* Capacity ribbon: 96 at most (12% of an 812 screen) =
+   16 + 24 head + 8 + 16 meta + 8 + 8 bar + 16 */
+.planner-app .capacity-ribbon { gap: var(--space-2); padding: var(--space-4); margin-bottom: var(--space-4); }
+.planner-app .capacity-ribbon-head { min-height: 24px; font-size: var(--text-secondary); line-height: var(--lh-secondary); gap: var(--space-2); }
+.planner-app .capacity-ribbon-head .capacity-progress { gap: var(--space-2); }
+.planner-app .capacity-ring { width: var(--icon); height: var(--icon); }
+.planner-app .capacity-status { padding: 0 var(--space-2); font-size: var(--text-tertiary); line-height: 24px; border-radius: 12px; }
+/* one 16 line: busy, free, then the usable free time cut with «…» if needed */
+.planner-app .capacity-ribbon-text { flex-wrap: nowrap; gap: var(--space-4); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); min-height: 16px; white-space: nowrap; }
+.planner-app .capacity-ribbon-text > span { flex: none; }
+.planner-app .capacity-ribbon-text small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-tertiary); }
+.planner-app .capacity-ribbon-bar { height: var(--space-2); border-radius: 4px; }
+/* when the ribbon has no progress head (proposal), it is 72: 16 + 24 + 8 + 8 + 16 */
+
+/* Prayer and adhkar rows: 40 visible in a 48 slot. Prayer name is the
+   timeline's primary text (20/28); adhkar is secondary (16/24). */
+.planner-app .live-block.live-row { padding-inline: var(--space-4) var(--space-1); gap: var(--space-3); border-radius: 12px; }
+.planner-app .live-block.live-row time { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .live-block.live-row strong { font-size: var(--text-secondary); line-height: var(--lh-secondary); }
+.planner-app .live-block.live-row.block-prayer strong { font-size: var(--text-primary); line-height: var(--lh-primary); font-weight: 700; }
+.planner-app .live-block.live-row .live-row-state { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+/* the check: 24 visible, a 48×48 touch area (12 around it) that meets, never
+   overlaps, the next row's (4 of it lies in each half of the 8 gutter) */
+.planner-app .live-block.live-row .live-check { width: var(--icon); height: var(--icon); margin-inline: var(--space-3); }
+.planner-app .live-block.live-row .live-check::before { inset: -12px; }
+
+/* Task cards: at least 72 (12 + 48 touch row + 12); 16 from the sides;
+   title 16/24 (two lines at most), time 12/16; every action a 48 target. */
+.planner-app .live-block:not(.live-row) { grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-2); }
+.planner-app .live-block:not(.live-row) .live-block-card { padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4); gap: var(--space-2); border-radius: 16px; min-height: 72px; }
+.planner-app .live-block:not(.live-row) .live-block-copy { gap: var(--space-1); }
+.planner-app .live-block:not(.live-row) .live-block-copy strong { font-size: var(--text-secondary); line-height: var(--lh-secondary); font-weight: 600; }
+.planner-app .live-block:not(.live-row) .live-block-copy > span { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .live-block:not(.live-row) .live-block-actions { gap: 0; }
+.planner-app .live-block:not(.live-row) :is(.live-focus-button:not(.is-labeled), .live-recover-button) { width: var(--hit); height: var(--hit); }
+.planner-app .live-block:not(.live-row) :is(.live-focus-button:not(.is-labeled), .live-recover-button) svg { width: 20px; height: 20px; }
+.planner-app .live-block:not(.live-row) .live-check { position: relative; width: var(--icon); height: var(--icon); margin: var(--space-3); border-radius: 8px; }
+.planner-app .live-block:not(.live-row) .live-check::before { content: ""; position: absolute; inset: -12px; }
+.planner-app .live-focus-button.is-labeled { height: var(--hit); padding: 0 var(--space-4); gap: var(--space-2); font-size: var(--text-secondary); border-radius: 24px; }
+.planner-app .live-block:not(.live-row) .time-reservoir.is-compact { width: 40px; }
+.planner-app .live-block:not(.live-row) .time-reservoir.is-compact .time-reservoir-icon { width: 40px; height: 40px; }
+.planner-app .live-block:not(.live-row) .time-reservoir.is-compact .time-reservoir-track { top: var(--hit); inset-inline-start: 18px; }
+
+/* Free-time pills: 40 at least in a 48 slot; text 16/24, range 12/16 */
+.planner-app .gap-pill { gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-4); font-size: var(--text-secondary); line-height: var(--lh-secondary); border-radius: 20px; }
+.planner-app .gap-pill small { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .gap-pill.is-past { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); border-radius: 12px; }
+
+/* Habits: rows of 72 (12 + 48 + 12), 16 from the sides, check 24 in 48 */
+.planner-app .habit-row { grid-template-columns: var(--hit) minmax(0, 1fr) auto var(--hit); gap: var(--space-2); min-height: 72px; padding: var(--space-3) var(--space-2) var(--space-3) var(--space-2); }
+.planner-app .habit-check { width: var(--icon); height: var(--icon); }
+.planner-app .habit-check::before { inset: -12px; }
+.planner-app .habit-row-copy { gap: var(--space-1); }
+.planner-app .habit-row-copy strong { font-size: var(--text-secondary); line-height: var(--lh-secondary); }
+.planner-app .habit-row-copy small { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .habit-week-dots { gap: var(--space-1); }
+.planner-app .habit-week-dots i { width: var(--space-2); height: var(--space-2); }
+.planner-app .habit-week-dots i.is-rest { width: var(--space-1); margin-inline: 2px; }
+.planner-app .habits-summary { margin: 0 0 var(--space-4); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .habits-main.is-list .habits-head { margin-bottom: var(--space-1); }
+.planner-app .habits-main.is-list .habits-head h1 { font-size: var(--text-title); line-height: var(--lh-title); }
+.planner-app .habits-discover { margin-top: var(--space-6); gap: var(--space-3); }
+
+/* Settings links: 64 rows (16 + 32 two lines + 16), 16 between icon and text */
+.planner-app .settings-link { min-height: 64px; padding: var(--space-4) var(--space-1); gap: var(--space-4); }
+
+/* Buttons and fields: never under 48 */
+.planner-app :is(.planner-primary, .planner-secondary) { min-height: var(--hit); padding-inline: var(--space-4); gap: var(--space-2); }
+.planner-app .time-field { min-height: var(--hit); padding: var(--space-3) var(--space-4); gap: var(--space-2); }
+.planner-app .gap-pill { min-height: 0; } /* the slot (8pt grid) sets the height */
+/* exactly 96: the faint night edge is drawn inside (inset shadow), not as a border that adds 2 */
+.planner-app .capacity-ribbon { border-width: 0; box-shadow: var(--bakoor-shadow-card), inset 0 0 0 1px var(--bakoor-card-edge); }
+/* grid children may shrink below their one-line text, so «…» cuts instead of widening the page */
+.planner-app .capacity-ribbon { min-width: 0; }
+.planner-app .capacity-ribbon > * { min-width: 0; }
+.planner-app .capacity-ribbon-head.is-summary strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Four tabs (الآن، يومي، العادات، حسابي) */
+@media (max-width: 600px) {
+  .planner-app .workspace-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Account tab: the person first. Card: 16 inside, avatar 64 (the largest
+   thing on the screen: it says whose space this is), name 24/32, e-mail and
+   place 12/16, edit 48; stats as three equal tiles of 72. */
+.planner-app .profile-card { display: grid; gap: var(--space-4); padding: var(--space-4); margin-bottom: var(--space-6); border-radius: 16px; background: var(--planner-panel); box-shadow: var(--bakoor-shadow-card), inset 0 0 0 1px var(--bakoor-card-edge); }
+.planner-app .profile-head { display: grid; grid-template-columns: 64px minmax(0, 1fr) var(--hit); align-items: center; gap: var(--space-4); }
+.planner-app .profile-avatar { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(160deg, #1c2541, #0b132b); color: #ffc857; font-size: var(--text-title); line-height: 1; font-weight: 700; box-shadow: 0 0 0 3px color-mix(in srgb, var(--planner-gold, #c9892c) 70%, transparent); }
+.planner-app .profile-id { min-width: 0; display: grid; gap: var(--space-1); }
+.planner-app .profile-id h1 { margin: 0; font-size: var(--text-title); line-height: var(--lh-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planner-app .profile-id p { margin: 0; color: var(--planner-muted); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.planner-app .profile-id small { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--planner-muted); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .profile-edit { width: var(--hit); height: var(--hit); min-width: var(--hit); padding: 0; display: grid; place-items: center; border-color: transparent; background: var(--planner-mint); }
+.planner-app .profile-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.planner-app .profile-stats > div { display: grid; align-content: center; gap: var(--space-1); min-height: 72px; padding: var(--space-3); border-radius: 12px; background: color-mix(in srgb, var(--planner-gold, #c9892c) 10%, transparent); text-align: center; }
+.planner-app .profile-stats dt { color: var(--planner-muted); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); }
+.planner-app .profile-stats dd { margin: 0; font-size: var(--text-primary); line-height: var(--lh-primary); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Week strip (8pt): title row 48 (a 48 touch target to switch calendar),
+   day cells 48 wide × 88 high = 8 + 16 name + 4 + 40 number + 8 + 4 dots + 8.
+   The chosen day is a gold capsule around its name and number. */
+.planner-app .week-strip { width: min(100% - 2 * var(--space-4), 720px); margin: 0 auto var(--space-4); }
+.planner-app .week-strip-head { display: flex; justify-content: center; }
+.planner-app .week-strip-title { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--hit); padding: 0 var(--space-3); border: 0; border-radius: 24px; background: transparent; color: var(--planner-ink); font: inherit; cursor: pointer; }
+.planner-app .week-strip-title svg { color: var(--planner-gold, #c9892c); }
+.planner-app .week-strip-title strong { font-size: var(--text-secondary); line-height: var(--lh-secondary); font-weight: 700; }
+.planner-app .week-strip-title small { padding: 0 var(--space-2); border-radius: 12px; background: var(--planner-mint); color: var(--planner-green); font-size: var(--text-tertiary); line-height: 24px; font-weight: 600; }
+.planner-app .week-strip-title:hover { background: color-mix(in srgb, var(--planner-line) 35%, transparent); }
+.planner-app .week-strip-title:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.planner-app .week-strip-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.planner-app .week-day { width: 100%; max-width: 56px; margin-inline: auto; display: grid; justify-items: center; align-content: start; gap: var(--space-1); min-height: 88px; padding: var(--space-2) 0; border: 0; border-radius: 28px; background: transparent; color: var(--planner-ink); font: inherit; cursor: pointer; touch-action: manipulation; transition: background-color 180ms ease, color 180ms ease; }
+.planner-app .week-day[aria-disabled="true"] { cursor: default; }
+.planner-app .week-day-name { font-size: var(--text-tertiary); line-height: var(--lh-tertiary); color: var(--planner-muted); white-space: nowrap; }
+.planner-app .week-day-number { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--planner-gold, #c9892c) 10%, transparent); font-size: var(--text-secondary); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.planner-app .week-day-dots { display: flex; gap: 2px; margin-top: var(--space-1); direction: ltr; }
+.planner-app:not([dir="ltr"]) .week-day-dots { direction: rtl; }
+.planner-app .week-day-dots i { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--planner-line) 90%, transparent); }
+.planner-app .week-day-dots i.is-done { background: var(--planner-gold, #c9892c); }
+.planner-app .week-day.is-past { opacity: .72; }
+.planner-app .week-day.is-today .week-day-number { box-shadow: inset 0 0 0 2px var(--planner-gold, #c9892c); }
+.planner-app .week-day.is-selected { background: linear-gradient(180deg, var(--dawn-action, #ffc857), color-mix(in srgb, var(--dawn-action, #ffc857) 70%, var(--planner-gold, #c9892c))); color: var(--dawn-ink, #0b132b); box-shadow: 0 6px 16px color-mix(in srgb, var(--dawn-action, #ffc857) 40%, transparent); }
+.planner-app .week-day.is-selected .week-day-name { color: var(--dawn-ink, #0b132b); font-weight: 700; }
+.planner-app .week-day.is-selected .week-day-number { background: #fff; box-shadow: none; color: var(--dawn-ink, #0b132b); }
+.planner-app .week-day.is-selected .week-day-dots i { background: rgb(11 19 43 / .25); }
+.planner-app .week-day.is-selected .week-day-dots i.is-done { background: var(--dawn-ink, #0b132b); }
+.planner-app .week-day:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+:root[data-theme="night"] .planner-app .week-day.is-selected .week-day-number { background: #0b132b; color: #ffc857; }
+@media (prefers-reduced-motion: reduce) { .planner-app .week-day { transition: none; } }
+
+/* Avatar and «ملفك» (8pt): preview 96, choices 56 in 64 touch cells (4 a row), name field 48 */
+.bakoor-avatar { flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 700; line-height: 1; }
+.planner-app .profile-avatar.bakoor-avatar { box-shadow: 0 0 0 3px color-mix(in srgb, var(--planner-gold, #c9892c) 70%, transparent); }
+.planner-app .profile-greeting { margin: 0; color: var(--planner-gold, #c9892c); font-size: var(--text-tertiary); line-height: var(--lh-tertiary); font-weight: 700; }
+.profile-sheet { gap: var(--space-4, 16px); }
+.profile-sheet-preview { display: grid; justify-items: center; gap: var(--space-2, 8px); }
+.profile-sheet-preview .bakoor-avatar { box-shadow: 0 0 0 4px color-mix(in srgb, var(--planner-gold, #c9892c) 70%, transparent); }
+.profile-sheet-preview strong { font-size: var(--text-primary, 20px); line-height: var(--lh-primary, 28px); }
+.profile-avatars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2, 8px); margin: 0; padding: 0; border: 0; justify-items: center; }
+.profile-avatars legend { width: 100%; margin-bottom: var(--space-2, 8px); color: var(--planner-muted); font-size: 13px; }
+.profile-avatars button { position: relative; width: 64px; height: 64px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; touch-action: manipulation; }
+.profile-avatars button.active .bakoor-avatar { box-shadow: 0 0 0 3px var(--planner-panel), 0 0 0 6px var(--planner-gold, #c9892c); }
+.profile-avatars button:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.profile-avatar-check { position: absolute; bottom: 0; inset-inline-end: 0; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--planner-gold, #c9892c); color: #0b132b; box-shadow: 0 0 0 2px var(--planner-panel); }
+
+/* «أرسل ملاحظة» (8pt): kinds 48 high in one row of three, message 5 lines, one gold send */
+.note-sheet { gap: var(--space-4, 16px); }
+.note-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2, 8px); margin: 0; padding: 0; border: 0; }
+.note-kinds legend { margin-bottom: var(--space-2, 8px); color: var(--planner-muted); font-size: 13px; }
+.note-kinds button { min-height: var(--hit, 48px); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1, 4px); padding: 0 var(--space-2, 8px); border: 1px solid var(--planner-line); border-radius: 999px; background: transparent; color: var(--planner-ink); font: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; }
+.note-kinds button.active { border-color: var(--planner-green); background: var(--planner-mint); color: var(--planner-green); font-weight: 700; }
+.note-kinds button:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.note-sheet .gap-sheet-field textarea { min-height: 128px; padding: 12px; border: 1px solid var(--planner-line); border-radius: 10px; background: transparent; color: var(--planner-ink); font: inherit; font-size: 16px; line-height: 24px; resize: vertical; }
+.note-sheet .gap-sheet-field textarea:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 1px; }
+.note-count { justify-self: end; color: var(--planner-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.note-sheet-privacy, .note-sheet-lead { margin: 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
+.note-sheet-lead { font-size: 16px; line-height: 24px; color: var(--planner-ink); }
+.note-sheet-done { display: flex; align-items: center; gap: var(--space-2, 8px); margin: 0; min-height: 48px; color: var(--planner-green); font-weight: 700; }
+.planner-app:not([dir="ltr"]) .note-send-icon { transform: scaleX(-1); }
+a.settings-link { text-decoration: none; }
+
+/* Moving a task (8pt): lifted card 2% larger with a deep shadow, the others
+   slide (160ms) to where they would go, a dashed gold landing slot with its
+   time. Swipes scroll; only a long press lifts. */
+.planner-app .day-plan-panel.editing .timeline-block.movable { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.planner-app .day-plan-panel.editing .timeline-block { transition: top 160ms cubic-bezier(.2, .7, .2, 1); }
+.planner-app .day-plan-panel .timeline-block.dragging { z-index: 30; transition: none; scale: 1.02; cursor: grabbing; box-shadow: 0 16px 32px rgb(11 19 43 / .22), 0 0 0 2px var(--planner-gold, #c9892c); }
+.planner-app .day-plan-panel .timeline-block.is-shifting { box-shadow: 0 0 0 1px color-mix(in srgb, var(--planner-gold, #c9892c) 45%, transparent); }
+.planner-app .drop-ghost { position: absolute; inset-inline: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; padding: var(--space-1, 4px) var(--space-2, 8px); border: 2px dashed var(--planner-gold, #c9892c); border-radius: 8px; background: color-mix(in srgb, var(--planner-gold, #c9892c) 10%, transparent); pointer-events: none; transition: top 120ms ease; }
+.planner-app .drop-ghost span { font-size: 12px; line-height: 16px; font-weight: 700; color: var(--planner-ink); font-variant-numeric: tabular-nums; }
+.planner-app .drop-ghost.no-room { border-color: var(--planner-coral, #a55460); background: color-mix(in srgb, var(--planner-coral, #a55460) 10%, transparent); }
+@media (prefers-reduced-motion: reduce) {
+  .planner-app .day-plan-panel.editing .timeline-block, .planner-app .drop-ghost { transition: none; }
+  .planner-app .day-plan-panel .timeline-block.dragging { scale: 1; }
+}
+
+/* «زيد» (8pt): entry row 72, mark 40 (crescent on dawn indigo), bubbles
+   16/24 with 16 padding, chips 48 high, one gold «احجزها في يومي». */
+.zaid-mark { flex: none; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(160deg, #1c2541, #0b132b); color: #ffc857; box-shadow: 0 0 0 2px color-mix(in srgb, #ffc857 45%, transparent); }
+.planner-app .zaid-entry { display: flex; align-items: center; gap: var(--space-3, 12px); width: 100%; min-height: 72px; margin: 0 0 var(--space-4, 16px); padding: var(--space-3, 12px) var(--space-4, 16px); border: 1px solid color-mix(in srgb, var(--planner-gold, #c9892c) 40%, var(--planner-line)); border-radius: var(--bakoor-radius-card, 16px); background: color-mix(in srgb, var(--planner-gold, #c9892c) 6%, var(--planner-panel)); color: var(--planner-ink); font: inherit; text-align: start; cursor: pointer; touch-action: manipulation; }
+.planner-app .zaid-entry span { display: grid; gap: 2px; min-width: 0; }
+.planner-app .zaid-entry strong { font-size: 16px; line-height: 24px; }
+.planner-app .zaid-entry small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+.planner-app .zaid-entry:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.zaid-sheet { height: min(88dvh, 760px); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto; gap: var(--space-3, 12px); overflow: hidden; }
+.zaid-head { display: flex; align-items: center; gap: var(--space-3, 12px); }
+.zaid-head > div { flex: 1; min-width: 0; display: grid; }
+.zaid-head h2 { margin: 0; font-size: 20px; line-height: 28px; }
+.zaid-head small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+.zaid-messages { display: flex; flex-direction: column; gap: var(--space-2, 8px); margin: 0; padding: 0 0 var(--space-2, 8px); list-style: none; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.zaid-bubble { max-width: 85%; padding: var(--space-3, 12px) var(--space-4, 16px); border-radius: 18px; font-size: 16px; line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.zaid-bubble.from-zaid { align-self: flex-start; border: 1px solid var(--planner-line); border-start-start-radius: 6px; background: var(--planner-panel); }
+.zaid-bubble.from-me { align-self: flex-end; border-start-end-radius: 6px; background: var(--planner-mint); color: var(--planner-ink); }
+.zaid-bubble.is-typing { display: inline-flex; gap: 4px; padding-block: 16px; }
+.zaid-bubble.is-typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--planner-muted); animation: zaid-dot 1s infinite ease-in-out; }
+.zaid-bubble.is-typing i:nth-child(2) { animation-delay: .15s; }
+.zaid-bubble.is-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes zaid-dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.zaid-card-row { list-style: none; }
+.zaid-habit { display: grid; gap: var(--space-2, 8px); padding: var(--space-4, 16px); border: 1px solid color-mix(in srgb, var(--planner-gold, #c9892c) 50%, var(--planner-line)); border-radius: var(--bakoor-radius-card, 16px); background: var(--planner-panel); box-shadow: 0 8px 24px rgb(11 19 43 / .08); }
+.zaid-habit header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2, 8px); }
+.zaid-habit header strong { font-size: 20px; line-height: 28px; }
+.zaid-habit header small { color: var(--planner-muted); font-size: 14px; }
+.zaid-anchor { justify-self: start; padding: 4px 12px; border-radius: 999px; background: color-mix(in srgb, var(--planner-gold, #c9892c) 16%, transparent); color: var(--planner-ink); font-size: 14px; line-height: 24px; font-weight: 700; }
+.zaid-habit ul { display: grid; gap: var(--space-1, 4px); margin: 0; padding: 0; list-style: none; }
+.zaid-habit li { display: flex; align-items: flex-start; gap: var(--space-2, 8px); font-size: 14px; line-height: 20px; color: var(--planner-ink); }
+.zaid-habit li svg { flex: none; margin-top: 2px; color: var(--planner-gold, #c9892c); }
+.zaid-identity { margin: 0; color: var(--planner-green); font-weight: 700; font-size: 14px; line-height: 20px; }
+.zaid-book { min-height: 48px; }
+.zaid-booked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2, 8px); }
+.zaid-booked [role="status"] { display: inline-flex; align-items: center; gap: var(--space-1, 4px); margin-inline-end: auto; color: var(--planner-green); font-weight: 700; }
+.zaid-habit.is-booked { border-color: color-mix(in srgb, var(--planner-green) 45%, var(--planner-line)); }
+.zaid-undo { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; }
+.zaid-chips { display: flex; gap: var(--space-2, 8px); overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.zaid-chips button { flex: none; min-height: 48px; padding: 0 var(--space-4, 16px); border: 1px solid var(--planner-line); border-radius: 999px; background: var(--planner-panel); color: var(--planner-ink); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.zaid-chips button:focus-visible, .zaid-input input:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 1px; }
+.zaid-input { display: flex; gap: var(--space-2, 8px); }
+.zaid-input input { flex: 1; min-width: 0; min-height: 48px; padding: 0 var(--space-4, 16px); border: 1px solid var(--planner-line); border-radius: 999px; background: transparent; color: var(--planner-ink); font: inherit; font-size: 16px; }
+.zaid-send { width: 48px; height: 48px; flex: none; border-radius: 50%; background: var(--dawn-action, #ffc857); color: #0b132b; border-color: transparent; }
+.zaid-manual { justify-self: center; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; color: var(--planner-muted); font-size: 13px; }
+.zaid-signup { min-height: 48px; }
+@media (prefers-reduced-motion: reduce) { .zaid-bubble.is-typing i { animation: none; opacity: .6; } }
+
+/* «قوالب» (8pt): item rows 64 with a 24 check, a square card preview, the
+   fork sheet's statuses in one muted line, one gold action. */
+.blueprint-sheet header p { margin: 4px 0 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
+.blueprint-eyebrow { color: var(--planner-gold, #c9892c); font-size: 12px; line-height: 16px; font-weight: 700; }
+.blueprint-items { display: grid; gap: var(--space-2, 8px); margin: 0; padding: 0; border: 0; min-width: 0; }
+.blueprint-items legend { margin-bottom: var(--space-2, 8px); color: var(--planner-muted); font-size: 13px; }
+.blueprint-item { position: relative; display: flex; align-items: center; gap: var(--space-3, 12px); min-height: 64px; padding: var(--space-2, 8px) var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 12px; background: var(--planner-panel); cursor: pointer; touch-action: manipulation; }
+.blueprint-item.is-on { border-color: color-mix(in srgb, var(--planner-gold, #c9892c) 55%, var(--planner-line)); background: color-mix(in srgb, var(--planner-gold, #c9892c) 6%, var(--planner-panel)); }
+.blueprint-item.is-pick input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.blueprint-item.is-pick:has(input:focus-visible) { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.blueprint-item > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.blueprint-item strong { font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
+.blueprint-item small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+.blueprint-item > i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--planner-line); border-radius: 50%; color: #0b132b; }
+.blueprint-item.is-on > i { border-color: var(--planner-gold, #c9892c); background: var(--planner-gold, #c9892c); }
+.blueprint-status { display: inline-flex; align-items: center; gap: 4px; color: var(--planner-muted); font-size: 12px; line-height: 16px; font-style: normal; }
+.blueprint-item.is-moved .blueprint-status { color: var(--planner-gold, #c9892c); }
+.blueprint-item.is-outside .blueprint-status { color: var(--planner-coral, #a55460); }
+.blueprint-preview { display: grid; place-items: center; min-height: 120px; }
+.blueprint-preview img { width: min(100%, 320px); height: auto; aspect-ratio: 1; border-radius: 16px; box-shadow: 0 8px 24px rgb(11 19 43 / .18); }
+.blueprint-preview p, .blueprint-empty, .blueprint-note { margin: 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; text-align: center; }
+.blueprint-sheet .share-actions { display: grid; gap: var(--space-2, 8px); }
+.blueprint-sheet .share-actions button { min-height: 48px; }
+.planner-app .habits-head .habits-share { width: 48px; height: 48px; flex: none; display: grid; place-items: center; padding: 0; margin-inline-start: auto; }
+.planner-app .habits-head .habits-share + .habits-add { margin-inline-start: 0; }
+
+/* Template link and the friend's editing (8pt): the link in a 48 read-only
+   field; fork rows 64 with a 24 check and a 48 «عدّل»; the editor opens under
+   the row: name 48, seven prayer pills 40 in a wrapping row, a 48 stepper. */
+.blueprint-link { display: grid; gap: var(--space-1, 4px); }
+.blueprint-link > span { display: inline-flex; align-items: center; gap: var(--space-1, 4px); color: var(--planner-muted); font-size: 13px; }
+.blueprint-link input { min-height: 48px; padding: 0 var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 10px; background: var(--planner-mint); color: var(--planner-ink); font: inherit; font-size: 14px; text-overflow: ellipsis; }
+.blueprint-link small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+.blueprint-picture-toggle { min-height: 48px; }
+.blueprint-hint { margin: 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
+.blueprint-fork ul.blueprint-items { list-style: none; }
+.blueprint-fork .blueprint-item { display: block; min-height: 0; padding: 0; cursor: default; }
+.blueprint-item-row { display: flex; align-items: center; gap: var(--space-3, 12px); min-height: 64px; padding: var(--space-2, 8px) var(--space-3, 12px); }
+.blueprint-item-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.blueprint-check { flex: none; width: 48px; height: 48px; margin: -12px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; color: #0b132b; cursor: pointer; }
+.blueprint-check::before { content: ""; position: absolute; width: 24px; height: 24px; border: 2px solid var(--planner-line); border-radius: 50%; box-sizing: border-box; }
+.blueprint-item.is-on .blueprint-check::before { border-color: var(--planner-gold, #c9892c); background: var(--planner-gold, #c9892c); }
+.blueprint-check svg { position: relative; }
+.blueprint-check:focus-visible, .blueprint-edit-toggle:focus-visible, .blueprint-anchors button:focus-visible, .blueprint-stepper button:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.blueprint-edit-toggle { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 var(--space-2, 8px); border: 0; border-radius: 10px; background: transparent; color: var(--planner-green); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.blueprint-editor { display: grid; gap: var(--space-3, 12px); padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-3, 12px); border-top: 1px dashed var(--planner-line); }
+.blueprint-editor-group { display: grid; gap: var(--space-2, 8px); }
+.blueprint-editor-group > span { color: var(--planner-muted); font-size: 13px; }
+.blueprint-anchors { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+.blueprint-anchors button { min-height: 40px; min-width: 56px; padding: 0 var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 999px; background: var(--planner-panel); color: var(--planner-ink); font: inherit; font-size: 14px; cursor: pointer; touch-action: manipulation; }
+.blueprint-anchors button.active { border-color: var(--planner-gold, #c9892c); background: color-mix(in srgb, var(--planner-gold, #c9892c) 18%, var(--planner-panel)); font-weight: 700; }
+.blueprint-stepper { display: inline-flex; align-items: center; gap: var(--space-2, 8px); justify-self: start; }
+.blueprint-stepper button { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 1px solid var(--planner-line); border-radius: 50%; background: var(--planner-panel); color: var(--planner-ink); cursor: pointer; touch-action: manipulation; }
+.blueprint-stepper button:disabled { opacity: .4; cursor: default; }
+.blueprint-stepper output { min-width: 72px; text-align: center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.blueprint-reset { justify-self: center; min-height: 40px; color: var(--planner-muted); font-size: 13px; }
+
+.blueprint-field-hint { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+
+.blueprint-when { display: grid; gap: var(--space-2, 8px); }
+.blueprint-when-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1, 4px); }
+.blueprint-when-modes button { min-height: 48px; padding: 0 4px; }
+.blueprint-days button { min-width: 0; }
+
+/* «أسبوعي» (8pt): seven day tabs (name 12/16 over a count), the day's habits
+   grouped by prayer in 56 rows, add/copy as two 48 secondary buttons. */
+.planner-app .habits-views { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1, 4px); margin: 0 0 var(--space-3, 12px); }
+.planner-app .habits-views button { min-height: 40px; }
+.week-routine { display: grid; gap: var(--space-3, 12px); }
+.week-routine-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1, 4px); }
+.week-routine-days button { min-height: 56px; display: grid; place-items: center; gap: 2px; padding: var(--space-1, 4px) 0; border: 1px solid var(--planner-line); border-radius: 12px; background: var(--planner-panel); color: var(--planner-ink); font: inherit; cursor: pointer; touch-action: manipulation; }
+.week-routine-days button span { font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.week-routine-days button small { font-size: 14px; line-height: 20px; font-weight: 700; color: var(--planner-muted); }
+.week-routine-days button.is-today { border-color: color-mix(in srgb, var(--planner-gold, #c9892c) 60%, var(--planner-line)); }
+.week-routine-days button.active { border-color: var(--planner-gold, #c9892c); background: var(--planner-gold, #c9892c); color: #0b132b; }
+.week-routine-days button.active small { color: #0b132b; }
+.week-routine-days button:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.week-routine-head h2 { margin: 0; font-size: 20px; line-height: 28px; }
+.week-routine-head p { margin: 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
+.week-routine-groups { display: grid; gap: var(--space-3, 12px); margin: 0; padding: 0; list-style: none; }
+.week-routine-groups h3 { margin: 0 0 var(--space-1, 4px); color: var(--planner-gold, #c9892c); font-size: 12px; line-height: 16px; font-weight: 700; }
+.week-routine-groups ul { display: grid; gap: var(--space-1, 4px); margin: 0; padding: 0; list-style: none; }
+.week-routine-groups ul li { display: grid; gap: 2px; min-height: 56px; align-content: center; padding: var(--space-2, 8px) var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 12px; background: var(--planner-panel); }
+.week-routine-groups strong { font-size: 16px; line-height: 24px; }
+.week-routine-groups small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }
+.week-routine-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2, 8px); }
+.week-routine-actions button { min-height: 48px; }
+.week-copy { display: grid; gap: var(--space-2, 8px); padding: var(--space-3, 12px); border: 1px dashed var(--planner-line); border-radius: 12px; }
+.week-copy p { margin: 0; color: var(--planner-muted); font-size: 13px; line-height: 20px; }
+.week-copy-go { min-height: 48px; }
+.week-routine-share { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-4, 16px); }
+.week-routine-share button { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; }
+.blueprint-week-days button:disabled { opacity: .4; cursor: default; }
+
+/* Day tabs, names only (2026-11-29): one 48-high track, seven equal cells. */
+.week-routine-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--planner-line) 45%, transparent); }
+.week-routine-days button { position: relative; min-height: 40px; display: grid; place-items: center; padding: 0 2px; border: 0; border-radius: 999px; background: transparent; color: var(--planner-ink); font: inherit; cursor: pointer; touch-action: manipulation; transition: background-color 160ms ease, color 160ms ease; }
+.week-routine-days button span { font-size: 12px; line-height: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: clip; max-width: 100%; }
+.week-routine-days button.is-today::after { content: ""; position: absolute; bottom: 5px; width: 16px; height: 2px; border-radius: 2px; background: var(--planner-gold, #c9892c); }
+.week-routine-days button.is-empty { color: var(--planner-muted); opacity: .6; }
+.week-routine-days button.active { background: var(--planner-gold, #c9892c); color: #0b132b; opacity: 1; box-shadow: 0 2px 8px rgb(11 19 43 / .15); }
+.week-routine-days button.active.is-today::after { background: #0b132b; }
+.week-routine-days button:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 1px; }
+.blueprint-week-days button:disabled { opacity: .35; }
+@media (prefers-reduced-motion: reduce) { .week-routine-days button { transition: none; } }
+.blueprint-author { display: flex; align-items: center; gap: var(--space-3, 12px); min-height: 56px; padding: var(--space-2, 8px) var(--space-3, 12px); border: 1px solid var(--planner-line); border-radius: 12px; background: var(--planner-panel); }
+.blueprint-author > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.blueprint-author strong { font-size: 14px; line-height: 20px; }
+.blueprint-author small { color: var(--planner-muted); font-size: 12px; line-height: 16px; }

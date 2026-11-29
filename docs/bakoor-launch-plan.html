@@ -1,0 +1,254 @@
+<title>خطة إطلاق بكور</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, each section = a gap/answer pair, then a screen-by-screen table. */
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --ink: #1d2230;
+  --muted: #5d6474;
+  --line: #dcd8cf;
+  --accent: #a8650b;        /* dawn amber */
+  --accent-soft: #f3e4c8;
+  --night: #24304a;         /* pre-dawn navy */
+  --protect: #2f6b52;       /* protected / never touched */
+  --protect-soft: #dcefe5;
+  --code-bg: #efece5;
+  --font-display: "Noto Kufi Arabic", "IBM Plex Sans Arabic", Tahoma, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141925; --surface: #1c2232; --ink: #e9e6de; --muted: #a3a9b8; --line: #2e364a;
+  --accent: #f0b24a; --accent-soft: #3a2f1c; --night: #c9d3ea; --protect: #7cc9a4; --protect-soft: #1d3329; --code-bg: #232a3c; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #141925; --surface: #1c2232; --ink: #e9e6de; --muted: #a3a9b8; --line: #2e364a;
+  --accent: #f0b24a; --accent-soft: #3a2f1c; --night: #c9d3ea; --protect: #7cc9a4; --protect-soft: #1d3329; --code-bg: #232a3c; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.85; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.5; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); }
+h2 { font-size: 1.55rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.kicker { font-size: .82rem; color: var(--accent); font-weight: 600; letter-spacing: .02em; }
+code, .mono { font-family: var(--font-mono); font-size: .86em; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; direction: ltr; unicode-bidi: isolate; }
+
+header.hero { display: grid; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 32px; }
+.prayer-axis { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .85rem; color: var(--muted); }
+.prayer-axis span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 6px; vertical-align: middle; }
+
+section { display: grid; gap: 20px; }
+.section-head { display: grid; gap: 8px; }
+.gap-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.gap-pair > div { min-width: 0; padding: 18px 20px; border-radius: 10px; display: grid; gap: 8px; align-content: start; }
+.gap-pair .them { background: var(--surface); border: 1px solid var(--line); }
+.gap-pair .us { background: var(--accent-soft); }
+.gap-pair strong { font-family: var(--font-display); font-size: .95rem; }
+
+.table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: .93rem; }
+th, td { text-align: start; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: .85rem; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.btn { display: inline-block; border: 1px solid var(--ink); border-radius: 999px; padding: 0 10px; margin: 2px 0 2px 4px; font-size: .82rem; white-space: nowrap; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.tag { display: inline-block; border-radius: 4px; padding: 0 8px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.tag.exists { background: var(--protect-soft); color: var(--protect); }
+.tag.new { background: var(--accent-soft); color: var(--accent); }
+.tag.free { background: var(--protect-soft); color: var(--protect); }
+.tag.paid { background: var(--accent-soft); color: var(--accent); }
+
+.mock { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px; display: grid; gap: 12px; max-width: 420px; }
+.mock .count { font-family: var(--font-mono); font-size: 2.4rem; direction: ltr; text-align: center; font-variant-numeric: tabular-nums; }
+.mock .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.mock .bar i { display: block; height: 100%; width: 62%; background: var(--accent); margin-inline-start: 0; }
+.mocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.mock.calm { background: var(--night); color: var(--bg); border-color: var(--night); }
+.mock.calm .muted { color: var(--bg); opacity: .8; }
+.mock.calm .btn { border-color: var(--bg); }
+.mock.calm .btn.primary { background: var(--bg); color: var(--night); }
+
+ul.rules { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; max-width: 72ch; }
+.protected { border-inline-start: 4px solid var(--protect); background: var(--protect-soft); padding: 14px 18px; border-radius: 6px; display: grid; gap: 6px; }
+
+ol.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; counter-reset: s; }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+ol.steps > li::before { content: counter(s); font-family: var(--font-display); font-size: 1.3rem; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--bg); }
+ol.steps > li > div { min-width: 0; display: grid; gap: 8px; }
+footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 20px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap" dir="rtl" lang="ar">
+
+<header class="hero">
+  <span class="kicker">خطة منتج قبل الإطلاق العام</span>
+  <h1>بكور: يوم هادئ مبني حول الصلاة</h1>
+  <p>أربع ميزات تضرب نقاط ضعف محددة في Structured وFabulous والتطبيقات الإسلامية الشائعة. كل ميزة مكتوبة كشاشات وأزرار وانتقالات، ومربوطة بما هو موجود فعلاً في كود بكور اليوم، حتى يعرف الفريق ما يُبنى من الصفر وما يُعدَّل فقط.</p>
+  <div class="prayer-axis" aria-label="المحور الزمني لليوم"><span>الفجر</span><span>الظهر</span><span>العصر</span><span>المغرب</span><span>العشاء</span></div>
+  <p class="muted">الوسوم في الجداول: <span class="tag exists">موجود في الكود</span> يعني أن الأساس مبني ويحتاج تعديلاً، و<span class="tag new">جديد</span> يعني بناءً من الصفر.</p>
+</header>
+
+<!-- 1 -->
+<section aria-labelledby="s1">
+  <div class="section-head">
+    <span class="kicker">القسم الأول</span>
+    <h2 id="s1">مسار التسجيل النظيف</h2>
+    <p>التسجيل الحالي في بكور هو بصمة من 4 خطوات ثم شاشة ترحيب للنوم والأوراد، أي 5 شاشات تقريباً قبل رؤية أول يوم. الهدف: 3 شاشات، وأول مسار يوم خلال أقل من دقيقة.</p>
+  </div>
+  <div class="gap-pair">
+    <div class="them"><strong>Fabulous</strong><p>استبيان طويل وعاطفي، ثم شاشة اشتراك قبل أن يرى المستخدم أي قيمة. المستخدم يشعر أن كل الأسئلة كانت تمهيداً للدفع.</p></div>
+    <div class="us"><strong>بكور</strong><p>القيمة أولاً: مواقيت مدينتك الحقيقية من الشاشة الأولى، ومسار يومك بعد الثالثة. لا شاشة دفع، ولا طلب إذن إشعارات قبل أول تذكير فعلي. الأسئلة المتقدمة تأتي لاحقاً، في وقتها.</p></div>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>الشاشة</th><th>ما يراه المستخدم</th><th>الأزرار</th><th>البيانات المحفوظة</th><th>الانتقال</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <tr><td>قبل التسجيل</td><td>زر «استكشف يوماً تجريبياً» يعرض يوماً كاملاً بلا حساب. الحساب يُطلب عند أول حفظ.</td><td><span class="btn primary">استكشف يوماً تجريبياً</span><span class="btn">أنشئ حساباً</span></td><td>لا شيء على الخادم</td><td>عند أول «احفظ» تظهر شاشة الحساب بنفس السياق</td><td><span class="tag exists">موجود</span></td></tr>
+        <tr><td>١. مدينتك ومواقيتك</td><td>المدينة والبلد وطريقة الحساب مقترحة من الجهاز، وتحتها مواقيت اليوم الخمسة الحقيقية. سطر ثقة: «بياناتك على حسابك فقط. لا إعلانات».</td><td><span class="btn primary">صحيح، تابع</span><span class="btn">استخدم موقعي</span><span class="btn">غيّر المدينة</span></td><td><code>city</code> <code>country</code> <code>calculation_method</code> <code>location_source</code></td><td>تابع ← الشاشة ٢ مباشرة، والمواقيت تبقى ظاهرة أعلى الشاشة</td><td><span class="tag exists">الاكتشاف التلقائي نُشر</span></td></tr>
+        <tr><td>٢. نومك</td><td>سؤال واحد مربوط بالفجر: «متى تستيقظ؟» برقائق جاهزة: قبل الفجر بـ 30 د، عند الفجر، بعد الشروق. ثم مدة النوم 7 أو 8 أو 9 ساعات. يظهر وقت النوم المحسوب فوراً.</td><td><span class="btn">قبل الفجر بـ 30 د</span><span class="btn">7 س</span><span class="btn primary">تابع</span></td><td><code>wake_offset_before_fajr</code> <code>sleep_duration_minutes</code>، ومنها <code>day_start_time</code> و<code>day_end_time</code></td><td>تابع ← الشاشة ٣</td><td><span class="tag new">جديد</span> يعيد استخدام حساب النوم في <code>lib/sleep.js</code></td></tr>
+        <tr><td>٣. نية واحدة</td><td>«ما الشيء الواحد الذي تريد حمايته هذا الشهر؟» ست بطاقات: ورد قرآن، حفظ، دراسة، عمل عميق، رياضة، وقت الأسرة. كل بطاقة تنشئ عادة بحدها الأدنى.</td><td><span class="btn">ورد قرآن</span><span class="btn">عمل عميق</span><span class="btn primary">ابنِ يومي</span></td><td>عادة واحدة من <code>lib/habitLibrary.js</code> مع <code>minimum_amount</code></td><td>ابنِ يومي ← شاشة «الآن» بمسار اليوم المقترح، بلا شاشة تقييم أو تجربة مجانية</td><td><span class="tag new">جديد</span></td></tr>
+        <tr><td>بعد اليوم الأول</td><td>بطاقة صغيرة في شاشة «الآن» تسأل سؤالاً واحداً متأخراً: الالتزامات والوجبات، ثم وقت ذروة الطاقة، ثم أسلوب المسار والهامش. سؤال في اليوم، ويمكن تجاهله.</td><td><span class="btn primary">أجب الآن</span><span class="btn">لاحقاً</span></td><td>باقي حقول البصمة الحالية، بقيمها الافتراضية حتى يجيب</td><td>الإجابة تعدّل مسار الغد فقط، ولا تغيّر خطة معتمدة</td><td><span class="tag exists">الحقول موجودة</span> و<span class="tag new">الأسئلة المتدرجة جديدة</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 2 -->
+<section aria-labelledby="s2">
+  <div class="section-head">
+    <span class="kicker">القسم الثاني</span>
+    <h2 id="s2">الجدولة المتكيفة مع الطاقة</h2>
+    <p>بكور يملك اليوم نموذج طاقة (وقت الذروة ووقت الانخفاض حول الصلوات)، وثلاث نسخ للمسار: كامل ومتوازن وحد أدنى. لكنه يختار «الحد الأدنى» فقط من مراجعات الأيام الماضية في <code>recommendPlanVariant</code>. الناقص هو قول المستخدم «أنا مرهق اليوم» أو «الآن»، ورؤية ما تغيّر بالضبط.</p>
+  </div>
+  <div class="gap-pair">
+    <div class="them"><strong>Fabulous</strong><p>الروتين نفسه كل يوم مهما كانت حال المستخدم. يوم سيء يعني سلسلة مكسورة وشعوراً بالفشل، فيترك التطبيق.</p></div>
+    <div class="us"><strong>بكور: «يوم خفيف»</strong><p>زر واحد يحوّل اليوم إلى نسخة أخف، مع حماية الصلوات والأوراد بحدها الأدنى. اليوم الخفيف يُحسب يوماً ناجحاً، لا كسراً للسلسلة.</p></div>
+  </div>
+  <div class="protected">
+    <strong>ما لا يُمس أبداً، في أي مستوى طاقة</strong>
+    <p>الصلوات الخمس وأذكار الصباح والمساء، والحد الأدنى من كل ورد (<code>minimum_amount</code>)، ووقت النوم. كل ما عدا ذلك قابل للتقليص أو النقل.</p>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>اللحظة</th><th>الإشارة</th><th>ما يفعله بكور</th><th>ما يراه المستخدم</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <tr><td>بعد الفجر</td><td>سؤال سريع في شاشة «الآن»: «كيف طاقتك اليوم؟»</td><td>مرتاح ← النسخة الكاملة. عادي ← المتوازنة. مُرهق ← الحد الأدنى.</td><td><span class="btn">مرتاح</span><span class="btn">عادي</span><span class="btn primary">مُرهق</span></td><td><span class="tag new">جديد</span> فوق النسخ الموجودة</td></tr>
+        <tr><td>عند «مُرهق»</td><td>مستوى طاقة منخفض</td><td>المهام الأساسية تنزل إلى <code>minimum_duration_minutes</code>. المهام الاختيارية تنتقل إلى «صندوق الغد». المهام الصعبة تنتقل إلى نافذة الذروة أو للغد. الهامش يزيد 30 د.</td><td>شريط: «يوم خفيف: أبقينا صلواتك وأورادك، وقلّصنا 3 مهام، ونقلنا 2 إلى الغد.» <span class="btn">عرض التغييرات</span><span class="btn">تراجع</span></td><td><span class="tag exists">منطق التقليص موجود</span> و<span class="tag new">الشريط والتراجع جديدان</span></td></tr>
+        <tr><td>منتصف اليوم</td><td>زر «أنا متعب الآن» في شاشة «الآن»</td><td>يعيد ترتيب ما تبقى من اليوم فقط من هذه اللحظة. ما أُنجز يبقى كما هو.</td><td>نفس الشريط، وأقرب صلاة تظهر كنقطة راحة: «خذ راحتك حتى الظهر»</td><td><span class="tag new">جديد</span></td></tr>
+        <tr><td>تلقائياً</td><td>يومان منخفضا الطاقة أو إنجاز أقل من 55% في آخر 3 مراجعات</td><td>يقترح الحد الأدنى صباحاً مع ذكر السبب، ولا يفرضه</td><td>«آخر يومين كانا ثقيلين. نقترح يوماً خفيفاً.» <span class="btn primary">موافق</span><span class="btn">يومي عادي</span></td><td><span class="tag exists">موجود</span> ويحتاج عرض السبب</td></tr>
+        <tr><td>المراجعة المسائية</td><td>تقييم الطاقة الفعلي</td><td>يتعلم وقت الذروة الحقيقي لكل مستخدم ويعدّل <code>peak_energy_anchor</code> كاقتراح</td><td>«أنجزت أكثر بعد العصر هذا الأسبوع. ننقل ذروتك إليه؟»</td><td><span class="tag new">جديد</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 3 -->
+<section aria-labelledby="s3">
+  <div class="section-head">
+    <span class="kicker">القسم الثالث</span>
+    <h2 id="s3">مؤقت التركيز حتى الصلاة</h2>
+    <p>بكور يملك مؤقت تركيز لكل كتلة في المسار، ويحفظ الجلسة ويستعيدها بعد إغلاق التطبيق (<code>lib/focusMemory.js</code>). الإضافة هي ربط المؤقت بنافذة الصلاة: يبدأ الآن وينتهي قبل الأذان، ويتحول إلى دعوة هادئة للصلاة.</p>
+  </div>
+  <div class="gap-pair">
+    <div class="them"><strong>Structured</strong><p>جدول بصري جميل، لكن بلا أداة تركيز مدمجة. المستخدم يحتاج تطبيقاً ثانياً للمؤقت، فينفصل الجدول عن التنفيذ.</p></div>
+    <div class="us"><strong>بكور: «ركّز حتى المغرب»</strong><p>زر واحد يحسب الوقت حتى الأذان القادم، ويقسمه جلسات بطول جلستك العميقة. مجاني بالكامل.</p></div>
+  </div>
+  <div class="mocks" aria-label="شاشتان مقترحتان">
+    <div class="mock">
+      <span class="kicker">أثناء التركيز</span>
+      <h3>مراجعة الفصل الثالث</h3>
+      <div class="count">00:47:12</div>
+      <div class="bar"><i></i></div>
+      <p class="muted">بقيت 47 دقيقة على أذان المغرب. الجلسة 1 من 2.</p>
+      <div><span class="btn">إيقاف مؤقت</span><span class="btn">أنهيت المهمة</span><span class="btn">إنهاء الجلسة</span></div>
+    </div>
+    <div class="mock calm">
+      <span class="kicker" style="color:inherit">قبل الأذان بـ 5 دقائق</span>
+      <h3>استعد لصلاة المغرب</h3>
+      <p class="muted">سجّلنا 52 دقيقة تركيز على «مراجعة الفصل الثالث». نكمل بعد الصلاة والأذكار.</p>
+      <div><span class="btn primary">ذاهب للصلاة</span><span class="btn">إنهاء الجلسة</span></div>
+    </div>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>الخطوة</th><th>ما يحدث</th><th>الأزرار</th><th>القاعدة</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <tr><td>البدء</td><td>في شاشة «الآن» تحت المهمة الحالية تظهر رقاقة محسوبة من نافذة الصلاة: «حتى المغرب (47 د)».</td><td><span class="btn primary">ركّز حتى المغرب</span><span class="btn">25 د</span><span class="btn">مدة أخرى</span></td><td>النافذة من <code>getPrayerWindow</code> في <code>lib/nowView.js</code>. إذا كانت أطول من <code>deep_work_session_minutes</code> تُقسم جلسات بينها 5 د راحة.</td><td><span class="tag exists">المؤقت موجود</span> و<span class="tag new">الربط بالنافذة جديد</span></td></tr>
+        <tr><td>قبل الأذان</td><td>قبل 5 دقائق ينتقل المؤقت إلى حالة «استعد». الألوان تهدأ، ولا صوت منبه حاد.</td><td><span class="btn primary">ذاهب للصلاة</span><span class="btn">إنهاء الجلسة</span></td><td>لا زر «أجّل الصلاة» ولا غفوة للأذان. هذه هوية بكور.</td><td><span class="tag new">جديد</span></td></tr>
+        <tr><td>بعد الصلاة</td><td>بعد مدة الصلاة والأذكار في المسار، بطاقة «نكمل؟» بالمهمة نفسها والوقت المتبقي حتى العشاء.</td><td><span class="btn primary">استأنف</span><span class="btn">مهمة أخرى</span><span class="btn">يكفي اليوم</span></td><td>الدقائق الفعلية تُضاف إلى <code>actual_minutes</code> للمهمة، فتتحسن تقديرات المدد.</td><td><span class="tag exists">التسجيل موجود</span></td></tr>
+        <tr><td>حالات خاصة</td><td>الجمعة، السفر وتغيّر المنطقة الزمنية، المواقيت غير المتاحة في المناطق القطبية، إغلاق التطبيق.</td><td>—</td><td>المؤقت مبني على الطابع الزمني لا على عدّاد في الصفحة. بلا مواقيت مؤكدة يعمل بمدة ثابتة ويقول ذلك صراحة.</td><td><span class="tag exists">أغلبها مغطى</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 4 -->
+<section aria-labelledby="s4">
+  <div class="section-head">
+    <span class="kicker">القسم الرابع</span>
+    <h2 id="s4">خريطة المجاني والمدفوع</h2>
+    <p>القاعدة: كل ما يجعل يوم المسلم يعمل مجاني للأبد. المدفوع هو الفهم العميق للنفس عبر الزمن: تحليلات تحتاج أسابيع من البيانات، ولا يحتاجها المستخدم ليعيش يومه.</p>
+  </div>
+  <div class="gap-pair">
+    <div class="them"><strong>Structured والتطبيقات الإسلامية</strong><p>Structured يقفل ميزات أساسية خلف الاشتراك، فيشعر المستخدم بالخداع بعد أن بنى عادته. التطبيقات الإسلامية تموّل نفسها بإعلانات تزاحم الآيات والأذكار.</p></div>
+    <div class="us"><strong>بكور+</strong><p>لا إعلانات في أي نسخة. لا ميزة تُسحب بعد أن يعتاد عليها المستخدم. التجربة المدفوعة بلا بطاقة، والسعر ظاهر قبل الضغط.</p></div>
+  </div>
+  <div class="table-box">
+    <table>
+      <thead><tr><th>الميزة</th><th>النسخة</th><th>لماذا هنا</th></tr></thead>
+      <tbody>
+        <tr><td>مواقيت الصلاة ومسار اليوم والمهام والعادات بلا حد</td><td><span class="tag free">مجاني للأبد</span></td><td>هذا جوهر بكور. قفله يكرر خطأ Structured.</td></tr>
+        <tr><td>مؤقت التركيز حتى الصلاة والتذكيرات</td><td><span class="tag free">مجاني للأبد</span></td><td>هو ما يميز بكور عن Structured، ويجب أن يجربه الجميع.</td></tr>
+        <tr><td>«يوم خفيف» والتكيف مع الطاقة</td><td><span class="tag free">مجاني للأبد</span></td><td>المستخدم المرهق هو أكثر من يحتاجه، ولا يُطلب منه الدفع في أضعف لحظاته.</td></tr>
+        <tr><td>النسخة المحفوظة على الجهاز وتصدير البيانات والعربية والإنجليزية</td><td><span class="tag free">مجاني للأبد</span></td><td>الثقة: بياناتك ملكك وتأخذها متى شئت.</td></tr>
+        <tr><td>خريطة الطاقة حول الصلوات على 90 يوماً</td><td><span class="tag paid">بكور+</span></td><td>«أفضل وقت لعملك العميق هو بين العصر والمغرب في 70% من أيامك.» يحتاج تاريخاً طويلاً ولا يعطل اليوم.</td></tr>
+        <tr><td>تقارير الشهر ورمضان وساعات التركيز وثبات الأوراد</td><td><span class="tag paid">بكور+</span></td><td>قيمة تأملية. وضع رمضان نفسه (السحور والتراويح في المسار) يبقى مجانياً.</td></tr>
+        <tr><td>تقديرات مدد المهام المتعلمة من تاريخك</td><td><span class="tag paid">بكور+</span></td><td>المجاني يقترح من نوع المهمة، والمدفوع يتعلم من آلاف دقائقك الفعلية.</td></tr>
+        <tr><td>مزامنة التقويم في الاتجاهين وخطط الأسرة المشتركة</td><td><span class="tag paid">بكور+</span></td><td>راحة إضافية لا تمس يوم الفرد. استيراد التقويم للقراءة فقط يبقى مجانياً.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul class="rules">
+    <li>لا شاشة اشتراك في التسجيل، ولا في منتصف جلسة تركيز أو ورد.</li>
+    <li>عرض بكور+ يظهر فقط بعد 14 يوماً من الاستخدام، وعند تقرير حقيقي جاهز: «تقريرك الأول جاهز. هذه معاينة.»</li>
+    <li>تجربة 14 يوماً بلا بطاقة، وتسعير سنوي واضح، وخيار شراء مدى الحياة، وسعر مخفض للطلاب.</li>
+    <li>إلغاء الاشتراك لا يحذف أي بيانات، ويُبقي كل الميزات المجانية كما هي.</li>
+  </ul>
+</section>
+
+<!-- Dev plan -->
+<section aria-labelledby="s5">
+  <div class="section-head">
+    <span class="kicker">للمبرمجين</span>
+    <h2 id="s5">تنفيذ الميزة الأولى: تسجيل الشاشات الثلاث</h2>
+    <p>الشاشة الأولى نُشرت جزئياً: اكتشاف المدينة والبلد وطريقة الحساب من الجهاز (<code>src/lib/regionDefaults.js</code>). بقي ضغط المسار كله إلى 3 شاشات.</p>
+  </div>
+  <ol class="steps">
+    <li><div>
+      <h3>مكوّن جديد <code>QuickStart.jsx</code> بثلاث شاشات</h3>
+      <p>الشاشة ١ تعيد استخدام جزء الموقع والاكتشاف من <code>DayFingerprint.jsx</code> مع عرض مواقيت اليوم. الشاشة ٢ تحسب <code>day_start_time</code> و<code>day_end_time</code> من الاستيقاظ ومدة النوم عبر <code>lib/sleep.js</code>. الشاشة ٣ تختار عادة واحدة من <code>lib/habitLibrary.js</code>. باقي حقول <code>UserPreference</code> تأخذ قيمها الافتراضية الحالية. لا حقول جديدة في المخطط، فلا حاجة لدفع الكيانات إلى Base44.</p>
+    </div></li>
+    <li><div>
+      <h3>الربط في <code>Dashboard.jsx</code></h3>
+      <p>عندما يكون <code>onboarding_complete</code> غير مفعّل يظهر <code>QuickStart</code> بدل البصمة وشاشة الترحيب، ويحفظ عبر <code>saveFingerprint</code> نفسها، ثم يفتح شاشة «الآن» على مسار اليوم. البصمة الكاملة تبقى في تبويب «بصمتي» للتعديل لاحقاً. الأسئلة المتأخرة تُضاف كبطاقة في شاشة «الآن» تُعرض سؤالاً واحداً في اليوم.</p>
+    </div></li>
+    <li><div>
+      <h3>الاختبار ومعيار القبول</h3>
+      <p>اختبار وحدة لحساب حدود اليوم من الاستيقاظ والنوم، واختبار متصفح بعرض 320 و390 و1440 باللغتين والوضعين الفاتح والداكن. معيار القبول: حساب جديد يصل إلى مسار يومه في 3 شاشات وأقل من 60 ثانية، ولا تظهر نافذة إذن قبل ضغط المستخدم على «استخدم موقعي». ويُجرَّب الحفظ على حسابين حقيقيين بعد إصلاح صلاحيات الإنشاء الأخير.</p>
+    </div></li>
+  </ol>
+</section>
+
+<footer>
+  <p>مبني على كود بكور الحالي (<code>bakoor-app/src</code>) وعلى ملاحظات فريق بكور عن المنافسين. الأرقام في الشاشات المقترحة أمثلة توضيحية.</p>
+</footer>
+
+</div>

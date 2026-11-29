@@ -1,0 +1,76 @@
+.planner-app, .planner-app.is-now, .planner-app.is-planning {
+  --planner-bg: #f9fafc;
+  --planner-panel: #ffffff;
+  --planner-ink: #192027;
+  --planner-muted: #56616b;
+  --planner-line: #d9dee4;
+  --planner-green: #28345c;
+  --planner-green-2: #1c2541;
+  --planner-mint: #edf0f7;
+  --dawn-action: #ffc857;
+  --dawn-action-hover: #ffd67d;
+  --dawn-ink: #0b132b;
+  --now-edge: #0b132b;
+  --planning-edge: #0b132b;
+  --now-rail: #e4e8ed;
+  --bakoor-sun: #ba7c14;
+  --bakoor-prayer: #956517;
+  --bakoor-prayer-soft: #fbf1db;
+  --now-button-ink: #0b132b;
+  --planning-button-ink: #0b132b;
+  font-family: var(--bakoor-font);
+}
+:root[data-theme="night"] .planner-app,
+:root[data-theme="night"] .planner-app.is-now,
+:root[data-theme="night"] .planner-app.is-planning {
+  --planner-bg: #181a1e;
+  --planner-panel: #22252b;
+  --planner-ink: #f9fbff;
+  --planner-muted: #b9c0cc;
+  --planner-line: #454a55;
+  --planner-green: #ffcf6a;
+  --planner-green-2: #ffe0a0;
+  --planner-mint: #332e23;
+  --now-edge: #ffc857;
+  --planning-edge: #ffc857;
+  --now-rail: #353943;
+  --bakoor-sun: #ffc857;
+  --bakoor-prayer: #f3c568;
+  --bakoor-prayer-soft: #352f22;
+}
+.planner-app .brand-lockup { gap: 11px; }
+.planner-app .brand-mark, .planner-app.is-now .brand-mark, .planner-app.is-planning .brand-mark { width: 40px; height: 40px; }
+.planner-app .brand-copy strong { font-size: 25px; line-height: 1.3; color: var(--planner-ink); }
+.planner-app[dir="ltr"] .brand-copy strong { font-family: var(--bakoor-font); font-size: 24px; font-weight: 750; }
+.planner-app .planner-topbar { background: var(--planner-bg); box-shadow: none; backdrop-filter: none; }
+.planner-app .planner-primary,
+.planner-app.is-now .now-primary,
+.planner-app .focus-recovery .planner-primary {
+  color: var(--dawn-ink); background: var(--dawn-action); border: 1px solid var(--dawn-action); border-radius: 4px; box-shadow: 0 2px 0 #b47b20; min-height: 48px;
+}
+.planner-app .planner-primary:hover, .planner-app.is-now .now-primary:hover { background: var(--dawn-action-hover); }
+.planner-app .planner-primary:disabled, .planner-app .now-primary:disabled { opacity: .5; box-shadow: none; }
+.planner-app .workspace-nav button.active { color: var(--planner-ink); }
+.planner-app .workspace-nav button.active::after { background: var(--dawn-action); width: 28px; inset-inline-start: calc(50% - 14px); }
+.planner-app .workspace-nav button.active > svg { color: var(--bakoor-sun); }
+.planner-app .planner-demo-banner { color: var(--planner-muted); background: var(--planner-bg); font-size: 11px; }
+.planner-app .memory-status:not(.memory-error) { color: var(--planner-muted); }
+.planner-app .energy-options button.active { background: #1c2541; border-color: #1c2541; color: #f9fbff; }
+.planner-app .energy-options button.active .energy-meter { color: #ffc857; }
+.planner-app .planning-date-switch { background: transparent; border: 1px solid var(--planner-line); padding: 3px; }
+.planner-app .planning-date-switch > button.active { background: var(--planner-panel); box-shadow: inset 0 -2px 0 var(--dawn-action); color: var(--planner-ink); }
+.planner-app .composer-tabs button.active { background: #1c2541; color: #f9fbff; }
+.planner-app .stepper-item.active > span { background: var(--dawn-action); border-color: var(--dawn-action); color: var(--dawn-ink); }
+.planner-app .stepper-item.complete > span { background: transparent; color: var(--planner-green); }
+.planner-app .now-period { padding-bottom: 22px; }
+.planner-app .now-period-details > span time { border-bottom-color: var(--dawn-action); }
+.planner-app .now-next { border-top: 1px solid var(--planner-line); }
+.planner-app .now-action h2 { overflow-wrap: anywhere; }
+.planner-app .timeline-block { box-shadow: none; }
+.planner-app .execution-focus-finish { background: var(--dawn-action); color: var(--dawn-ink); border-color: var(--dawn-action); }
+.planner-app .focus-session { background: var(--planner-bg); }
+@media (max-width: 359px) {
+  .planner-app .brand-lockup { gap: 7px; }
+  .planner-app .brand-mark, .planner-app.is-now .brand-mark, .planner-app.is-planning .brand-mark { width: 34px; height: 34px; }
+  .planner-app[dir="ltr"] .brand-copy strong { font-size: 21px; }
+}

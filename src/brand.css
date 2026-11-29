@@ -1,0 +1,3 @@
+/* Approved bitmap mark, exported without redrawing its geometry or colors. */
+.dawn-mark { position: relative; display: inline-block; flex: 0 0 auto; width: 48px; height: 48px; overflow: hidden; border-radius: 26%; isolation: isolate; vertical-align: middle; }
+.dawn-mark > img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }

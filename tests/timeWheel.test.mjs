@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { formatTime, from12, minuteOptions, parseTime, to12 } from "../src/lib/timeWheel.js";
+
+test("values stay HH:MM in 24 hours, like the system field", () => {
+  assert.deepEqual(parseTime("22:30"), { hours: 22, minutes: 30 });
+  assert.deepEqual(parseTime("7:05"), { hours: 7, minutes: 5 });
+  assert.deepEqual(parseTime(""), { hours: 7, minutes: 0 });
+  assert.equal(formatTime(4, 5), "04:05");
+});
+
+test("12-hour wheels with ص/م round-trip every hour of the day", () => {
+  assert.deepEqual(to12(0), { hour12: 12, pm: false });
+  assert.deepEqual(to12(12), { hour12: 12, pm: true });
+  assert.deepEqual(to12(13), { hour12: 1, pm: true });
+  for (let hours = 0; hours < 24; hours += 1) {
+    const { hour12, pm } = to12(hours);
+    assert.equal(from12(hour12, pm), hours);
+  }
+});
+
+test("minutes in steps of 5, keeping an existing odd value", () => {
+  assert.equal(minuteOptions(5, 0).length, 12);
+  assert.deepEqual(minuteOptions(15, 0), [0, 15, 30, 45]);
+  assert.ok(minuteOptions(5, 17).includes(17));
+});

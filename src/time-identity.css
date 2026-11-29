@@ -1,0 +1,100 @@
+.planner-app {
+  --bakoor-sun: #e6b24f;
+  --bakoor-prayer: #176448;
+  --bakoor-prayer-soft: #e2eee7;
+  --bakoor-devotion: #94651e;
+  --bakoor-devotion-soft: #f5ecd9;
+  --bakoor-learning: #316f94;
+  --bakoor-learning-soft: #e5eff6;
+  --bakoor-work: #426878;
+  --bakoor-work-soft: #e6eef1;
+  --bakoor-movement: #a1516b;
+  --bakoor-movement-soft: #f5e8ed;
+  --bakoor-daily: #31796f;
+  --bakoor-daily-soft: #e4f0ed;
+  --bakoor-rest: #68716d;
+  --bakoor-rest-soft: #e9edeb;
+}
+:root[data-theme="night"] .planner-app {
+  --bakoor-sun: #edc471;
+  --bakoor-prayer: #78c3a4;
+  --bakoor-prayer-soft: #22372e;
+  --bakoor-devotion: #d7af61;
+  --bakoor-devotion-soft: #373022;
+  --bakoor-learning: #80b8dc;
+  --bakoor-learning-soft: #23333e;
+  --bakoor-work: #8eb6c4;
+  --bakoor-work-soft: #26353a;
+  --bakoor-movement: #d491a6;
+  --bakoor-movement-soft: #3e2a32;
+  --bakoor-daily: #83beb3;
+  --bakoor-daily-soft: #233933;
+  --bakoor-rest: #a5b1aa;
+  --bakoor-rest-soft: #303632;
+}
+[data-task-tone="prayer"] { --task-color: var(--bakoor-prayer); --task-soft: var(--bakoor-prayer-soft); }
+[data-task-tone="devotion"] { --task-color: var(--bakoor-devotion); --task-soft: var(--bakoor-devotion-soft); }
+[data-task-tone="learning"] { --task-color: var(--bakoor-learning); --task-soft: var(--bakoor-learning-soft); }
+[data-task-tone="work"] { --task-color: var(--bakoor-work); --task-soft: var(--bakoor-work-soft); }
+[data-task-tone="movement"] { --task-color: var(--bakoor-movement); --task-soft: var(--bakoor-movement-soft); }
+[data-task-tone="daily"] { --task-color: var(--bakoor-daily); --task-soft: var(--bakoor-daily-soft); }
+[data-task-tone="rest"] { --task-color: var(--bakoor-rest); --task-soft: var(--bakoor-rest-soft); }
+.time-reservoir { position: relative; width: 48px; min-height: 176px; flex-shrink: 0; align-self: stretch; }
+.time-reservoir-icon { position: absolute; inset-inline: 0; top: 0; height: 46px; border-radius: 8px; display: grid; place-items: center; color: var(--task-color); background: var(--task-soft); z-index: 2; }
+.time-reservoir-track { position: absolute; top: 58px; bottom: 0; width: 18px; inset-inline-start: 15px; background: var(--task-soft); border-radius: 5px; }
+.time-reservoir-fill { position: absolute; inset: 0; background: var(--task-color); border-radius: inherit; transform: scaleY(var(--remaining-fraction)); transform-origin: center bottom; transition: transform 900ms linear; }
+.time-reservoir-edge { position: absolute; height: 3px; inset-inline: -5px; top: calc((1 - var(--remaining-fraction)) * 100%); background: var(--bakoor-sun); transform: translateY(-50%); transition: top 900ms linear; }
+.time-reservoir-edge::after { content: ""; position: absolute; inset-inline-end: -2px; width: 5px; height: 5px; top: -1px; background: var(--bakoor-sun); transform: rotate(45deg); }
+.time-reservoir-ticks { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-evenly; }
+.time-reservoir-ticks i { display: block; height: 1px; width: 7px; margin-inline: auto; background: var(--planner-panel); opacity: .7; }
+.time-reservoir[data-phase="completed"] .time-reservoir-edge, .time-reservoir[data-phase="elapsed"] .time-reservoir-edge { visibility: hidden; }
+.time-reservoir[data-phase="completed"] .time-reservoir-icon { color: var(--planner-muted); background: var(--planner-line); }
+.time-reservoir[data-paused] .time-reservoir-edge { background: var(--planner-muted); }
+.time-reservoir.is-compact { width: auto; min-height: 38px; background: none; border-radius: 6px; overflow: hidden; }
+.time-reservoir.is-compact .time-reservoir-track { inset: 0; width: auto; border-radius: 6px; }
+.time-reservoir.is-compact .time-reservoir-icon { width: 24px; height: 26px; border-radius: 4px; inset-inline: 0; top: 8px; margin-inline: auto; background: var(--planner-panel); }
+.time-reservoir.is-compact .time-reservoir-edge { inset-inline: 0; }
+.time-reservoir.is-compact .time-reservoir-edge::after { display: none; }
+.now-task-layout { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 22px; min-height: 194px; }
+.now-task-copy { min-width: 0; }
+.now-action-label { min-height: 23px; color: var(--task-color); }
+.now-task-copy h2 { margin-top: 5px; }
+.now-countdown { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; }
+.now-countdown time { direction: ltr; min-width: 5ch; font-size: 37px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--task-color); }
+.now-countdown > span { font-size: 12px; color: var(--planner-muted); max-width: 110px; line-height: 1.6; }
+.now-countdown.is-done time { color: var(--planner-muted); font-size: 22px; }
+.now-next[data-task-tone] > svg { color: var(--task-color); }
+.now-period-track > span { background: var(--bakoor-sun); }
+:root .planner-app .live-block[data-task-tone] { --block-color: var(--task-color); --block-soft: var(--task-soft); }
+.live-now-line time { color: var(--planner-ink); }
+.live-now-line > span { background: var(--bakoor-sun); }
+.focus-session { overflow-y: auto; }
+.focus-session-header .brand-lockup { color: var(--planner-green); }
+.focus-session-header .brand-mark { width: 34px; height: 34px; }
+.focus-session .focus-close { width: 44px; height: 44px; }
+.focus-session-main h2 { font-size: 36px; line-height: 1.4; }
+.focus-time-display { width: min(100%, 400px); display: grid; grid-template-columns: 48px minmax(0, 1fr); align-items: center; gap: 24px; margin: 30px 0; text-align: start; }
+.focus-time-display .time-reservoir { min-height: 208px; }
+.focus-time-display .execution-focus-timer { min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; justify-items: start; gap: 10px; }
+.focus-time-display .execution-focus-timer strong { font-size: 54px; line-height: 1.2; color: var(--task-color); }
+.focus-time-display .execution-focus-timer strong.is-overtime { color: var(--planner-ink); }
+.focus-time-display .execution-focus-timer span { font-size: 13px; line-height: 1.6; }
+.focus-time-display .execution-focus-timer > svg { color: var(--task-color); }
+.focus-session-main > p { font-size: 13px; }
+.focus-session-main .focus-kicker { font-size: 13px; }
+.focus-session-main .focus-paused { color: var(--planner-muted); font-size: 12px; min-height: 20px; }
+@media (max-width: 600px) {
+  .now-task-layout { gap: 16px; }
+  .now-task-copy h2 { font-size: 24px; }
+  .now-countdown { align-items: start; flex-direction: column; gap: 4px; }
+  .now-countdown > span { max-width: none; }
+  .now-countdown time { font-size: 34px; }
+  .focus-session-main h2 { font-size: 28px; }
+  .focus-time-display { gap: 16px; }
+  .focus-time-display .execution-focus-timer strong { font-size: 40px; }
+  .focus-time-display .time-reservoir { min-height: 184px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .time-reservoir-fill, .time-reservoir-edge { transition: none; }
+  .live-block { transition: none; }
+}

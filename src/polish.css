@@ -1,0 +1,127 @@
+/* Soft depth (Things 3 / Structured): cards float on the ground with a soft
+   shadow instead of a hard border, corners are rounder, and the main button
+   carries a faint warm glow. One place for these values (see DESIGN.md,
+   Shapes and Elevation); loaded last so it wins over the older sheets. */
+:root {
+  --bakoor-radius-card: 16px;
+  --bakoor-radius-dialog: 20px;
+  --bakoor-radius-control: 12px;
+  --bakoor-shadow-card: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .06);
+  --bakoor-shadow-raised: 0 16px 40px rgb(15 23 42 / .16);
+  --bakoor-card-edge: transparent;
+}
+:root[data-theme="night"] {
+  --bakoor-shadow-card: 0 1px 2px rgb(0 0 0 / .35), 0 8px 24px rgb(0 0 0 / .28);
+  --bakoor-shadow-raised: 0 16px 40px rgb(0 0 0 / .45);
+  /* at night a shadow alone barely separates surfaces: keep a faint edge */
+  --bakoor-card-edge: color-mix(in srgb, var(--planner-line) 55%, transparent);
+}
+
+/* Cards and panels */
+.planner-app :is(
+  .composer-panel, .setup-panel, .welcome-card, .settings-section, .account-data-panel,
+  .habit-library, .task-helper, .planning-helper, .rescue-summary, .live-timeline-shell,
+  .capacity-ribbon, .decision-panel, .capacity-panel, .fingerprint-builder, .fingerprint-choice-group,
+  .sleep-result, .sleep-mode, .sleep-nap-plan, .habit-composer, .task-details, .habit-rows
+) {
+  border-color: var(--bakoor-card-edge);
+  border-radius: var(--bakoor-radius-card);
+  box-shadow: var(--bakoor-shadow-card);
+}
+.planner-app .day-plan-panel .timeline-scroll { border-radius: var(--bakoor-radius-card); }
+
+/* Dialogs and sheets */
+.planner-app :is(.recovery-dialog, .habit-checkin-dialog) { border-radius: var(--bakoor-radius-dialog); box-shadow: var(--bakoor-shadow-raised); }
+.gap-sheet { border-radius: var(--bakoor-radius-dialog) var(--bakoor-radius-dialog) 0 0; }
+.planner-toast { border-radius: var(--bakoor-radius-control); box-shadow: var(--bakoor-shadow-raised); }
+
+/* Controls */
+.planner-app :is(.planner-primary, .planner-secondary, .planner-input-shell, .planner-icon-button) { border-radius: var(--bakoor-radius-control); }
+.planner-app .planner-field :is(input, select, textarea) { border-radius: var(--bakoor-radius-control); }
+.planner-app .planner-primary:not(:disabled) { box-shadow: 0 4px 14px color-mix(in srgb, var(--dawn-action, #ffc857) 38%, transparent); }
+.planner-app .planner-primary:not(:disabled):active { box-shadow: 0 2px 6px color-mix(in srgb, var(--dawn-action, #ffc857) 30%, transparent); }
+.planner-app :is(.energy-options button, .composer-tabs button, .plan-variant-switch button) { border-radius: var(--bakoor-radius-control); }
+
+/* Sign-in uses the same font and corners */
+.auth-page :is(input, button, .auth-panel, .auth-card) { border-radius: var(--bakoor-radius-control); }
+
+/* App shell (feels like an installed app, not a web page) */
+.planner-app :is(button, .workspace-nav, .planner-topbar) { -webkit-tap-highlight-color: transparent; }
+.planner-app :is(.workspace-nav, .planner-topbar, .capacity-ribbon-head, .live-row, .habit-row, .routine-screen) { -webkit-user-select: none; user-select: none; }
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; }
+}
+
+/* Header: the logo is the way home; one action (Settings) */
+.planner-app .planner-topbar { min-height: calc(56px + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); padding-inline: 16px; gap: 12px; }
+.planner-app .brand-home { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.planner-app .brand-home:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 4px; border-radius: 12px; }
+.planner-app .brand-home .brand-mark { width: 36px; height: 36px; }
+.planner-app .brand-home .brand-copy span { display: none; }
+.planner-app .brand-home .brand-copy strong { font-size: 22px; font-weight: 700; }
+.planner-app .planner-topbar .settings-open { min-width: 44px; min-height: 44px; border-color: transparent; background: transparent; }
+.planner-app .planner-topbar .settings-open.active, .planner-app .planner-topbar .settings-open:hover { background: var(--planner-mint); }
+
+/* Bottom bar: three tabs, the active one marked by a capsule behind its icon */
+.planner-app .workspace-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 6px 4px; border: 0; background: transparent; color: var(--planner-muted); font: inherit; font-size: 12px; font-weight: 600; }
+.planner-app .workspace-nav button::after { content: none !important; }
+.planner-app .workspace-nav .nav-icon { display: grid; place-items: center; width: 60px; height: 32px; border-radius: 999px; transition: background-color 180ms ease, color 180ms ease; }
+.planner-app .workspace-nav button.active { color: var(--planner-ink); }
+.planner-app .workspace-nav button.active .nav-icon { background: color-mix(in srgb, var(--planner-gold, #c9892c) 22%, transparent); color: var(--planner-ink); }
+.planner-app .workspace-nav .nav-label { line-height: 1.2; white-space: nowrap; }
+@media (max-width: 600px) {
+  .planner-app .workspace-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 72px; padding-top: 6px; box-shadow: 0 -4px 20px rgb(15 23 42 / .06); }
+}
+@media (min-width: 601px) {
+  .planner-app .workspace-nav button { flex-direction: row; min-width: 140px; gap: 8px; font-size: 14px; }
+  .planner-app .workspace-nav .nav-icon { width: auto; height: auto; padding: 6px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .planner-app .workspace-nav .nav-icon { transition: none; } }
+
+/* Settings: links to screens that left the tab bar */
+.settings-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 4px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--planner-line) 60%, transparent); background: transparent; color: var(--planner-ink); font: inherit; text-align: start; cursor: pointer; }
+.settings-link:last-child { border-bottom: 0; }
+.settings-link > svg:first-child { flex: none; color: var(--planner-green); }
+.settings-link > span { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.settings-link small { color: var(--planner-muted); font-size: 12px; }
+.settings-link > svg:last-child { flex: none; color: var(--planner-muted); }
+.settings-link:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; border-radius: 10px; }
+
+/* Time field and wheel picker (alarm-app style) */
+.time-field { display: inline-flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--planner-line); border-radius: var(--bakoor-radius-control, 12px); background: var(--planner-panel); color: var(--planner-ink); font: inherit; font-size: 16px; text-align: start; cursor: pointer; touch-action: manipulation; }
+.time-field > svg { flex: none; color: var(--planner-muted); }
+.time-field > span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.time-field > small { color: var(--planner-muted); font-size: 13px; }
+.time-field:disabled { opacity: .55; cursor: default; }
+.time-field:focus-visible { outline: 2px solid var(--planner-green); outline-offset: 2px; }
+.time-sheet { gap: 16px; }
+.time-sheet header h2 { margin: 0; }
+.time-wheels { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 240px; padding-inline: 24px; overflow: hidden; }
+.time-wheel-band { position: absolute; inset-inline: 16px; top: 50%; height: 52px; transform: translateY(-50%); border-radius: 16px; background: color-mix(in srgb, var(--planner-gold, #c9892c) 14%, transparent); pointer-events: none; }
+.time-wheel { position: relative; height: 240px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); mask-image: linear-gradient(transparent, #000 32%, #000 68%, transparent); outline: none; }
+.time-wheel::-webkit-scrollbar { display: none; }
+.time-wheel:focus-visible { box-shadow: inset 0 0 0 2px var(--planner-green); border-radius: 16px; }
+.time-wheel-pad { height: 96px; }
+.time-wheel-item { display: block; width: 100%; height: 48px; padding: 0; border: 0; background: transparent; color: var(--planner-muted); font: inherit; font-size: 22px; font-variant-numeric: tabular-nums; text-align: center; scroll-snap-align: center; cursor: pointer; opacity: .45; transition: opacity 120ms ease, transform 120ms ease; }
+.time-wheel-item.is-near { opacity: .7; }
+.time-wheel-item.is-selected { color: var(--planner-ink); font-size: 34px; font-weight: 700; opacity: 1; }
+.time-wheel-colon { position: relative; z-index: 1; display: grid; place-items: center; width: 28px; color: var(--planner-gold, #c9892c); font-size: 32px; font-weight: 700; }
+.time-meridiem { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--planner-line) 45%, transparent); }
+.time-meridiem button { min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--planner-muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.time-meridiem button.active { background: var(--planner-panel); color: var(--planner-ink); box-shadow: 0 1px 4px rgb(15 23 42 / .12); }
+.time-done { min-height: 56px; justify-content: center; gap: 8px; border-radius: 999px; font-size: 17px; }
+.time-done span { font-variant-numeric: tabular-nums; }
+.time-type-toggle { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 0; border-radius: 999px; background: transparent; color: var(--planner-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.time-typing input { min-height: 52px; font-size: 20px; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .time-wheel { scroll-behavior: auto; } .time-wheel-item { transition: none; } }
+.recovery-unavailable { margin: 0; padding: 0 20px; color: var(--planner-muted); font-size: 13px; }
+
+/* The privacy page link under the sign-in form: a 48px target, quiet. */
+.auth-privacy-link { display: block; margin-top: var(--space-4, 16px); min-height: 48px; line-height: 48px; text-align: center; color: inherit; opacity: 0.8; font-size: 14px; }
+
+/* A shared routine waiting on the sign-in screen. */
+.auth-blueprint { display: grid; gap: 8px; margin: 0 0 16px; padding: 16px; border: 1px solid color-mix(in srgb, #ffc857 55%, transparent); border-radius: 16px; background: color-mix(in srgb, #ffc857 8%, transparent); }
+.auth-blueprint small { color: #b9811f; font-size: 12px; line-height: 16px; font-weight: 700; }
+.auth-blueprint strong { font-size: 20px; line-height: 28px; }
+.auth-blueprint p { margin: 0; font-size: 14px; line-height: 20px; opacity: .85; }
+.auth-blueprint .demo-button { min-height: 48px; }

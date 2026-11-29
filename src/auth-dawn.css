@@ -1,0 +1,103 @@
+/* Login screen in the approved Dawn identity (2026-11-18): daylight neutrals
+   and charcoal nights, a deep indigo brand panel, gold primary action, and
+   the mark + wordmark in the page flow on phones (it used to be positioned
+   absolutely over the heading). Scoped to .auth-page. */
+.auth-page {
+  --auth-bg: #f9fafc;
+  --auth-panel: #ffffff;
+  --auth-ink: #192027;
+  --auth-muted: #56616b;
+  --auth-line: #d9dee4;
+  --auth-accent: #28345c;
+  --auth-action: #ffc857;
+  --auth-action-hover: #ffd67d;
+  --auth-action-ink: #0b132b;
+  --auth-focus: #28345c;
+  background: var(--auth-bg);
+  color: var(--auth-ink);
+  font-family: var(--bakoor-font);
+}
+:root[data-theme="night"] .auth-page {
+  --auth-bg: #181a1e;
+  --auth-panel: #22252b;
+  --auth-ink: #f9fbff;
+  --auth-muted: #b9c0cc;
+  --auth-line: #454a55;
+  --auth-accent: #ffcf6a;
+  --auth-focus: #ffc857;
+}
+
+/* Brand panel: deep indigo night sky with the gold dawn line. */
+.auth-page .auth-brand-panel { background: linear-gradient(170deg, #1c2541 0%, #0b132b 78%); color: #f9fbff; }
+.auth-page .auth-brand-panel::after { border-color: rgba(255, 200, 87, 0.16); box-shadow: 0 0 0 48px rgba(255, 200, 87, 0.035), 0 0 0 96px rgba(255, 200, 87, 0.02); }
+.auth-page .auth-brand-panel .brand-copy strong { color: #f9fbff; }
+.auth-page .auth-brand-panel .brand-copy span,
+.auth-page .auth-brand-panel p { color: #c9cfdf; }
+.auth-page .auth-brand-content .eyebrow,
+.auth-page .auth-proof-list svg { color: #ffc857; }
+.auth-page .auth-day-rhythm span { background: rgba(255, 255, 255, 0.16); }
+.auth-page .auth-day-rhythm .active span { background: #ffc857; }
+.auth-page .auth-day-rhythm small { color: #aab2c8; }
+
+/* Form panel. */
+.auth-page .auth-form-panel { background: var(--auth-bg); }
+.auth-page .auth-form header .eyebrow { color: var(--auth-accent); letter-spacing: 0; }
+.auth-page .auth-form header h2 { color: var(--auth-ink); }
+.auth-page .auth-form header p,
+.auth-page .field-label,
+.auth-page .auth-switch { color: var(--auth-muted); }
+.auth-page .input-shell { background: var(--auth-panel); border-color: var(--auth-line); border-radius: 6px; }
+.auth-page .input-shell input { color: var(--auth-ink); }
+.auth-page .input-shell svg { color: var(--auth-muted); }
+.auth-page .input-shell:focus-within { border-color: var(--auth-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-focus) 22%, transparent); }
+.auth-page .form-link,
+.auth-page .auth-switch button { color: var(--auth-accent); font-weight: 700; }
+.auth-page .auth-submit {
+  min-height: 50px; border-radius: 4px; border: 1px solid var(--auth-action);
+  background: var(--auth-action); color: var(--auth-action-ink); box-shadow: 0 2px 0 #b47b20; font-weight: 700;
+}
+.auth-page .auth-submit:hover { background: var(--auth-action-hover); }
+.auth-page .auth-submit:disabled { opacity: 0.6; box-shadow: none; }
+.auth-page .auth-submit:focus-visible,
+.auth-page .demo-button:focus-visible,
+.auth-page .auth-language-toggle:focus-visible { outline: 3px solid var(--auth-focus); outline-offset: 2px; }
+.auth-page .demo-divider { color: var(--auth-muted); }
+.auth-page .demo-divider::before,
+.auth-page .demo-divider::after { background: var(--auth-line); }
+.auth-page .demo-button { background: transparent; border: 1px solid var(--auth-line); color: var(--auth-ink); border-radius: 4px; min-height: 48px; }
+.auth-page .demo-button:hover { border-color: var(--auth-accent); }
+.auth-page .auth-language-toggle { background: var(--auth-panel); border-color: var(--auth-line); color: var(--auth-ink); min-height: 40px; }
+
+/* Phones and tablets: the brand sits above the form, in the page flow, so
+   it can never cover the heading or the language button. */
+.auth-page .auth-mobile-brand { display: none; }
+@media (max-width: 940px) {
+  .auth-page .auth-form-panel {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 28px; padding: 76px 20px 40px;
+  }
+  .auth-page .auth-mobile-logo { display: none; }
+  .auth-page .auth-mobile-brand { display: flex; width: min(100%, 440px); gap: 12px; align-items: center; }
+  .auth-page .auth-mobile-brand .brand-mark { width: 44px; height: 44px; }
+  .auth-page .auth-mobile-brand .brand-copy { display: grid; gap: 2px; min-width: 0; }
+  .auth-page .auth-mobile-brand .brand-copy strong { font-size: 22px; line-height: 1.25; color: var(--auth-ink); }
+  .auth-page .auth-mobile-brand .brand-copy span { font-size: 12px; line-height: 1.5; color: var(--auth-muted); }
+  .auth-page .auth-form header { margin-bottom: 22px; }
+  .auth-page .auth-form header h2 { font-size: 28px; }
+}
+@media (max-width: 359px) {
+  .auth-page .auth-form-panel { padding-inline: 16px; }
+  .auth-page .auth-mobile-brand .brand-copy span { display: none; }
+}
+
+/* Resend verification code (launch phase 1) */
+.auth-page .auth-resend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.auth-page .auth-resend:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

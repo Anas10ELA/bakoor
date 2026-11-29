@@ -1,0 +1,33 @@
+# Dependencies
+node_modules
+
+# Build
+dist
+
+# Environment
+.env
+.env.*
+*.local
+
+# Editor
+.vscode
+.idea
+.DS_Store
+*.swp
+
+# Base44
+.app.json*
+.types/
+
+# Local verification
+test-results/
+vite-*.log
+
+# Playwright CLI (snapshots, screenshots, recordings)
+.playwright-cli/
+
+# Local machine only (absolute paths, personal permissions)
+.claude/launch.json
+.claude/settings.local.json
+# Third-party skill media (39 MB, re-downloadable with the skill)
+.claude/skills/design-taste-frontend/assets/

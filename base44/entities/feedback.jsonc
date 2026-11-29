@@ -1,0 +1,19 @@
+{
+  "name": "Feedback",
+  "type": "object",
+  "description": "A note sent from the account tab. The sender reads their own; only the admin reads all and may change or remove them.",
+  "properties": {
+    "message": { "type": "string", "description": "What the person wrote (up to 1000 characters)" },
+    "category": { "type": "string", "enum": ["bug", "idea", "other"], "default": "other" },
+    "language": { "type": "string", "enum": ["ar", "en"], "default": "ar" },
+    "screen": { "type": "string", "description": "Where it was sent from, e.g. settings" },
+    "app_version": { "type": "string", "description": "The service-worker shell version, to match a report to a build" }
+  },
+  "required": ["message"],
+  "rls": {
+    "create": { "$or": [{ "user_condition": { "role": "user" } }, { "user_condition": { "role": "admin" } }] },
+    "read": { "$or": [{ "created_by": "{{user.email}}" }, { "user_condition": { "role": "admin" } }] },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

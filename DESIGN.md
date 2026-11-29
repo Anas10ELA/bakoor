@@ -1,0 +1,196 @@
+---
+version: alpha
+name: Bakoor (بكور) — Dawn
+description: A calm, prayer-anchored day planner. Arabic-first and right-to-left, on a cool paper ground with deep dawn indigo for structure and a single warm sunrise gold for the one action that matters. The day is read around the five prayers; free time is shown, never left as blank space.
+
+colors:
+  # Light ("day") theme — the values that win in src/brand-polish.css
+  canvas: "#f9fafc"          # --planner-bg
+  surface: "#ffffff"         # --planner-panel
+  ink: "#192027"             # --planner-ink
+  muted: "#56616b"           # --planner-muted
+  hairline: "#d9dee4"        # --planner-line
+  indigo: "#28345c"          # --planner-green (name is historical: it is the brand indigo)
+  indigo-deep: "#1c2541"     # --planner-green-2
+  indigo-soft: "#edf0f7"     # --planner-mint
+  dawn-action: "#ffc857"     # primary button fill
+  dawn-action-hover: "#ffd67d"
+  dawn-ink: "#0b132b"        # text on dawn-action, strong edges
+  sun: "#ba7c14"             # --bakoor-sun, small warm accents
+  gold: "#b9811f"            # --planner-gold, free-time pills, capacity ribbon, prayer dots
+  gold-soft: "#f9eed7"
+  prayer: "#956517"          # --bakoor-prayer
+  prayer-soft: "#fbf1db"
+  blue: "#2f7190"            # --planner-blue (task tones)
+  coral: "#a55460"           # --planner-coral (errors, overload)
+  night:
+    canvas: "#181a1e"
+    surface: "#22252b"
+    ink: "#f9fbff"
+    muted: "#b9c0cc"
+    hairline: "#454a55"
+    accent: "#ffcf6a"        # indigo becomes sunrise gold at night
+    accent-soft: "#332e23"
+    sun: "#ffc857"
+    prayer: "#f3c568"
+    prayer-soft: "#352f22"
+
+typography:
+  family: '"IBM Plex Sans Arabic", Tahoma, "Segoe UI", Arial, sans-serif'   # var(--bakoor-font), bundled (src/fonts.css)
+  weights: [400, 600, 700]
+  countdown: { fontSize: 56px, fontWeight: 750, lineHeight: 1.1, numerals: tabular }
+  title: { fontSize: 18px-24px, fontWeight: 700 }
+  body: { fontSize: 14px-16px, fontWeight: 400 }
+  meta: { fontSize: 12px-13px, color: muted }
+
+rounded:
+  xs: 3px
+  sm: 6px      # slim timeline rows
+  md: 7px-8px  # cards, timeline blocks, buttons (the common case)
+  lg: 10px     # panels, ribbon, inputs
+  sheet: 18px  # bottom sheet top corners
+  full: 999px  # pills (free-time pills, chips)
+
+spacing:
+  gutter: 6px          # between any two items on a timeline (ROW_GUTTER)
+  page: 16px           # side gutter on phones
+  touch: 44px          # minimum touch target
+---
+
+## Overview
+
+Bakoor plans a Muslim's day around the five prayers. The interface should feel like an early
+morning: quiet, unhurried and clear. The ground is a cool paper white (`canvas`), structure is
+drawn in dawn indigo (`indigo`), and there is one warm colour of action: sunrise gold
+(`dawn-action`) for the single most important button on a screen. At night the system inverts:
+graphite grounds, and gold takes over the accent role that indigo plays by day.
+
+The product is **Arabic-first and right-to-left**. English is a full second language, mirrored
+with `dir="ltr"`. Times, durations and number ranges are wrapped in `dir="ltr"` so they never
+reorder inside Arabic text.
+
+**Key characteristics**
+- One warm action per screen (`dawn-action` with `dawn-ink` text); everything else is outline or text.
+- The day is read in five **stations** (Fajr→Dhuhr, Dhuhr→Asr, Asr→Maghrib, Maghrib→Isha, Isha→end).
+- Prayers are anchors, drawn as **slim rows**, never as tasks to drag.
+- Free time is never blank space: it is an **elastic pill** that can be tapped to fill.
+- Calm motion: short, `transform`/`opacity` only, all of it off under reduced motion.
+
+## Colors
+
+- **Indigo** (`indigo`): headings accents, active navigation, focus rings, the brand mark. Not a button fill.
+- **Dawn action** (`dawn-action` / `dawn-ink`): the primary button only ("ابنِ يومي", "أضف إلى يومي", "اعتماد المسار").
+- **Gold family** (`gold`, `sun`, `prayer`): prayer dots, free-time pills, the capacity ribbon fill, small celebrations. Gold marks *time*, not *action*.
+- **Coral** (`coral`): errors and an overloaded day. Never decorative.
+- **Neutrals** (`ink`, `muted`, `hairline`, `surface`, `canvas`): everything else.
+- Night theme is selected with `:root[data-theme="night"]`; every colour above has a night value. Never hard-code a light-only colour in a component.
+
+## Typography
+
+- One family for Arabic and English: **IBM Plex Sans Arabic** (SIL OFL 1.1), weights 400/600/700, bundled in `src/assets/fonts` and loaded from `src/fonts.css` with `unicode-range`, so Arabic and Latin files load only when needed. Never a font server: the service worker saves the files at install, so text looks the same offline. Use `var(--bakoor-font)`; Tahoma is only the fallback.
+- Big numbers (the Now countdown, the routine timer) use the same family at 56/700 with `tabular-nums`. The share card is drawn with it too (it waits for the font before drawing).
+- Titles 18–24px bold; body 14–16px; meta lines 12–13px in `muted`.
+- Inputs are at least 16px so phones do not zoom on focus.
+- Durations are written naturally in Arabic (ساعة، ساعتان، 3 ساعات و15 د) via `freeDurationText`.
+
+## Layout
+
+- Phone first (375px wide); 16px side gutter; no horizontal scroll.
+- **App shell, not a web page**: a 56px header with only the logo (tapping it goes home to «الآن»). **«حسابي»** (account tab) opens with a profile card — a 64px avatar (one of Bakoor's own — first letter, dawn, crescent, star, book, sprout, mountain, cup, all in the identity's colours, no violet; a photo upload joins the same picker later), a greeting line «أهلاً بك،» on the first day / «مرحباً بعودتك،» after, the name 24/32, e-mail and place 12/16, a 48 edit button that opens «ملفك» (name field + 4-a-row avatar grid of 56 in 64 cells + «احفظ»; the name is never an e-mail), and up to three 72-high stat tiles (today's prayers, this week's habits, days with Bakoor) — then the settings in order of daily use: يومك (sleep, profile), الصلاة، التذكيرات، المظهر، البيانات، الدعم والخصوصية، الحساب. The bottom bar has **four tabs** — الآن، يومي، العادات، حسابي — with a 24px icon and a 12px label; the active tab is marked by a gold capsule behind its icon (Material 3 style). No tap highlight, no text selection on chrome, no rubber-band pull in installed mode; the header respects the status bar (`viewport-fit=cover`).
+- **Launch**: the page's first paint (index.html), the in-app loading screen and the phone's launch screen are the same thing: the full-bleed icon (96px, 24px corners) centred on `#0b132b`. The installable icon is full-bleed (`bakoor-icon-*.png`, purpose `maskable`) so Android's shape never shows empty corners.
+- **Time fields** (`TimeField`): never the system clock dialog. A field shows «10:30 م»; tapping opens a bottom sheet with hour and minute wheels that snap (minutes in 5s), a centred gold band, a ص/م switch, and one large pill «تم 10:30 م»; «اكتب الوقت» falls back to typing. Values stay "HH:MM" (24 h).
+- **Hybrid timeline** (live day and proposal):
+  - Blocks keep a readable height (at least 84px, more if their content needs it — measured after render).
+  - Prayers and adhkar are **slim rows**: 30px slot, 24px visible, time · name · check.
+  - Free stretches of 15+ minutes inside a station become **gap pills**, height `min(88, max(36, 36 + 22·ln(m/15)))`.
+  - A day with nothing but prayers fits in **624px** (13 × 48 touch slots): pills shrink proportionally above 48, keeping their order.
+  - Every item sits in its slot with an 8px gutter (4 above, 4 below). Nothing overlaps.
+  - Hour lines are hidden inside a compressed free stretch (the pill shows its own range).
+- **Capacity ribbon** at the top of a timeline: "مشغول X٪ · متاح Y٪" and the usable free time.
+
+## Spacing & sizing (8pt grid, `src/spacing.css`)
+
+Every space and height is a multiple of 4 or 8; nothing is 5, 10 or 15. Type is a Major Third (×1.25) rounded to the grid. Every control has a **48×48 touch area**, even when its visible icon is 24×24. The numbers live as tokens (`--space-*`, `--text-*`, `--hit`) and in `timelineScale.js` (`GRID`, `ROW_GUTTER`, `COMPACT_ROW_HEIGHT`).
+
+| Token | Value | Use |
+|---|---|---|
+| `--space-1` | 4 | icon to its label |
+| `--space-2` | 8 | between related items; the timeline gutter |
+| `--space-3` | 12 | inside compact rows; card top/bottom padding |
+| `--space-4` | 16 | page edge, card sides, below a block |
+| `--space-6` | 24 | between groups |
+| `--space-8` | 32 | between sections |
+| `--hit` | 48 | smallest touch area |
+| type | 12/16 · 16/24 · 20/28 · 24/32 · 32/40 | tertiary (times) · secondary (tasks, body) · primary (prayer names) · titles · the countdown |
+
+Fixed sizes on a phone: header 56 · bottom bar 80 (12 + 32 capsule + 4 + 16 label + 16) · floating add 56, 16 from the edge and the bar · Settings and «…» 48 · capacity ribbon 96 (12% of an 812 screen: 16 + 24 + 8 + 16 + 8 + 8 + 16) · routine button 72.
+
+Timeline (live day): every item sits in a slot that is a multiple of 8 and includes an 8 gutter (4 above, 4 below), so two items are always exactly 8 apart.
+- Prayer/adhkar row: 40 visible (48 slot); prayer name 20/28 bold, adhkar 16/24; time 12/16; check 24 inside a 48 touch area that meets, never overlaps, the next row's.
+- Task card: at least 72 (12 + 48 touch row + 12), sides 16, title 16/24 (two lines max), time 12/16; slot 80 for 30 min, 96 for 1 h, 112 for 2 h, 128 at most; taller content is measured and rounded up to 8. Icon actions are 48×48 with 20 icons; «ابدأ التركيز» is a 48-high pill.
+- Free-time pill: slot = the log formula rounded to 8, never under 48 (a 40 pill, full touch area) nor over 96; spent free time 32 (not tappable).
+- Minutes too short to use (under 15, no pill) take no room on the live day, so the 8 rhythm is never broken; the proposal keeps real minutes for dragging.
+- An empty day needs at least 13 × 48 = 624 (5 prayers, 2 adhkar, 6 pills); the earlier 460 target predates the 48dp rule.
+
+Habits: rows at least 72 (12 + 48 + 12), check 24 in 48, «…» 48, week dots 8 with 4 between.
+
+## Elevation & depth
+
+Soft depth (`src/polish.css`, loaded last): cards and panels float with `--bakoor-shadow-card` (`0 1px 2px` + `0 8px 24px`, very light) instead of a hard border; dialogs, sheets and toasts use `--bakoor-shadow-raised`. At night a faint edge (`--bakoor-card-edge`) is kept because shadows barely show on dark grounds. The primary (gold) button carries a faint warm glow. No glassmorphism, no neon glow, no gradients on working screens (the sign-in brand panel and the share card are the indigo gradients).
+
+## Shapes
+
+- Cards, panels, live-day capsules: `--bakoor-radius-card` 16px. Dialogs and sheets: `--bakoor-radius-dialog` 20px. Buttons, inputs, chips, menus' items: `--bakoor-radius-control` 12px (menus themselves 14px). Timeline blocks in the proposal keep 7–8px so dragging stays precise.
+- Free-time pills: 18px radius (a full pill when short, a soft rounded rectangle when tall — never an oval). Slim rows: 6px with a 3px coloured inline-start edge.
+- Pills and chips are fully rounded (999px). Free-time pills use a **dashed** gold border; past free time a **dotted** hairline.
+
+## Components
+
+- **Primary button**: `dawn-action` fill, `dawn-ink` text, 44–50px tall, icon + verb + object.
+- **Secondary button**: surface fill, hairline border, ink text.
+- **Live day screen** (Structured-style): the title and one **"…" menu** (edit path, review day, rescue day, estimate note); nothing else above the timeline but the capacity ribbon, which also carries the day's progress ("3 من 14") and its status chip (مريح / ضيق / مزدحم). A floating **"+"** (56px, dawn-action, bottom inline-end) opens the bottom sheet on the next usable free stretch.
+- **Live card (capsule)**: height `min(150, 84 + 28·log2(minutes/30))`, grown to fit its content; 16px radius, no border, soft shadow, tone tint; a 36px round icon with a thin 4px time track under it; titles wrap to two lines. The next task to work on shows a labeled **"ابدأ التركيز"** pill under its title; other cards keep icon actions.
+- **Spent free time** (over, or under 15 minutes left) shrinks to the 36px minimum pill.
+- **Timeline block** (proposal): surface tint of its tone, coloured inline-start edge, title, time range `dir="ltr"`, actions (focus, could-not-do, check).
+- **Slim prayer row**: time, name, "الحالية/التالية" label when active, 24px round check with a 44×30px hit area that never overlaps a neighbour's.
+- **Gap pill**: dashed, `+ {duration} فراغ`, the time range when it is tall enough; tap opens the **bottom sheet**.
+- **Planning flow**: two steps — «الاستعداد» then «المسار» (Structured). «ابنِ مسار اليوم» on the setup screen builds the proposal directly; there is no separate review screen. On the proposal, the session count, task time and what is left outside the day sit in the capacity ribbon's header; «كيف اتُّخذت قرارات اليوم؟» is inside the plan-options fold. Notes about the proposal (starts from now, a task skipped as a habit repeat) fold into one line with a «+N» chip; «the day is over» always stays fully visible. On phones the «مقترح فقط» badge is hidden (the title already says «مسار مقترح»).
+- **Week strip** (top of «الآن», «إعداد يومك» and the live day; not on the proposal step, whose header already names the day): a 48 title button with the month («نوفمبر 2026», or «جمادى الآخرة 1448 هـ») and a «ميلادي/هجري» chip — tapping it switches calendar (also in «حسابي ← المظهر», saved per device). Seven 48-wide day cells (88 high: short name 12/16, the day in a 40 circle, five 4px dots); Saturday first in Arabic, Sunday in English. The five dots are that day's prayers, gold when prayed (kept on the device for 21 days, no times or tasks). The chosen day is a gold capsule (white number inside), today has a gold ring, past days are dimmer. Only today and tomorrow open (they are the days Bakoor plans); on the week's last day the strip slides one day so tomorrow stays visible. It replaces the old «اليوم / غدًا» switch.
+- **Support and privacy** («حسابي ← الدعم والخصوصية»): two 60-high links. «أرسل ملاحظة» opens a bottom sheet: three 48-high kind pills in one row (مشكلة، فكرة، أخرى; the chosen one indigo-soft with an indigo edge), a 5-line message field (16/24, up to 1000 characters, a tabular `n/1000` count at the end side), one muted line saying only the operator reads it, and one gold «أرسل» (its icon mirrored in RTL). A failed send keeps the text and says why (offline, or try later); a sent note becomes a green «وصلتنا ملاحظتك» line and «تم». In a demo there is no form: the sheet says notes need an account and its gold button opens the sign-up form. «الخصوصية» opens `/privacy.html`, a standalone page (Arabic then English, same tokens, light and dark) also linked under the sign-in form as a quiet 48-high text link. The page states only what the code does; when retention, storage or third parties change, update it in the same change (a unit test checks its numbers).
+- **Moving a task** (edit mode on the proposal, `src/lib/moveTask.js`): a swipe scrolls; a 220ms long press (mouse: at once) lifts the card with a light vibration — 2% larger, a deep shadow and a gold edge — and it follows the finger. A dashed gold landing slot shows the exact time it will get, and the tasks in the way slide (160ms) to where they would go, outlined in gold. Drop rules: in a task's first half it takes that task's place, in its second half it goes right after it; everything later moves later just enough, a task that would cross a prayer goes right after the prayer; prayers never move. Nothing is refused unless the day has no room (the slot turns coral). Near the top or bottom edge the day scrolls by itself. After the drop a toast says what moved («وتأخّر ما بعدها») with «تراجع» for 6 seconds. Arrow keys move by 5 (Shift: 15); up into the previous task trades places with it.
+- **Zaid (زيد)** — built, switched OFF until the next update (`ZAID_ENABLED`, see docs/next-update-zaid.md) (habits tab, `src/lib/zaid.js`, `ZaidSheet.jsx`): a 72-high entry row under the habits title (Zaid's mark: a gold crescent on dawn indigo, never a robot) and «+ عادة جديدة» both open a full-height sheet. Zaid's bubbles are white with a hairline on the start side, the person's are indigo-soft on the end side, 16/24 text; a three-dot typing bubble while waiting. Quick replies are 48-high pills in one scrolling row above a pill input and a gold send button. When the habit is agreed, a card appears in the conversation: title 20/28 and minutes, the prayer as a gold-soft pill, the hard-day minimum, the setup step and the reward with gold icons, the identity line in indigo, and one gold «احجزها في يومي». Booked, it turns green «في يومك» with «افتح يومي» and «تراجع». Only the person's yes books (the model can never book); the demo runs the same steps with fixed questions and no AI. «أضفها بنفسي» under the input opens the form. Zaid asks one question at a time, ties every habit to a prayer, and never gives religious rulings or medical advice.
+- **Templates (قوالب, Hevy-style shared routines)** (`src/lib/blueprint.js`): «شارك روتيني» in the live day's «…» menu and a 48 share icon beside «+ عادة جديدة» open a bottom sheet: from the habits tab a «روتين أي يوم؟» row of 40 pills (كل الأيام + the seven weekdays, Saturday first in Arabic) keeps only that day's habits («روتين يوم الأحد»); a name field (a name is suggested from the main prayer), 64-high item rows with a 24 round check (habits on, one-off tasks off, prayers and reservations never offered), a square card preview (dawn indigo, name 72px, prayers as gold pills, up to five items, «3 عادات · 70 دقيقة»), a 56-high row «يظهر للمستلم: صمّمه …» read from the account's name (never typed in the sheet) with a switch to send without a name, the link itself in a 48 read-only field, an optional «أرفق صورة القالب», one gold «شارك الرابط (n)» and «انسخ الرابط». The routine travels inside the link after «#bp=» (never stored, nothing else in it); index.html keeps it before the Base44 SDK cleans the address. The friend sees the same rows with the time each gets in their own day and one muted status line (full window → later; «عندك مثلها» unticked; no room → unticked), «صمّمه أنس» as the eyebrow when a name came with it, a 48 «عدّل» on each row that opens an editor under it (name 48, seven prayer pills 40, a −/+ 5-minute stepper 48; the time and status follow each edit at once; editing an item ticks it; «أرجع القالب كما أُرسل»), a «متى تطبّقه؟» row of four 48 segments (اليوم، غداً، يوم آخر → the next seven days as pills, كل أسبوع → weekday pills, preset to the sent day) — the preview shows that day — and one gold «أضف إلى يومي / إلى يوم الخميس / إلى روتيني الأسبوعي (n)»; one day adds tasks on that date that follow their prayers (Task.period_anchor, read by the planner except the entity's default «morning»), weekly adds habits on the chosen weekdays; a day other than today then opens in «يومي»; items become daily habits on their prayers, and a toast offers «تراجع». Signed out, a gold-edged card «قالب بانتظارك» sits above the sign-up form with «جرّبه في يوم تجريبي». No feed, likes or counters. Link previews use `public/brand/og-image.png` (1200×630).
+- **My week (أسبوعي)** (`WeeklyRoutine.jsx`, habits tab toggle «عاداتي / أسبوعي»): one 48-high segmented track of seven day names only (no numbers; the count is in each tab's label for screen readers): the chosen day a gold pill, today a short gold underline, an empty day muted, «روتين يوم الاثنين» 20/28 with «عادتان · 60 دقيقة», the day's habits grouped by prayer (gold 12/16 headings, 56 rows: title, minutes · «كل يوم» or its days), two 48 secondary buttons «أضف ليوم …» (the habit form opens with that day only) and «انسخ هذا اليوم إلى…» (weekday pills + gold «انسخ (n)»; adds the days to that day's own habits, every-day habits untouched), and two text links «شارك روتين يوم …» / «شارك الأسبوع كاملاً». Habits' repeat_days stay the single source. A week template carries each item's days (a 7-bit number per item); the friend's sheet adds «أسبوعياً» (each item on its days, editable per item) and a row of the template's days (count each, empty days dimmed); «اليوم / غداً / يوم آخر» apply the shown day's routine to that date.
+- **Quick add** (Things 3): one line, «مثال: مراجعة درس 30د بعد العصر…». Bakoor reads the length (30د، ساعة ونص، 1h 30m), the prayer anchor (بعد العصر، الصبح، after asr, tonight) and «ضروري» / "!"; what it read shows as small chips under the line. Energy, length, time and the minimum version sit in a folded «التفاصيل» row that shows its current values. Enter adds and keeps the cursor in the line for the next task.
+- **Habits list** (Things 3 / Fabulous): one rounded panel, a row per habit — a 28px gold result circle (filled when done, dashed when partly logged, muted when not due), the name with one detail line (amount · prayer anchor, or what was logged), the week as seven dots (gold = done, light gold = partly, open gold = today, faint coral ring = missed, small grey = rest day; oldest at the start of the line), and a borderless «…» menu (log yesterday when missed, edit, pause). One summary line above: «1 من 3 اليوم · 67٪ هذا الأسبوع». Presets live behind «اكتشف أوراداً وعادات».
+- **Routine mode** (Routinery): when two or more open blocks follow each other (under 10 minutes apart, 90 minutes in all at most) and the first starts within 30 minutes, a green «ابدأ روتين الصباح · 3 خطوات · 80 د» button appears in «الآن» and on the live day (named after the prayer period: الصباح، الظهر، العصر، المغرب، الليل). It opens a full screen: «الخطوة 2 من 3», story-style progress bars, the step's icon and title, a large timer ring for its planned length, a big «تم» (a habit: «أتممته» and «الحد الأدنى (n)»), then «إيقاف مؤقت» and «تخطَّ». «تم» saves through the normal path and moves straight on; time running out only taps once and shows «انتهى الوقت», it never marks anything done. The end screen: «أتممت روتين الصباح», steps and minutes, «تقبّل الله» if a prayer was in it. The screen stays awake while it runs; undo toasts are hidden meanwhile.
+- **Share your day** (Fabulous): after all five prayers of today, «شارك يومك» appears in the fifth-prayer confirmation and under the prayer dots in «الآن». A sheet shows the card drawn on the device (square 1080² or story 1080×1920): indigo sky, a gold sunrise mark and «بكور», five gold checks named in reading order, «أتممت صلواتي الخمس اليوم», the Hijri and Gregorian date, and — only if the person ticks it — today's finished adhkar/wird by name. Never a name, a city, prayer times or tasks. «شارك» uses the phone's share sheet; «احفظ الصورة» downloads it. Settings has a switch to hide the button for good.
+- **Menus** (`ActionMenu`): one component for every «…» menu; Escape returns focus to its button, arrow keys move between items.
+- **Bottom sheet**: grip, title, "ماذا ستفعل؟" field (focused), duration chips that fit the gap, start–end preview, one primary button. Closes on Escape or a tap outside.
+- **Status / lock bar**: when the day cannot be edited, a fixed bar at the bottom says why and offers Retry.
+- **Toasts**: one line, an undo action where the change can be undone (5–7 s).
+
+## Motion
+
+- **Completion moment** (Things 3): at the tap the check fills and pops (320ms), a 1.5px line strikes the title from the line's start — right in Arabic, left in English (260ms) — then the card settles to muted (320ms, after the strike). The ribbon's day ring and bar fill (420ms); the ring turns in the reading direction. Already-done blocks show the strike without motion.
+- **After a prayer** the confirmation reads «تقبّل الله · {prayer}»; after the fifth, «أتممت الصلوات الخمس اليوم · تقبّل الله». Both keep the undo button.
+- Haptics (Android) and a soft chime for prayers only, both switchable in Settings.
+- Animate `transform` and `opacity` only; no `transition: all`.
+- Bottom sheet slides up 240ms; backdrop fades 180ms.
+- Everything respects `prefers-reduced-motion: reduce`.
+
+## Do's and Don'ts
+
+### Do
+- Keep prayers fixed and visible; plan everything else around them.
+- Show the reason whenever something is disabled.
+- Write times and numbers with `dir="ltr"` inside Arabic.
+- Use the night value of every token.
+- Keep one primary (gold) action per screen.
+
+### Don't
+- Don't move, shorten or hide a prayer to fit a task.
+- Don't leave free time as empty space; don't stretch an empty hour to its minutes.
+- Don't use violet, neon or AI-style gradients; don't add glow or glass.
+- Don't block the whole screen while a save runs: show the change at once and save in the background.
+- Don't invent content (fake reviews, figures, users).

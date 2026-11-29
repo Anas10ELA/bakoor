@@ -1,0 +1,38 @@
+{
+  "name": "DayPlan",
+  "type": "object",
+  "description": "Owner-only immutable day-plan revisions. Parent operation IDs preserve concurrent branches.",
+  "properties": {
+    "plan_date": { "type": "string", "format": "date" },
+    "operation_id": { "type": "string" },
+    "parent_ids": { "type": "array", "items": { "type": "string" } },
+    "revision": { "type": "integer", "minimum": 1 },
+    "event": { "type": "object", "properties": { "type": { "type": "string" }, "block_id": { "type": "string" }, "recorded_at": { "type": "string", "format": "date-time" } } },
+    "snapshot": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "type": "integer" },
+        "day_start": { "type": "string" },
+        "day_end": { "type": "string" },
+        "variant": { "type": "string" },
+        "energy": { "type": "string" },
+        "language": { "type": "string" },
+        "timezone": { "type": "string" },
+        "schedule": { "type": "array", "items": { "type": "object" } },
+        "completed_ids": { "type": "array", "items": { "type": "string" } },
+        "actual_by_block": { "type": "object" },
+        "task_baselines": { "type": "object" },
+        "habit_results": { "type": "object" },
+        "task_overrides": { "type": "object" },
+        "rescue_summary": { "type": "object" }
+      }
+    }
+  },
+  "required": ["plan_date", "operation_id", "parent_ids", "revision", "snapshot"],
+  "rls": {
+    "create": { "$or": [{ "user_condition": { "role": "user" } }, { "user_condition": { "role": "admin" } }] },
+    "read": { "created_by": "{{user.email}}" },
+    "update": false,
+    "delete": { "created_by": "{{user.email}}" }
+  }
+}

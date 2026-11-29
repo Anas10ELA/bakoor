@@ -1,0 +1,248 @@
+<title>بكور بيد واحدة</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, each section = a gap/answer pair, then a screen-by-screen table. */
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --ink: #1d2230;
+  --muted: #5d6474;
+  --line: #dcd8cf;
+  --accent: #a8650b;        /* dawn amber */
+  --accent-soft: #f3e4c8;
+  --night: #24304a;         /* pre-dawn navy */
+  --protect: #2f6b52;       /* protected / never touched */
+  --protect-soft: #dcefe5;
+  --code-bg: #efece5;
+  --font-display: "Noto Kufi Arabic", "IBM Plex Sans Arabic", Tahoma, sans-serif;
+  --font-body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141925; --surface: #1c2232; --ink: #e9e6de; --muted: #a3a9b8; --line: #2e364a;
+  --accent: #f0b24a; --accent-soft: #3a2f1c; --night: #c9d3ea; --protect: #7cc9a4; --protect-soft: #1d3329; --code-bg: #232a3c; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #141925; --surface: #1c2232; --ink: #e9e6de; --muted: #a3a9b8; --line: #2e364a;
+  --accent: #f0b24a; --accent-soft: #3a2f1c; --night: #c9d3ea; --protect: #7cc9a4; --protect-soft: #1d3329; --code-bg: #232a3c; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.85; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.5; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); }
+h2 { font-size: 1.55rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0; max-width: 68ch; }
+.muted { color: var(--muted); }
+.kicker { font-size: .82rem; color: var(--accent); font-weight: 600; letter-spacing: .02em; }
+code, .mono { font-family: var(--font-mono); font-size: .86em; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; direction: ltr; unicode-bidi: isolate; }
+
+header.hero { display: grid; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 32px; }
+.prayer-axis { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .85rem; color: var(--muted); }
+.prayer-axis span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 6px; vertical-align: middle; }
+
+section { display: grid; gap: 20px; }
+.section-head { display: grid; gap: 8px; }
+.gap-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.gap-pair > div { min-width: 0; padding: 18px 20px; border-radius: 10px; display: grid; gap: 8px; align-content: start; }
+.gap-pair .them { background: var(--surface); border: 1px solid var(--line); }
+.gap-pair .us { background: var(--accent-soft); }
+.gap-pair strong { font-family: var(--font-display); font-size: .95rem; }
+
+.table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: .93rem; }
+th, td { text-align: start; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--font-display); font-weight: 600; font-size: .85rem; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.btn { display: inline-block; border: 1px solid var(--ink); border-radius: 999px; padding: 0 10px; margin: 2px 0 2px 4px; font-size: .82rem; white-space: nowrap; }
+.btn.primary { background: var(--ink); color: var(--bg); }
+.tag { display: inline-block; border-radius: 4px; padding: 0 8px; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+.tag.exists { background: var(--protect-soft); color: var(--protect); }
+.tag.new { background: var(--accent-soft); color: var(--accent); }
+.tag.free { background: var(--protect-soft); color: var(--protect); }
+.tag.paid { background: var(--accent-soft); color: var(--accent); }
+
+.mock { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px; display: grid; gap: 12px; max-width: 420px; }
+.mock .count { font-family: var(--font-mono); font-size: 2.4rem; direction: ltr; text-align: center; font-variant-numeric: tabular-nums; }
+.mock .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.mock .bar i { display: block; height: 100%; width: 62%; background: var(--accent); margin-inline-start: 0; }
+.mocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.mock.calm { background: var(--night); color: var(--bg); border-color: var(--night); }
+.mock.calm .muted { color: var(--bg); opacity: .8; }
+.mock.calm .btn { border-color: var(--bg); }
+.mock.calm .btn.primary { background: var(--bg); color: var(--night); }
+
+ul.rules { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; max-width: 72ch; }
+.protected { border-inline-start: 4px solid var(--protect); background: var(--protect-soft); padding: 14px 18px; border-radius: 6px; display: grid; gap: 6px; }
+
+ol.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; counter-reset: s; }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+ol.steps > li::before { content: counter(s); font-family: var(--font-display); font-size: 1.3rem; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--bg); }
+ol.steps > li > div { min-width: 0; display: grid; gap: 8px; }
+footer { color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 20px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+<style>
+.stage-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .85rem; color: var(--muted); }
+.stage-meta b { color: var(--ink); font-weight: 600; }
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.spec > div { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.spec strong { font-family: var(--font-display); font-size: .92rem; }
+.spec p { font-size: .9rem; }
+.thumb { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 300px; border: 1px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--surface); font-size: .82rem; }
+.thumb > div { padding: 12px 14px; border-top: 1px dashed var(--line); }
+.thumb > div:first-child { border-top: 0; }
+.thumb .z-hard { color: var(--muted); min-height: 90px; }
+.thumb .z-ok { background: var(--bg); min-height: 90px; }
+.thumb .z-easy { background: var(--accent-soft); min-height: 150px; display: grid; gap: 6px; align-content: start; }
+.thumb-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.thumb-row > p { flex: 1 1 280px; min-width: 0; }
+.warn { border-inline-start: 4px solid var(--accent); background: var(--accent-soft); padding: 14px 18px; border-radius: 6px; display: grid; gap: 6px; }
+</style>
+
+<div class="wrap" dir="rtl" lang="ar">
+
+<header class="hero">
+  <span class="kicker">هندسة الاستخدام على الهاتف</span>
+  <h1>بكور بيد واحدة</h1>
+  <p>أربع مراحل زمنية من رحلة المستخدم. في كل مرحلة: التطبيق الذي تفوّق فيها، والحركة الدقيقة التي جعلته سهلاً، وكيف نبنيها في بكور، بالمكوّن والإيماءة والتوقيت. التركيز على التفاعل والحركة والإيماءات فقط.</p>
+  <div class="prayer-axis" aria-label="المراحل"><span>الثواني الأولى</span><span>أول 5 دقائق</span><span>الاستخدام اليومي</span><span>المكافأة</span></div>
+  <div class="warn">
+    <strong>قيد تقني يجب أن يعرفه الفريق</strong>
+    <p>بكور تطبيق ويب يُثبَّت على الشاشة الرئيسية، لا تطبيق أصلي. الاهتزاز (<code>navigator.vibrate</code>) يعمل على أندرويد في Chrome وEdge، ولا يعمل في Safari على iPhone. لذلك كل لحظة اهتزاز في هذه الخطة لها بديل بصري وصوتي، ولا تعتمد عليها أي معلومة.</p>
+  </div>
+  <p class="muted"><span class="tag exists">موجود</span> أساسه في الكود اليوم. <span class="tag new">جديد</span> يُبنى من الصفر.</p>
+</header>
+
+<!-- Stage 1 -->
+<section aria-labelledby="st1">
+  <div class="section-head">
+    <span class="kicker">المرحلة الأولى</span>
+    <h2 id="st1">الثواني الأولى: تسجيل بلا كتابة</h2>
+    <div class="stage-meta"><span>الهدف: <b>مسار اليوم في 3 نقرات</b></span><span>الحالي: <b>4 نقرات + زر «متابعة» في كل شاشة</b></span></div>
+  </div>
+  <div class="table-box"><table>
+    <thead><tr><th>المنافس</th><th>ما جعله سهلاً</th><th>كيف نبنيه في بكور</th><th>الحالة</th></tr></thead>
+    <tbody>
+      <tr><td>Duolingo</td><td>سؤال واحد في الشاشة، ببطاقات كبيرة تملأ عرض الشاشة. الضغط على البطاقة هو الإجابة، والانتقال يحدث بعدها مباشرة.</td><td>في التسجيل السريع: الضغط على «قبل الفجر بـ 30 د» يختارها وينتقل بعد 250 مللي ثانية، بانزلاق أفقي للشاشة التالية. نلغي زر «متابعة» في الشاشتين ٢ و٣. مدة النوم الافتراضية 8 ساعات محددة سلفاً، فتعديلها نقرة اختيارية. النتيجة: تأكيد المكان، ثم الاستيقاظ، ثم النية = 3 نقرات.</td><td><span class="tag exists">الشاشات موجودة</span> <span class="tag new">الانتقال التلقائي جديد</span></td></tr>
+      <tr><td>Duolingo</td><td>القيمة قبل الحساب: درس كامل قبل طلب التسجيل.</td><td>زر «استكشف يوماً تجريبياً» موجود. نضيف: من يكمل التسجيل السريع وهو في التجربة يرى ورقة سفلية «احفظ يومك» تنشئ الحساب، وتنقل اختياراته كما هي بلا إعادة.</td><td><span class="tag exists">التجربة موجودة</span> <span class="tag new">النقل للحساب جديد</span></td></tr>
+      <tr><td>Duolingo</td><td>شريط تقدم أعلى الشاشة يتحرك مع كل إجابة.</td><td>الشريط موجود (3 أجزاء). نحرّك امتلاءه بـ <code>transform: scaleX</code> خلال 200 مللي ثانية.</td><td><span class="tag exists">موجود</span></td></tr>
+      <tr><td>Structured</td><td>اختيار الوقت بعجلة تمرير، لا بحقل نصي.</td><td>«غيّر المدينة» يفتح ورقة سفلية فيها مدن البلد المكتشف كقائمة جاهزة، وحقل بحث واحد فقط عند الحاجة. لا حقل «البلد» ولا قائمة منسدلة لطريقة الحساب، فهي تُستنتج من المدينة.</td><td><span class="tag new">جديد</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- Stage 2 -->
+<section aria-labelledby="st2">
+  <div class="section-head">
+    <span class="kicker">المرحلة الثانية</span>
+    <h2 id="st2">أول 5 دقائق: الواجهة في متناول الإبهام</h2>
+    <div class="stage-meta"><span>الهدف: <b>كل إجراء يومي في النصف السفلي</b></span><span>الحالي: <b>أزرار الإجراء داخل بطاقة في منتصف الشاشة، والتنقل 5 تبويبات</b></span></div>
+  </div>
+  <div class="thumb-row">
+    <div class="thumb" aria-label="توزيع شاشة الآن حسب منطقة الإبهام">
+      <div class="z-hard"><strong>أعلى الشاشة: للقراءة فقط</strong><br>الصلاة القادمة والعد التنازلي، والتاريخ. لا أزرار هنا.</div>
+      <div class="z-ok"><strong>المنتصف: المحتوى</strong><br>الكتلة الحالية والكتلتان التاليتان. تُسحب بالإيماءات.</div>
+      <div class="z-easy"><strong>الأسفل: كل الأفعال</strong><span>زر رئيسي عريض: «تم» أو «ركّز»</span><span>زر الإضافة (+) في وسط شريط التنقل</span><span>4 تبويبات: الآن، المسار، العادات، أنا</span></div>
+    </div>
+    <p>هذا التوزيع يتبع منطقة الإبهام في Apple HIG وMaterial Design 3: الأفعال المتكررة في الثلث السفلي، والمعلومة غير التفاعلية في الأعلى. ننقل زر «تم» و«ركّز» من داخل البطاقة إلى شريط ثابت فوق التنقل، بارتفاع 56 بكسل. ونضم «النوم» و«بصمتي» في تبويب واحد «أنا»، فيبقى مكان لزر الإضافة في المنتصف.</p>
+  </div>
+  <div class="table-box"><table>
+    <thead><tr><th>المنافس</th><th>ما جعله سهلاً</th><th>كيف نبنيه في بكور</th><th>الحالة</th></tr></thead>
+    <tbody>
+      <tr><td>Structured</td><td>شاشة واحدة رئيسية: الخط الزمني لليوم، والتمرير العمودي هو كل التنقل.</td><td>«الآن» هي الشاشة الرئيسية. التمرير لأسفل يكشف بقية اليوم مقسماً بالصلوات، بأقسام تلتصق رؤوسها أعلى الشاشة (<code>position: sticky</code>): «بعد الفجر»، «بعد الظهر»...</td><td><span class="tag exists">الشاشة موجودة</span> <span class="tag new">الأقسام الملتصقة جديدة</span></td></tr>
+      <tr><td>Routinery</td><td>تعليم الإيماءة بالحركة لا بشاشات شرح.</td><td>عند أول ظهور لقائمة المسار، يتزحزح أول صف 32 بكسل جهة «تم» ويعود خلال 600 مللي ثانية، مع أيقونة صح خلفه. مرة واحدة فقط، وتُحفظ في الجهاز. لا شاشات شرح ولا نوافذ إرشاد.</td><td><span class="tag new">جديد</span></td></tr>
+      <tr><td>Structured</td><td>صندوق «لاحقاً» لما لم يُجدول، بدل إجبار المستخدم على اختيار وقت.</td><td>«صندوق الغد» في أسفل المسار. سحب أي مهمة إليه، أو سحبها خارجه إلى قسم صلاة.</td><td><span class="tag new">جديد</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- Stage 3 -->
+<section aria-labelledby="st3">
+  <div class="section-head">
+    <span class="kicker">المرحلة الثالثة</span>
+    <h2 id="st3">الاستخدام اليومي السريع: إيماءات وإضافة بلا صفحات</h2>
+    <div class="stage-meta"><span>الهدف: <b>أي فعل يومي بحركة واحدة</b></span><span>الحالي: <b>إضافة مهمة = نموذج بحقول وقوائم منسدلة. تسجيل ورد = كتابة رقم</b></span></div>
+  </div>
+  <div class="table-box"><table>
+    <thead><tr><th>الحركة</th><th>المنافس</th><th>السلوك في بكور</th><th>المواصفة التقنية</th></tr></thead>
+    <tbody>
+      <tr><td>سحب نحو بداية السطر</td><td>Things وStructured: السحب يُنهي المهمة</td><td>«تم». في العربية بداية السطر يمين، فالاتجاه يُعكس تلقائياً مع اللغة. الورد يُسجَّل بهدفه الكامل.</td><td>يُعتمد بعد 35% من عرض الصف، أو سرعة فوق 0.5 بكسل/مللي ثانية. مقاومة مطاطية بعد 60%. <code>touch-action: pan-y</code> حتى لا يتعارض مع التمرير العمودي.</td></tr>
+      <tr><td>سحب نحو نهاية السطر</td><td>Structured: تأجيل</td><td>«بعد الصلاة القادمة»: تنتقل المهمة لأول نافذة بعد الأذان القادم، وتظهر رسالة صغيرة «نُقلت إلى بعد المغرب» مع «تراجع» لخمس ثوانٍ.</td><td>نفس العتبات. الصلوات والأذكار لا تقبل هذا السحب، والصف يرتد مع اهتزاز رفض قصير.</td></tr>
+      <tr><td>ضغط مطوّل ثم سحب</td><td>Structured: السحب والإفلات على الخط الزمني</td><td>الضغط 350 مللي ثانية يرفع البطاقة (ظل وتكبير 1.03). السحب بين أقسام الصلوات، والإفلات يلتصق بأقرب قسم.</td><td>Pointer Events مع <code>setPointerCapture</code> (مستخدم اليوم في الخط الزمني). الالتصاق: أقرب حد قسم خلال 48 بكسل، بحركة نابضية 220 مللي ثانية. تمرير تلقائي عند الاقتراب من حافتي الشاشة.</td></tr>
+      <tr><td>نقرة على ورد</td><td>Routinery: عداد كبير بدل الكتابة</td><td>رقاقتان: «الحد الأدنى» و«الهدف»، وأزرار + و− كبيرة. لا لوحة مفاتيح إلا إذا ضغط «رقم آخر».</td><td>الأزرار 48 بكسل على الأقل. الضغط المطوّل على + يزيد بسرعة متزايدة.</td></tr>
+      <tr><td>وضع التشغيل</td><td>Routinery: تشغيل الروتين خطوة خطوة</td><td>بعد الفجر: «ابدأ أورادي» يعرض الأذكار ثم الورد ثم الضحى، كل خطوة بملء الشاشة وزر «التالي» أسفلها، والسحب الأفقي ينتقل بين الخطوات.</td><td>CSS <code>scroll-snap-type: x mandatory</code> للخطوات. حفظ التقدم مع كل خطوة.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>الإضافة من ورقة سفلية</h3>
+  <div class="mocks">
+    <div class="mock">
+      <span class="kicker">ورقة سفلية بنصف الشاشة</span>
+      <h3>أضف بعد العصر</h3>
+      <p class="muted">مقترحات من تاريخك ومن وقت الصلاة القادمة:</p>
+      <div><span class="btn">مشي 30 د</span><span class="btn">مراجعة الحفظ 15 د</span><span class="btn">اتصال بالأهل 10 د</span><span class="btn">قراءة 20 د</span></div>
+      <p class="muted">أو اكتب: «قراءة 20د بعد المغرب»</p>
+      <div><span class="btn">بعد العصر ▾</span><span class="btn primary">أضف</span></div>
+    </div>
+  </div>
+  <div class="table-box"><table>
+    <thead><tr><th>العنصر</th><th>المنافس</th><th>السلوك في بكور</th><th>الحالة</th></tr></thead>
+    <tbody>
+      <tr><td>الفتح</td><td>Structured: زر الإضافة أسفل الشاشة</td><td>زر (+) في وسط شريط التنقل يفتح ورقة سفلية على نصف الشاشة، لا صفحة جديدة. الخلفية تبقى ظاهرة ومعتمة قليلاً.</td><td><span class="tag new">جديد</span> يستبدل النموذج الحالي في <code>TaskComposer</code></td></tr>
+      <tr><td>المقترحات</td><td>Structured وTodoist: اقتراحات من التاريخ</td><td>نقرة على رقاقة تضيفها فوراً إلى النافذة بعد الصلاة القادمة، بمدتها المعتادة. لا كتابة ولا زر حفظ. مصدرها اقتراحات المدة الموجودة في <code>lib/taskAssist.js</code>، ومكتبة العادات.</td><td><span class="tag exists">الاقتراحات موجودة</span> <span class="tag new">الرقائق جديدة</span></td></tr>
+      <tr><td>الكتابة</td><td>Todoist: فهم الجملة</td><td>حقل واحد يفهم المدة («20د»، «ساعة») والصلاة («بعد المغرب») من النص. الرقاقة أسفله تعرض ما فهمه قبل الإضافة.</td><td><span class="tag new">جديد</span></td></tr>
+      <tr><td>الإغلاق</td><td>iOS: الورقة تُسحب لأسفل</td><td>سحب المقبض لأسفل، أو النقر على الخلفية، أو زر «رجوع» في أندرويد.</td><td><span class="tag new">جديد</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- Stage 4 -->
+<section aria-labelledby="st4">
+  <div class="section-head">
+    <span class="kicker">المرحلة الرابعة</span>
+    <h2 id="st4">التفاعل والمكافأة</h2>
+    <div class="stage-meta"><span>الهدف: <b>كل إنجاز يُحَس، في أقل من نصف ثانية</b></span><span>الحالي: <b>تتغير حالة الزر فقط، بلا حركة ولا اهتزاز</b></span></div>
+  </div>
+  <div class="table-box"><table>
+    <thead><tr><th>اللحظة</th><th>المنافس</th><th>ما يحدث بصرياً</th><th>الاهتزاز (أندرويد)</th><th>الصوت</th></tr></thead>
+    <tbody>
+      <tr><td>«تم» على صلاة الفجر</td><td>Duolingo: إجابة صحيحة = صوت + حركة + لون</td><td>علامة الصح تُرسم كخط خلال 300 مللي ثانية. النقطة الأولى من خمس نقاط الصلوات أعلى الشاشة تمتلئ بلون الفجر. الصف ينكمش ويختفي خلال 250 مللي ثانية، والكتلة التالية تصعد مكانه.</td><td>نبضتان: <code>[12, 40, 18]</code></td><td>نغمة هادئة قصيرة، تُطفأ من الإعدادات</td></tr>
+      <tr><td>«تم» على مهمة</td><td>Things: صوت وحركة خفيفة</td><td>صح مرسوم، والصف يتلاشى خلال 200 مللي ثانية.</td><td>نبضة: <code>10</code></td><td>بلا صوت</td></tr>
+      <tr><td>اكتمال الصلوات الخمس</td><td>Duolingo: احتفال نهاية الدرس</td><td>النقاط الخمس تتوهج مرة واحدة بالتتابع خلال 600 مللي ثانية، وجملة واحدة: «أتممت صلواتك اليوم». بلا قصاصات ورق ولا نوافذ.</td><td><code>[15, 60, 15, 60, 25]</code></td><td>النغمة نفسها، أطول قليلاً</td></tr>
+      <tr><td>اكتمال الحد الأدنى لورد</td><td>Routinery: الاحتفاء بالخطوة الصغيرة</td><td>شريط الورد يمتلئ حتى علامة «الحد الأدنى»، وتظهر عليها نجمة صغيرة. الحد الأدنى يُحسب يوماً مكتملاً.</td><td><code>10</code></td><td>بلا صوت</td></tr>
+      <tr><td>إيماءة مرفوضة</td><td>iOS: ارتداد عند حافة القائمة</td><td>الصف يرتد بحركة نابضية، وتظهر رسالة سبب قصيرة.</td><td><code>[8, 30, 8]</code></td><td>بلا صوت</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">كل الحركات تُلغى أو تُختصر إلى تغيير فوري عند تفعيل <code>prefers-reduced-motion</code>. والاهتزاز والصوت لهما مفتاح في الإعدادات.</p>
+</section>
+
+<!-- Dev recommendations -->
+<section aria-labelledby="dev">
+  <div class="section-head">
+    <span class="kicker">لمطوري الواجهة</span>
+    <h2 id="dev">مكوّنات تُبنى مرة واحدة وتُستخدم في كل مكان</h2>
+  </div>
+  <div class="spec">
+    <div><strong><code>BottomSheet</code></strong><p>نقاط توقف عند 50% و92% من الارتفاع. السحب بـ Pointer Events على المقبض، والإغلاق إذا تجاوز 30% لأسفل أو سرعة فوق 0.6 بكسل/مللي ثانية. حركة <code>cubic-bezier(.2,.9,.3,1)</code> في 280 مللي ثانية. يضيف حالة في <code>history</code> حتى يغلقه زر الرجوع في أندرويد. يحبس التركيز داخله، ويلتزم <code>env(safe-area-inset-bottom)</code>.</p></div>
+    <div><strong><code>SwipeRow</code></strong><p>إيماءتان باتجاهين يُعكسان مع <code>dir</code>. العتبات أعلاه. يكشف خلفه لون وأيقونة الفعل بالتدريج. يرسل نفس الفعل الذي يرسله الزر، فيبقى الزر متاحاً لقارئ الشاشة ولوحة المفاتيح.</p></div>
+    <div><strong><code>useHaptics()</code></strong><p>دالة واحدة بأسماء: <code>tap</code>، <code>success</code>، <code>prayerDone</code>، <code>reject</code>. تتحقق من وجود <code>navigator.vibrate</code> وتحترم مفتاح الإعدادات. على iPhone لا تفعل شيئاً، والحركة البصرية تكفي.</p></div>
+    <div><strong><code>UndoToast</code></strong><p>بدل نوافذ التأكيد: الفعل يُنفَّذ فوراً، ورسالة أسفل الشاشة بزر «تراجع» لخمس ثوانٍ، فوق شريط التنقل.</p></div>
+    <div><strong>الأحجام</strong><p>كل هدف لمس 48×48 بكسل على الأقل (Material 3)، ومسافة 8 بكسل بين الأهداف. الزر الرئيسي بعرض الشاشة ناقص 32 بكسل، وارتفاع 56.</p></div>
+    <div><strong>الأداء</strong><p>الحركات بـ <code>transform</code> و<code>opacity</code> فقط، و<code>will-change</code> أثناء السحب فقط. الانتقال بين شاشات التسجيل بـ View Transitions حيث يدعمه المتصفح، وبانزلاق CSS في غيره.</p></div>
+  </div>
+  <ol class="steps">
+    <li><div><h3>الأساس: <code>useHaptics</code> و<code>UndoToast</code> وحركة «تم»</h3><p>أصغر تغيير بأكبر أثر: كل «تم» موجود اليوم يصبح محسوساً. لا تغيير في البيانات.</p></div></li>
+    <li><div><h3><code>BottomSheet</code> للإضافة، مع رقائق المقترحات</h3><p>يستبدل نموذج <code>TaskComposer</code> على الهاتف. النموذج الكامل يبقى خلف «تفاصيل أكثر».</p></div></li>
+    <li><div><h3><code>SwipeRow</code> ونقل الأزرار إلى أسفل الشاشة</h3><p>مع تزحزح التعليم في أول مرة، والانتقال التلقائي في التسجيل السريع. يُختبر على هاتف أندرويد حقيقي وعلى iPhone، بالعربية والإنجليزية.</p></div></li>
+  </ol>
+</section>
+
+<footer>
+  <p>مبني على كود بكور الحالي (<code>Dashboard.jsx</code>، <code>NowView.jsx</code>، <code>HabitsView.jsx</code>، <code>QuickStart.jsx</code>). أوصاف المنافسين مبنية على أنماط معروفة في واجهاتهم، والأرقام في المواصفات قيم بداية تُضبط بالتجربة على الهاتف.</p>
+</footer>
+
+</div>
