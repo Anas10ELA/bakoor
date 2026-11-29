@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   BookOpen,
@@ -27,10 +27,14 @@ import { getLocalDate, habitBelongsToDate } from "@/lib/dayPath";
 import { buildHabitResultPayload, canUpdateHabitResult, clearedHabitResult, habitLogCountsAsDone, habitOutcome, habitQuickAmounts, initialCheckInAmount } from "@/lib/habitOutcome";
 import { habitWeekDots, habitWeekResult, missedYesterday, weeklyStats } from "@/lib/habitStats";
 import ActionMenu from "@/components/ActionMenu";
-import ZaidSheet, { ZaidMark } from "@/components/ZaidSheet";
-import WeeklyRoutine from "@/components/WeeklyRoutine";
+import SheetFallback from "@/components/SheetFallback";
 import { localizeTitle, t } from "@/lib/i18n";
 import { availableLibraryItems, habitFromLibrary } from "@/lib/habitLibrary";
+
+// AUDIT.md A-09: Zaid (switched off) and «أسبوعي» load on first use.
+const ZaidSheet = lazy(() => import("@/components/ZaidSheet"));
+const ZaidMark = lazy(() => import("@/components/ZaidSheet").then((module) => ({ default: module.ZaidMark })));
+const WeeklyRoutine = lazy(() => import("@/components/WeeklyRoutine"));
 
 // Ready-made awrad and habits, one tap each. Items already added disappear.
 export function HabitLibrary({ language, habits = [], onAddHabit, compact = false }) {
@@ -383,11 +387,12 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
       </section>
       {zaidReady && (
         <button type="button" className="zaid-entry" onClick={() => setZaidOpen(true)}>
-          <ZaidMark size={40} />
+          <Suspense fallback={<span className="zaid-mark-slot" aria-hidden="true" />}><ZaidMark size={40} /></Suspense>
           <span><strong>{t(language, "zaidEntry")}</strong><small>{t(language, "zaidEntryHint")}</small></span>
         </button>
       )}
       {zaidOpen && zaidReady && (
+        <Suspense fallback={<SheetFallback language={language} />}>
         <ZaidSheet
           language={language}
           isDemo={zaid.isDemo}
@@ -402,6 +407,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
           onCreateAccount={zaid.onCreateAccount}
           onClose={() => setZaidOpen(false)}
         />
+        </Suspense>
       )}
       {habits.length > 0 && (
         <div className="gap-sheet-durations habits-views" role="tablist" aria-label={t(language, "habitsTitle")}>
@@ -414,6 +420,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
       {editingHabit && <HabitComposer key={editingHabit.id} language={language} habit={editingHabit} onAdd={(changes) => onUpdateHabit(editingHabit.id, changes)} onClose={() => setEditingHabit(null)} />}
 
       {habits.length > 0 && view === "week" ? (
+        <Suspense fallback={<div className="memory-status" role="status"><Loader2 size={16} className="spin" aria-hidden="true" />{t(language, "loading")}</div>}>
         <WeeklyRoutine
           language={language}
           habits={habits}
@@ -423,6 +430,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
           onCopyDay={copyDay}
           onShare={(day) => onShareHabits?.(day)}
         />
+        </Suspense>
       ) : habits.length === 0 ? (
         <section className="habit-list-section" aria-label={t(language, "habitsAndAwrad")}>
           <div className="habits-empty"><Repeat2 size={28} /><strong>{t(language, "noHabitsTitle")}</strong><p>{t(language, "noHabitsDescription")}</p><HabitLibrary language={language} habits={habits} onAddHabit={onAddHabit} compact /><button className="planner-secondary" type="button" onClick={openComposer}><Pencil size={16} />{t(language, "buildOwnHabit")}</button></div>

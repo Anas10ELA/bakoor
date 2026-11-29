@@ -410,3 +410,7 @@ a.settings-link { text-decoration: none; }
 .note-attach-toggle { display: flex; align-items: center; gap: var(--space-2, 8px); min-height: 44px; color: var(--planner-ink); font-size: 14px; cursor: pointer; }
 .note-attach-toggle input { width: 20px; height: 20px; margin: 0; accent-color: var(--planner-blue); }
 .note-attach-preview { margin: 0; max-height: 96px; overflow: auto; padding: var(--space-2, 8px); border-radius: 8px; background: var(--planner-bg); color: var(--planner-muted); font: 12px/16px ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; text-align: left; }
+/* AUDIT.md batch 5 (A-09): sheets that load on first use answer the tap at
+   once with the dimmed layer and a spinner. */
+.sheet-loading { align-items: center; color: #fff; }
+.zaid-mark-slot { display: inline-block; flex: 0 0 auto; width: 40px; height: 40px; }

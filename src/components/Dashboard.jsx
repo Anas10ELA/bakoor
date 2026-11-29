@@ -101,8 +101,8 @@ import ActionMenu from "@/components/ActionMenu";
 import WeekStrip from "@/components/WeekStrip";
 import { donePrayers, prayerDay, readCalendar, recordPrayerDay, writeCalendar } from "@/lib/weekStrip";
 import { readCachedPlan } from "@/lib/offlineSnapshot";
-import RoutinePlayer, { RoutineStartButton, routineTitle } from "@/components/RoutinePlayer";
-import ShareDaySheet from "@/components/ShareDaySheet";
+import { RoutineStartButton, routineTitle } from "@/components/RoutineStart";
+import SheetFallback from "@/components/SheetFallback";
 import { allPrayersDone, readShareEnabled } from "@/lib/shareCard";
 import { routineOffer, routineStepKind } from "@/lib/routine";
 import HabitsView, { HabitCheckInDialog } from "@/components/HabitsView";
@@ -121,8 +121,6 @@ import { prayerNotDue } from "@/lib/prayerDue";
 import { zaidContext, zaidEnabled } from "@/lib/zaid";
 import { profileName } from "@/lib/profile";
 import { forkPreview, habitCount, habitFromItem, previewHabits, taskFromItem, weekdayOf } from "@/lib/blueprint";
-import BlueprintShareSheet from "@/components/BlueprintShareSheet";
-import BlueprintForkSheet from "@/components/BlueprintForkSheet";
 import { inferTaskCategory, inferTaskIcon, taskTone } from "@/lib/taskIcons";
 import {
   buildDayPath,
@@ -172,6 +170,11 @@ const SleepCalculator = lazy(() => import("@/components/SleepCalculator"));
 const SettingsView = lazy(() => import("@/components/SettingsView"));
 const WelcomeSetup = lazy(() => import("@/components/WelcomeSetup"));
 const QuickStart = lazy(() => import("@/components/QuickStart"));
+// AUDIT.md A-09: sheets that are not on screen when the app opens load on first use.
+const RoutinePlayer = lazy(() => import("@/components/RoutinePlayer"));
+const ShareDaySheet = lazy(() => import("@/components/ShareDaySheet"));
+const BlueprintShareSheet = lazy(() => import("@/components/BlueprintShareSheet"));
+const BlueprintForkSheet = lazy(() => import("@/components/BlueprintForkSheet"));
 
 const ENERGY_OPTIONS = [
   { value: "low", labelKey: "low", hintKey: "lowHint" },
@@ -3520,6 +3523,7 @@ export default function Dashboard({
           onSubmit={submitDailyReview}
         />
       )}
+      <Suspense fallback={<SheetFallback language={language} />}>
       {routineShare && <BlueprintShareSheet language={language} schedule={routineShare === "day" ? schedule : null} initialDay={routineShare === "day" ? null : routineShare.day} habits={habits} author={profileName({ isDemo, preference, user, guest: "" })} planDay={weekdayOf(planningDate)} weekStartsOn={language === "en" ? 0 : 6} onClose={() => setRoutineShare(null)} />}
       {forkOpen && (
         <BlueprintForkSheet
@@ -3546,6 +3550,7 @@ export default function Dashboard({
           onClose={() => setRoutine(null)}
         />
       )}
+      </Suspense>
       {habitCheckIn && (
         <HabitCheckInDialog
           habit={habitCheckIn.habit}

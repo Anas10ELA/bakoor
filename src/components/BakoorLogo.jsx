@@ -3,7 +3,7 @@ import "@/brand.css";
 export function BakoorMark({ className = "" }) {
   return (
     <span className={`dawn-mark ${className}`} aria-hidden="true">
-      <img src="/brand/bakoor-dawn.png" alt="" width="512" height="512" draggable="false" />
+      <img src="/brand/bakoor-mark-192.webp" alt="" width="192" height="192" draggable="false" />
     </span>
   );
 }

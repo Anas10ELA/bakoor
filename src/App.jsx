@@ -431,7 +431,7 @@ export default function App() {
   if (booting) {
     return (
       <div className="app-boot is-launch" dir={language === "ar" ? "rtl" : "ltr"} role="status">
-        <img className="boot-icon" src="/brand/bakoor-icon-192.png" width="96" height="96" alt="" />
+        <img className="boot-icon" src="/brand/bakoor-icon-192.webp" width="96" height="96" alt="" />
         <span className="boot-progress"><Loader2 className="spin" size={18} aria-hidden="true" />{t(language, "loading")}</span>
       </div>
     );

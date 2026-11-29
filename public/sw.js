@@ -2,8 +2,10 @@
 // reminders the open app schedules. It only caches this site's own files;
 // account data (Base44) and prayer times (api.aladhan.com) are other origins
 // and are never stored here (prayer times have their own cache in the app).
-const VERSION = "bakoor-shell-v5";
-const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/brand/bakoor-dawn.png", "/brand/bakoor-icon-192.png"];
+const VERSION = "bakoor-shell-v6";
+// AUDIT.md A-09: the small images the screens show (the 512/192 PNGs stay for
+// the manifest and notifications, and are cached when first used).
+const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/brand/bakoor-mark-192.webp", "/brand/bakoor-icon-192.webp", "/brand/favicon-64.png"];
 
 // The page's own scripts and styles (hashed names under /assets/) are read
 // from index.html and saved at install, so the app opens offline right after

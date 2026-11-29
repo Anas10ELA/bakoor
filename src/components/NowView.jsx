@@ -8,7 +8,7 @@ import { getNowState } from "@/lib/nowView";
 import { activeDay, minutesToTime } from "@/lib/dayPath";
 import { t } from "@/lib/i18n";
 import { routineOffer } from "@/lib/routine";
-import { RoutineStartButton } from "@/components/RoutinePlayer";
+import { RoutineStartButton } from "@/components/RoutineStart";
 
 export function PrayerWindowHeader({ window, now, language, source, approved }) {
   const previous = window?.previous;
