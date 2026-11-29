@@ -419,3 +419,5 @@ a.settings-link { text-decoration: none; }
 .section-error svg { color: var(--planner-coral); }
 .section-error p { margin: 0; max-width: 34ch; color: var(--planner-muted); font-size: 14px; line-height: 22px; }
 .section-error .planner-secondary { min-height: 44px; }
+/* AUDIT.md batch 7 (A-20): the free time left until the next prayer, on its own line. */
+.planner-app .now-period-details .now-free { flex-basis: 100%; color: var(--planner-ink); font-weight: 600; }

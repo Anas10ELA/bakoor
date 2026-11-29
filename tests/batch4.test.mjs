@@ -80,7 +80,8 @@ test("A-10: the privacy page has terms of use (times, templates, as is) in both 
   assert.match(page, /<h2 id="terms">شروط الاستخدام<\/h2>/);
   assert.match(page, /<h2 id="terms-en">Terms of use<\/h2>/);
   for (const words of ["قد تختلف دقائق عن أذان مسجدك", "مسؤولية من صنعها", "يُقدَّم كما هو", "may differ by a few minutes", "responsibility of whoever made them", "provided as is", "آخر 5 أخطاء", "The last 5 errors", "أرفق آخر الأخطاء"]) assert.ok(page.includes(words), words);
-  assert.match(page, /آخر تحديث: 29 نوفمبر 2026/);
+  // The date moves with each update of the page (batch 7 pins the current one).
+  assert.match(page, /آخر تحديث: \d{1,2} \S+ 20\d\d/);
 });
 
 test("A-12: `test` runs every unit test file, and `test:browser` every browser suite", () => {

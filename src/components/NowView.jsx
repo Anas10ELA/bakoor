@@ -4,13 +4,14 @@ import TimeReservoir from "@/components/TimeReservoir";
 import { useWallClock } from "@/hooks/useWallClock";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
 import { taskTone } from "@/lib/taskIcons";
-import { getNowState } from "@/lib/nowView";
+import { freeUntilNextPrayer, getNowState } from "@/lib/nowView";
+import { freeDurationText } from "@/lib/dayGaps";
 import { activeDay, minutesToTime } from "@/lib/dayPath";
 import { t } from "@/lib/i18n";
 import { routineOffer } from "@/lib/routine";
 import { RoutineStartButton } from "@/components/RoutineStart";
 
-export function PrayerWindowHeader({ window, now, language, source, approved }) {
+export function PrayerWindowHeader({ window, now, language, source, approved, free = null }) {
   const previous = window?.previous;
   const next = window?.next;
   const label = previous && next
@@ -23,6 +24,7 @@ export function PrayerWindowHeader({ window, now, language, source, approved }) 
     {window && <div className="now-period-track" aria-hidden="true"><span style={{ width: `${window.progress * 100}%` }} /></div>}
     <div className="now-period-details">
       {next ? <span>{t(language, "nowNextPrayer", { prayer: t(language, `prayer${next.key}`) })} <time dir="ltr">{minutesToTime(next.minute)}</time></span> : <span>{t(language, window ? "nowNight" : "prayerUnavailableShort")}</span>}
+      {free && <span className="now-free">{free.minutes >= 5 ? t(language, "nowFreeUntil", { prayer: t(language, `prayer${free.prayer}`), time: freeDurationText(free.minutes, language) }) : t(language, "nowFullUntil", { prayer: t(language, `prayer${free.prayer}`) })}</span>}
       {window && <small>{t(language, approved ? "nowSavedTimes" : source === "live" ? "nowLocalTimes" : source === "cache" ? "nowCachedTimes" : "prayerUnavailableShort")}</small>}
     </div>
   </header>;
@@ -79,7 +81,7 @@ export default function NowView({ planDate, schedule, completedIds, approved, da
   const Arrow = language === "ar" ? ArrowLeft : ArrowRight;
   const windingDown = ["closing", "rest"].includes(state.mode);
   return <main className="now-main" data-mode={state.mode}>
-    <PrayerWindowHeader window={isCurrentPlan || prayerData.canSchedule ? state.window : null} now={now} language={language} source={prayerData.source} approved={isCurrentPlan} />
+    <PrayerWindowHeader window={isCurrentPlan || prayerData.canSchedule ? state.window : null} now={now} language={language} source={prayerData.source} approved={isCurrentPlan} free={isCurrentPlan ? freeUntilNextPrayer(schedule, minute, state.window) : null} />
     {isCurrentPlan && <PrayerDots schedule={schedule} completedIds={completedIds} language={language} onShare={onShareDay} />}
     {isCurrentPlan && onStartRoutine && <RoutineStartButton offer={routineOffer(schedule, completedIds, minute)} language={language} onStart={onStartRoutine} />}
     {state.current ? <CurrentAction key={state.current.id} block={state.current} now={now} planDate={planDate} complete={completedIds.has(state.current.id)} language={language} onFocus={onFocus} onToggleComplete={onToggleComplete} onRecover={onRecover} /> : <section className="now-empty" aria-labelledby="now-empty-title">

@@ -1,4 +1,5 @@
 import { DAY_MINUTES, MAX_DAY_MINUTE, clockToMinutes, dayEndMinutes, prayerMinutes } from "./dayClock.js";
+import { mergeIntervals } from "./dayGaps.js";
 
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
@@ -21,6 +22,18 @@ export function getPrayerWindow(timings, minute, schedule = []) {
   const start = previous?.minute ?? 0;
   const end = next?.minute ?? Math.max(DAY_MINUTES, start + 60, Math.ceil(minute) + 1);
   return { previous, next, start, end, progress: Math.max(0, Math.min(1, (minute - start) / (end - start))) };
+}
+
+// AUDIT.md A-20: «كم عندي حتى المغرب؟» — the minutes from now to the next
+// prayer that nothing in the approved day takes (overlapping blocks count once).
+export function freeUntilNextPrayer(schedule = [], minute, window) {
+  if (!window?.next || !Number.isFinite(minute)) return null;
+  const from = Math.max(minute, window.start);
+  const to = window.next.minute;
+  if (!(to > from)) return null;
+  let busy = 0;
+  for (const [start, end] of mergeIntervals(schedule)) busy += Math.max(0, Math.min(end, to) - Math.max(start, from));
+  return { prayer: window.next.key, minutes: Math.max(0, Math.round(to - from - busy)) };
 }
 
 export function getNowState({ schedule = [], completedIds = new Set(), minute, dayStart, dayEnd, timings, approved = false }) {
