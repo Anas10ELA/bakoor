@@ -20,6 +20,14 @@ export function from12(hour12, pm) {
   return (hour12 % 12) + (pm ? 12 : 0);
 }
 
+// "6:12 م" from minute 1092, as the time fields show it (minutes past
+// midnight wrap: 1500 reads 1:00 ص).
+export function clock12(minute, am = "ص", pm = "م") {
+  const total = ((Math.round(minute) % 1440) + 1440) % 1440;
+  const { hour12, pm: isPm } = to12(Math.floor(total / 60));
+  return `${hour12}:${pad(total % 60)} ${isPm ? pm : am}`;
+}
+
 export function minuteOptions(step, current) {
   const list = [];
   for (let minute = 0; minute < 60; minute += step) list.push(minute);

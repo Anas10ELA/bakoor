@@ -421,3 +421,6 @@ a.settings-link { text-decoration: none; }
 .section-error .planner-secondary { min-height: 44px; }
 /* AUDIT.md batch 7 (A-20): the free time left until the next prayer, on its own line. */
 .planner-app .now-period-details .now-free { flex-basis: 100%; color: var(--planner-ink); font-weight: 600; }
+/* «حجز وقت بنفسي» (2026-11-30): a block across a prayer is accepted; this note
+   says how the day keeps the prayer and where the block will show. */
+.planner-app .composer-prayer-note { margin: 0; padding: var(--space-2, 8px) var(--space-3, 12px); border-radius: 8px; background: var(--planner-gold-soft); color: var(--planner-ink); font-size: 13px; line-height: 20px; }

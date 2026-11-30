@@ -103,6 +103,7 @@ import { donePrayers, prayerDay, readCalendar, recordPrayerDay, writeCalendar } 
 import { readCachedPlan } from "@/lib/offlineSnapshot";
 import { RoutineStartButton, routineTitle } from "@/components/RoutineStart";
 import SheetFallback from "@/components/SheetFallback";
+import { clock12 } from "@/lib/timeWheel";
 import SectionBoundary from "@/components/SectionBoundary";
 import { allPrayersDone, readShareEnabled } from "@/lib/shareCard";
 import { routineOffer, routineStepKind } from "@/lib/routine";
@@ -130,7 +131,7 @@ import {
   taskDuplicatesHabit,
   buildProfileTimeBlocks,
   buildTaskSuggestions,
-  findPrayerConflict,
+  bookingAroundPrayers,
   canPlaceBlock,
   getLocalDate,
   getTomorrowDate,
@@ -606,6 +607,8 @@ function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, onAd
   const suggestionApplied = suggestion && energy === suggestion.energy && Number(duration) === suggestion.duration;
 
   const activeTasks = tasks.filter((task) => taskBelongsToDate(task, targetDate));
+  const clock = (minute) => clock12(minute, t(language, "timePickerAm"), t(language, "timePickerPm"));
+  const booking = type === "fixed" && timeToMinutes(end) > timeToMinutes(start) ? bookingAroundPrayers(timeToMinutes(start), timeToMinutes(end), prayerTimings, language) : null;
   const fixedBlocks = blocks.filter((block) => block.start_time && block.end_time && block.generated_by !== "zayd" && !block.source_task_id && (!block.scheduled_date || block.scheduled_date === targetDate));
 
   const submit = async (event) => {
@@ -640,8 +643,11 @@ function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, onAd
         });
       } else {
         if (timeToMinutes(end) <= timeToMinutes(start)) throw new Error(t(language, "endAfterStart"));
-        const prayer = findPrayerConflict(timeToMinutes(start), timeToMinutes(end), prayerTimings, language);
-        if (prayer) throw new Error(t(language, "blockOverlapsPrayer", { prayer: prayer.title, start: minutesToTime(prayer.start), end: minutesToTime(prayer.end) }));
+        // A block across a prayer is kept as typed: the day cuts it around the
+        // prayer (the note under the fields says so). Refused only when nothing
+        // would be left outside the prayer.
+        const around = bookingAroundPrayers(timeToMinutes(start), timeToMinutes(end), prayerTimings, language);
+        if (!around.pieces.length) { const prayer = around.prayers[0]; throw new Error(t(language, "blockOverlapsPrayer", { prayer: prayer.title, start: clock(prayer.start), end: clock(prayer.end) })); }
         const linked = activeTasks.find((task) => task.id === linkedTask);
         await onAddBlock({
           title: title.trim(),
@@ -797,6 +803,12 @@ function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, onAd
               <label className="planner-field"><span>{t(language, "from")}</span><TimeField value={start} language={language} onChange={(value) => setStart(value)} /></label>
               <label className="planner-field"><span>{t(language, "to")}</span><TimeField value={end} language={language} onChange={(value) => setEnd(value)} /></label>
             </div>
+            {booking?.prayers.length > 0 && booking.pieces.length > 0 && (
+              <p className="composer-prayer-note" role="status">{t(language, "blockAcrossPrayer", {
+                prayers: booking.prayers.map((prayer) => `${prayer.title} (${clock(prayer.start)} – ${clock(prayer.end)})`).join(t(language, "listAnd")),
+                pieces: booking.pieces.map((piece) => `${clock(piece.start)} – ${clock(piece.end)}`).join(t(language, "listComma")),
+              })}</p>
+            )}
             {!!activeTasks.length && (
               <div className="relation-row">
                 <Link2 size={17} />

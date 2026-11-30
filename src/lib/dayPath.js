@@ -520,6 +520,15 @@ export function findPrayerConflict(start, end, timings = {}, language = "ar") {
     .find((block) => overlaps(start, end, block)) || null;
 }
 
+// «حجز وقت بنفسي» (2026-11-30): what booking start–end gives once the day is
+// built — the prayers it crosses, and the pieces the timeline shows (the same
+// cut as normalizeUserBlocks). No pieces: nothing is left outside the prayer.
+export function bookingAroundPrayers(start, end, timings = {}, language = "ar") {
+  if (!timings || !Object.keys(prayerDurations).some((key) => timings[key])) return { prayers: [], pieces: [{ start, end }] };
+  const prayers = buildSacredBlocks(timings, language).filter((block) => block.kind === "prayer");
+  return { prayers: prayers.filter((block) => overlaps(start, end, block)), pieces: splitAroundPrayers(start, end, prayers) };
+}
+
 // Cuts a range around prayer blocks so a personal block never covers a prayer.
 // Pieces shorter than five minutes are dropped.
 export function splitAroundPrayers(start, end, prayers = []) {
