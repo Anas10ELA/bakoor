@@ -14,6 +14,7 @@
   --planner-coral: #a55460;
   --planner-coral-soft: #f5e7e9;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--planner-bg);
   color: var(--planner-ink);
 }
@@ -4007,6 +4008,7 @@
 
   .daily-review-dialog {
     max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     overflow-y: auto;
   }
 

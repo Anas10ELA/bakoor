@@ -105,7 +105,7 @@
 /* «المتابعة عبر Google» (2026-11-30): Google's "G" in its colours on white,
    as tall as the form's buttons, below the submit button after «أو». White in
    both themes, as Google's sign-in branding asks. */
-.auth-page .auth-or { margin: 4px 0; }
+.auth-page .auth-or { margin: 16px 0; }
 .auth-page .google-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
   min-height: 50px; padding: 0 16px; border-radius: 4px; border: 1px solid #dadce0;
@@ -115,3 +115,20 @@
 .auth-page .google-button:focus-visible { outline: 3px solid var(--auth-focus); outline-offset: 2px; }
 .auth-page .google-button:disabled { cursor: progress; opacity: 0.75; }
 .auth-page .google-button .google-mark { flex: 0 0 auto; }
+
+/* Sign-in screen tidy-up (2026-11-30, the owner's brief).
+   One «أو», between «تسجيل الدخول» and Google; «استكشف يومًا تجريبيًا» is a
+   text button under «ليس لديك حساب؟». The Google message sits under the
+   Google button with its action inside. */
+.auth-page .auth-form .auth-switch { margin-top: 16px; }
+.auth-page .auth-demo-link {
+  display: flex; justify-content: center; width: 100%; min-height: 44px; margin-top: 16px;
+  color: var(--auth-accent); font: inherit; font-size: 14px; font-weight: 700;
+}
+.auth-page .auth-demo-link:focus-visible, .auth-page .form-message-action:focus-visible { outline: 3px solid var(--auth-focus); outline-offset: 2px; border-radius: 4px; }
+.auth-page .google-message { display: grid; gap: 8px; margin: 12px 0 0; }
+.auth-page .form-message-action { justify-self: start; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.auth-page .form-message-url { font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+/* On phones the form starts at the top instead of the middle, so a message
+   appearing under a button does not move the form (or the button just tapped). */
+@media (max-width: 600px) { .auth-page .auth-form-panel { justify-content: flex-start; } }

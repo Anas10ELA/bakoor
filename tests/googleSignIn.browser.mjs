@@ -93,7 +93,9 @@ try {
     const { context, page, trips } = await open({ userAgent: INSTAGRAM });
     await page.locator(".google-button").click();
     assert.match(await page.locator(".form-message.error").innerText(), /لا يسمح بالدخول من متصفح داخل تطبيق/);
-    assert.equal(await page.locator(".form-link").filter({ hasText: "انسخ رابط بكور" }).count(), 1);
+    // The copy action is inside the message card, and nowhere else.
+    assert.equal(await page.locator(".google-message .form-message-action").filter({ hasText: "انسخ رابط بكور" }).count(), 1);
+    assert.equal(await page.locator("button").filter({ hasText: "انسخ رابط بكور" }).count(), 1);
     assert.equal(trips.length, 0);
     await context.close();
   }

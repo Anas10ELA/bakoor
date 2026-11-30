@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const LIVE_SUITES = ["batch1", "batch2", "batch3", "batch4", "batch5", "batch6", "batch7", "bookAcrossPrayer", "googleSignIn", "feedback"];
+export const LIVE_SUITES = ["batch1", "batch2", "batch3", "batch4", "batch5", "batch6", "batch7", "bookAcrossPrayer", "googleSignIn", "authNavLayout", "feedback"];
 const LIVE_URL = process.env.LIVE_URL || "https://bakoor-42e34f57.base44.app";
 const HIDE_BADGE = 'await __CTX__.addInitScript(() => { const hide = () => { const style = document.createElement("style"); style.textContent = "#base44-edit-badge{display:none!important}"; document.documentElement.appendChild(style); }; if (document.documentElement) hide(); else document.addEventListener("DOMContentLoaded", hide); });';
 

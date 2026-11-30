@@ -68,13 +68,15 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
   // «المتابعة عبر Google»: one tap leaves the page; a second does nothing.
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleIssue, setGoogleIssue] = useState("");
+  // «انسخ الرابط» inside the Google message: «تم النسخ» for two seconds.
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   // Back from Google without a session (cancelled, refused): say which, once.
   useEffect(() => {
     try {
       const { issue, cleanUrl } = readGoogleReturn(window.location.href);
       if (!issue) return;
-      setError(t(language, issue));
       setGoogleIssue(issue);
       window.history.replaceState(window.history.state, "", cleanUrl);
     } catch { /* an address that cannot be read: nothing to say */ }
@@ -94,7 +96,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
     if (googleLoading) return;
     const issue = googleStartIssue({ online: navigator.onLine, userAgent: navigator.userAgent });
     setNotice("");
-    if (issue) { setError(t(language, issue)); setGoogleIssue(issue); return; }
+    if (issue) { setGoogleIssue(issue); return; }
     setError("");
     setGoogleIssue("");
     setGoogleLoading(true);
@@ -102,7 +104,6 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
       base44.auth.loginWithProvider("google", googleReturnUrl(window.location.href));
     } catch {
       setGoogleLoading(false);
-      setError(t(language, "googleFailed"));
       setGoogleIssue("googleFailed");
       return;
     }
@@ -112,8 +113,15 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
     }
   };
 
+  // Bakoor's address without the analytics parameters, to open in a browser.
+  const shareUrl = `${window.location.origin}${window.location.pathname}`;
   const copyLink = async () => {
-    try { await navigator.clipboard.writeText(window.location.href); setNotice(t(language, "googleLinkCopied")); } catch { setNotice(window.location.href); }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopyFailed(false);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch { setCopyFailed(true); }
   };
 
   useEffect(() => {
@@ -128,6 +136,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
     setMode(next);
     setError("");
     setNotice("");
+    setGoogleIssue("");
   };
 
   const handleSubmit = async (event) => {
@@ -309,8 +318,18 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
                 {googleLoading ? <Loader2 className="spin" size={18} aria-hidden="true" /> : <GoogleMark />}
                 <span>{t(language, googleLoading ? "googleLoading" : "googleLogin")}</span>
               </button>
-              {googleIssue === "googleInAppBrowser" && (
-                <button type="button" className="text-button form-link" onClick={copyLink}>{t(language, "googleCopyLink")}</button>
+              {googleIssue && (
+                // Under the button that was tapped, so nothing above it moves;
+                // its one action (copy the link) is inside the card.
+                <div className="form-message error google-message" role="alert">
+                  <span>{t(language, googleIssue)}</span>
+                  {googleIssue === "googleInAppBrowser" && (
+                    <>
+                      <button type="button" className="text-button form-message-action" onClick={copyLink} aria-live="polite">{t(language, copied ? "googleCopied" : "googleCopyLink")}</button>
+                      {copyFailed && <code className="form-message-url" dir="ltr">{shareUrl}</code>}
+                    </>
+                  )}
+                </div>
               )}
             </>
           )}
@@ -328,8 +347,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
             )}
           </div>
 
-          <div className="demo-divider"><span>{t(language, "or")}</span></div>
-          <button type="button" className="demo-button" onClick={onDemo}>{t(language, "exploreDemo")}</button>
+          <button type="button" className="text-button auth-demo-link" onClick={onDemo}>{t(language, "exploreDemo")}</button>
           <a className="auth-privacy-link" href="/privacy.html">{t(language, "authPrivacyLink")}</a>
         </form>
       </section>
