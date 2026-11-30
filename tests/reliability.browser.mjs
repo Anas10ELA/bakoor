@@ -89,7 +89,8 @@ try {
     await page.reload();
     await page.locator(".auth-form").waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem("base44_access_token")), null);
-    assert.equal(await page.getByRole("button", { name: /Google/ }).count(), 0);
+    // «المتابعة عبر Google» (2026-11-30, the owner's request): one real button.
+    assert.equal(await page.getByRole("button", { name: language === "ar" ? "المتابعة عبر Google" : "Continue with Google", exact: true }).count(), 1);
     await noOverflow(page, `auth-${language}`);
     assert.deepEqual(errors, []);
     console.log(`PASS ${language}: network/403 session preserved; 401 expires; late-page failure blocks edits; all 201 tasks load on retry; no demo leakage, mutations or overflow`);

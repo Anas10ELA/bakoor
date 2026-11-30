@@ -59,6 +59,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // The account service (and «المتابعة عبر Google», which leaves through
+  // /api/apps/auth/login) is never answered from here, online or not.
+  if (url.pathname.startsWith("/api/")) return;
 
   // Pages: the network first (always the newest app), the saved shell offline.
   // Standalone pages (privacy.html) are kept under their own path, so they

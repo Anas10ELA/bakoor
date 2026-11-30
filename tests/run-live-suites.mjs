@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const LIVE_SUITES = ["batch1", "batch2", "batch3", "batch4", "batch5", "batch6", "batch7", "bookAcrossPrayer", "feedback"];
+export const LIVE_SUITES = ["batch1", "batch2", "batch3", "batch4", "batch5", "batch6", "batch7", "bookAcrossPrayer", "googleSignIn", "feedback"];
 const LIVE_URL = process.env.LIVE_URL || "https://bakoor-42e34f57.base44.app";
 const HIDE_BADGE = 'await __CTX__.addInitScript(() => { const hide = () => { const style = document.createElement("style"); style.textContent = "#base44-edit-badge{display:none!important}"; document.documentElement.appendChild(style); }; if (document.documentElement) hide(); else document.addEventListener("DOMContentLoaded", hide); });';
 
@@ -32,6 +32,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const suites = LIVE_SUITES.filter((name) => !only.length || only.some((part) => name.includes(part)));
   const folder = mkdtempSync(path.join(tmpdir(), "bakoor-live-"));
   const failed = [];
+  // «المتابعة عبر Google» is still switched on in Base44 (no browser, no sign-in).
+  const google = spawnSync(process.execPath, [fileURLToPath(new URL("../scripts/check-google-sign-in.mjs", testsUrl)), LIVE_URL], { encoding: "utf8" });
+  process.stdout.write(google.stdout || google.stderr || "");
+  if (google.status !== 0) failed.push("google-sign-in");
   try {
     for (const name of suites) {
       const { code, injected } = liveCopy(readFileSync(new URL(`${name}.browser.mjs`, testsUrl), "utf8"), testsUrl.href);
