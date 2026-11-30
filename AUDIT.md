@@ -645,7 +645,7 @@
 8. **الفشل:** افتح الرابط من داخل Instagram أو LinkedIn واضغط الزر: الرسالة وزر «انسخ رابط بكور»؛ وفي وضع الطيران: «يحتاج اتصالاً بالإنترنت».
 
 التحقق: [مُشغَّل] 331 اختبار وحدة و25/25 مجموعة متصفح على البناء المحلي.
-التراجع: `git revert <commit>` ثم `pnpm deploy:site`، أو إعادة نشر `_backups/bakoor-app-dist-book-across-prayer-live-20261130`.
+التراجع: `git revert 7467e4d` ثم `pnpm deploy:site`، أو إعادة نشر `_backups/bakoor-app-dist-book-across-prayer-live-20261130`.
 
 ## سجل التغييرات
 
