@@ -490,3 +490,15 @@ a.settings-link { text-decoration: none; }
 .planner-app .starter-template small { color: var(--planner-muted); font-size: 13px; line-height: 20px; }
 .planner-app .starter-template-count { color: var(--bakoor-gold-text, #8a5f14); font-size: 12px; font-weight: 600; }
 .planner-app .starter-templates-more { justify-self: center; min-height: 44px; color: var(--planner-blue); font-size: 14px; }
+
+/* Launch L3 (2026-12-02): «أضف بكور إلى شاشتك الرئيسية», and the keyboard. */
+.planner-app .now-install { display: grid; gap: var(--space-2, 8px); padding: var(--space-4, 16px); border: 1px solid var(--planner-line); border-radius: 16px; background: var(--planner-panel); }
+.planner-app .now-install header { display: flex; align-items: center; gap: var(--space-2, 8px); }
+.planner-app .now-install header svg { color: var(--planner-blue); }
+.planner-app .now-install h2 { flex: 1; margin: 0; font-size: 16px; line-height: 24px; }
+.planner-app .now-install p { margin: 0; color: var(--planner-muted); font-size: 14px; line-height: 22px; }
+.planner-app .now-install .now-install-steps { display: flex; align-items: center; gap: var(--space-2, 8px); color: var(--planner-ink); }
+.planner-app .now-install-add { min-height: 48px; justify-content: center; }
+/* While typing on a phone, the floating bar and the add button step aside. */
+html[data-keyboard="open"] .planner-app .workspace-nav,
+html[data-keyboard="open"] .planner-app .live-add-fab { visibility: hidden; pointer-events: none; }

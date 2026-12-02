@@ -114,7 +114,7 @@ export function WeekOneCard({ language, onSend, onClose }) {
   </section>;
 }
 
-export default function NowView({ planDate, schedule, completedIds, approved, dayStart, dayEnd, prayerData, language, onFocus, onToggleComplete, onRecover, onOpenDay, onPlan, onSleep, onReview, onStartRoutine = null, onShareDay = null, bedtime = "", waiting = null, zone = null, harvest = null, onMoveToTomorrow = null, streak = 0, weekOne = null }) {
+export default function NowView({ planDate, schedule, completedIds, approved, dayStart, dayEnd, prayerData, language, onFocus, onToggleComplete, onRecover, onOpenDay, onPlan, onSleep, onReview, onStartRoutine = null, onShareDay = null, bedtime = "", waiting = null, zone = null, harvest = null, onMoveToTomorrow = null, streak = 0, weekOne = null, installCard = null }) {
   // The plan's city clock, not the device's.
   const now = useWallClock(zone);
   // A day that ends after midnight is still "today" until its end (01:30 in
@@ -145,6 +145,7 @@ export default function NowView({ planDate, schedule, completedIds, approved, da
     {isCurrentPlan && harvestTime(state) && <HarvestCard harvest={harvest} language={language} onMoveToTomorrow={onMoveToTomorrow} />}
     {waiting}
     {weekOne && <WeekOneCard language={language} onSend={weekOne.onSend} onClose={weekOne.onClose} />}
+    {installCard}
     {isCurrentPlan && <footer className="now-footer">
       <button type="button" className="now-open-day" onClick={onOpenDay}><CalendarDays size={18} />{t(language, "nowViewDay")}<Arrow size={16} /></button>
       {windingDown && <button type="button" onClick={onReview}>{t(language, "reviewMyDay")}</button>}

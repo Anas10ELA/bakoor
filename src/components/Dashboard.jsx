@@ -108,6 +108,7 @@ import SheetFallback from "@/components/SheetFallback";
 import { clock12 } from "@/lib/timeWheel";
 import SectionBoundary from "@/components/SectionBoundary";
 import DemoCarrySheet from "@/components/DemoCarrySheet";
+import InstallCard from "@/components/InstallCard";
 import { allPrayersDone, readShareEnabled } from "@/lib/shareCard";
 import { routineOffer, routineStepKind } from "@/lib/routine";
 import HabitsView, { HabitCheckInDialog } from "@/components/HabitsView";
@@ -3245,6 +3246,7 @@ export default function Dashboard({
           onMoveToTomorrow={memory.loading || memory.error ? null : (items) => moveTasksToPlanningDate(items, tomorrowDate)}
           streak={streak}
           weekOne={weekOne}
+          installCard={isShowcase ? null : <InstallCard language={language} today={todayDate} />}
           waiting={
             planningDate === todayDate && overdue.count > 0 ? (
               nowOverdueOpen ? (

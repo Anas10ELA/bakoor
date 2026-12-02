@@ -6,7 +6,12 @@ import '@/fonts.css';
 import '@/index.css';
 import { registerServiceWorker } from '@/lib/serviceWorker';
 import { installErrorCapture } from '@/lib/errorLog';
+import { captureInstallPrompt } from '@/lib/install';
+import { watchKeyboard } from '@/lib/keyboard';
 
 installErrorCapture();
+// Launch L3: the browser's install offer arrives early; the keyboard is watched for the bottom bar.
+captureInstallPrompt();
+watchKeyboard();
 ReactDOM.createRoot(document.getElementById('root')).render(<AppErrorBoundary><App /></AppErrorBoundary>);
 registerServiceWorker();
