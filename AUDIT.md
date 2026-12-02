@@ -6,7 +6,7 @@
 
 | البند | القيمة |
 |---|---|
-| المرحلة الحالية | **خطة الإطلاق التجاري: L1 وL2 وL3 جاهزة محلياً (L3: commit COMMITL3)، بانتظار موافقة المالك على نشرها ثم قائمة القبول على هاتفين** |
+| المرحلة الحالية | **خطة الإطلاق التجاري: L1 وL2 وL3 جاهزة محلياً (L3: commit ab94b62)، بانتظار موافقة المالك على نشرها ثم قائمة القبول على هاتفين** |
 | تاريخ البدء | 2026-11-29 |
 | النسخة المنشورة وقت المراجعة | https://bakoor-42e34f57.base44.app (نسخة 2026-11-29، نسخة احتياطية `_backups/bakoor-app-dist-week-fixes-live-20261129`) |
 | النسخة المنشورة الآن | تعديلات الواجهة الثلاثة: commit `3f767f6`، وسم git `live-2026-11-30-ui-badge`، نسخة احتياطية `_backups/bakoor-app-dist-ui-badge-live-20261130` (السابقة: `live-2026-11-30-google-sign-in`) |
@@ -764,7 +764,7 @@
 
 **Base44 Dashboard Sync (L3):** لا شيء الآن. لاحقاً لـ Google Play: التأكد أن Base44 تقدّم `public/.well-known/assetlinks.json` بدل `[]` (أو نطاق خاص) — `docs/google-play-twa.md`.
 
-التراجع: `git revert COMMITL3` ثم `pnpm deploy:site`.
+التراجع: `git revert ab94b62` ثم `pnpm deploy:site`.
 
 ## سجل التغييرات
 
