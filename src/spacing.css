@@ -449,3 +449,17 @@ a.settings-link { text-decoration: none; }
      ends above the badge, the sheet's own colour runs on beneath it. */
   .gap-sheet { padding-bottom: calc(var(--space-4, 16px) + var(--bakoor-nav-lift)); }
 }
+
+/* Launch batch 1 (2026-12-02): the demo carry-over sheet and «احذف حسابي». */
+.demo-carry-list { display: grid; gap: var(--space-1, 4px); margin: 0; padding: 0 var(--space-4, 16px) 0 0; color: var(--planner-ink); font-size: 14px; line-height: 22px; }
+[dir="ltr"] .demo-carry-list { padding: 0 0 0 var(--space-4, 16px); }
+.demo-carry-more { color: var(--planner-muted); list-style: none; }
+.demo-carry-actions { display: grid; gap: var(--space-2, 8px); }
+.demo-carry-actions button, .account-delete-sheet .planner-primary, .account-delete-sheet .planner-secondary { min-height: 48px; justify-content: center; }
+.planner-app .settings-delete-account strong { color: var(--planner-coral); }
+.account-delete-export { display: grid; gap: var(--space-1, 4px); }
+.account-delete-export small { color: var(--planner-muted); font-size: 12px; }
+.account-delete-confirm { display: flex; align-items: center; gap: var(--space-2, 8px); min-height: 44px; color: var(--planner-ink); font-size: 14px; cursor: pointer; }
+.account-delete-confirm input { width: 20px; height: 20px; margin: 0; accent-color: var(--planner-coral); }
+.account-delete-sheet .account-delete-send { background: var(--planner-coral); border-color: var(--planner-coral); color: #fff; }
+.account-delete-sheet .account-delete-send:disabled { opacity: .5; }

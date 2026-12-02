@@ -54,6 +54,7 @@ test("A-29: the privacy page names Base44's referrer cookie, in both languages, 
   assert.match(page, /لمدة 30 يوماً/);
   assert.match(page, /keeps a cookie in your browser naming the site you came to Bakoor from/);
   assert.equal((page.match(/Global Privacy Control/g) || []).length, 2);
-  assert.match(page, /آخر تحديث: 30 نوفمبر 2026/);
-  assert.match(page, /Last updated: 30 November 2026/);
+  // The page is dated; later batches move the date (launch batch 1 pins the current one).
+  assert.match(page, /آخر تحديث: \d{1,2} \S+ 20\d\d/);
+  assert.match(page, /Last updated: \d{1,2} [A-Z][a-z]+ 20\d\d/);
 });

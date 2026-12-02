@@ -105,6 +105,7 @@ import { RoutineStartButton, routineTitle } from "@/components/RoutineStart";
 import SheetFallback from "@/components/SheetFallback";
 import { clock12 } from "@/lib/timeWheel";
 import SectionBoundary from "@/components/SectionBoundary";
+import DemoCarrySheet from "@/components/DemoCarrySheet";
 import { allPrayersDone, readShareEnabled } from "@/lib/shareCard";
 import { routineOffer, routineStepKind } from "@/lib/routine";
 import HabitsView, { HabitCheckInDialog } from "@/components/HabitsView";
@@ -1968,6 +1969,10 @@ export default function Dashboard({
   onExportData,
   onSendFeedback = null,
   onCreateAccount = null,
+  // Launch batch 1: the demo's own work, offered once after sign-in (App.jsx).
+  carryOffer = null,
+  onCarry = null,
+  onCloseCarry = null,
   onAskZaid = null,
   onDeleteHabit = null,
   onDeleteTask = null,
@@ -3568,6 +3573,7 @@ export default function Dashboard({
       )}
       </Suspense>
       </SectionBoundary>
+      {carryOffer && onCarry && <DemoCarrySheet language={language} offer={carryOffer} onCarry={onCarry} onDecline={onCloseCarry} />}
       {habitCheckIn && (
         <HabitCheckInDialog
           habit={habitCheckIn.habit}

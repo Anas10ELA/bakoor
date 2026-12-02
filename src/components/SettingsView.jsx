@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BedDouble, BellRing, ChevronLeft, ChevronRight, Download, Fingerprint, Languages, LifeBuoy, Loader2, LogOut, MapPin, MessageSquareText, MoonStar, Navigation, Palette, Pencil, RotateCcw, ShieldCheck, Sun, UserRound } from "lucide-react";
+import { BedDouble, BellRing, ChevronLeft, ChevronRight, Download, Fingerprint, Languages, LifeBuoy, Loader2, LogOut, MapPin, MessageSquareText, MoonStar, Navigation, Palette, Pencil, RotateCcw, ShieldCheck, Sun, UserRound, Trash2 } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { validCoordinates } from "@/lib/geolocation";
@@ -7,6 +7,7 @@ import { canVibrate, feedback, readFeedbackSettings, writeFeedbackSettings } fro
 import { readShareEnabled, writeShareEnabled } from "@/lib/shareCard";
 import ProfileSheet, { Avatar } from "@/components/ProfileSheet";
 import FeedbackSheet from "@/components/FeedbackSheet";
+import AccountDeleteSheet from "@/components/AccountDeleteSheet";
 import { greetingKey, markSeen, profileName, readSeen } from "@/lib/profile";
 
 const THEMES = ["auto", "day", "night", "system"];
@@ -97,6 +98,7 @@ export default function SettingsView({
   useEffect(() => { markSeen(window.localStorage, welcomeScope); }, [welcomeScope]);
   const [profileOpen, setProfileOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const Chevron = isArabic ? ChevronLeft : ChevronRight;
 
   const exportData = async () => {
@@ -134,6 +136,7 @@ export default function SettingsView({
           </dl>
         )}
       </section>
+      {deleteOpen && onSendFeedback && <AccountDeleteSheet language={language} onSend={onSendFeedback} onExport={onExportData} onSignOut={onExit} onClose={() => setDeleteOpen(false)} />}
       {noteOpen && onSendFeedback && <FeedbackSheet language={language} isDemo={isDemo} onSend={onSendFeedback} onCreateAccount={onCreateAccount} onClose={() => setNoteOpen(false)} />}
       {profileOpen && onSaveProfile && <ProfileSheet language={language} name={displayName === t(language, "profileGuest") ? "" : displayName} avatarKey={preference?.avatar_key} onSave={onSaveProfile} onClose={() => setProfileOpen(false)} />}
 
@@ -231,6 +234,8 @@ export default function SettingsView({
           <Row label={t(language, isDemo ? "settingsDemoAccount" : "settingsSignedInAs")} hint={isDemo ? "" : user?.email || ""}>
             <button type="button" className="planner-secondary settings-exit" onClick={onExit}>{isShowcase ? <RotateCcw size={16} /> : <LogOut size={16} />}{t(language, isShowcase ? "resetShowcase" : "logout")}</button>
           </Row>
+          {/* Launch batch 1: asking for deletion, inside the app (Google Play). */}
+          {!isDemo && onSendFeedback && <button type="button" className="settings-link settings-delete-account" onClick={() => setDeleteOpen(true)}><Trash2 size={18} aria-hidden="true" /><span><strong>{t(language, "deleteOpen")}</strong><small>{t(language, "deleteOpenHint")}</small></span><Chevron size={18} aria-hidden="true" /></button>}
         </Section>
       </div>
     </main>

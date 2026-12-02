@@ -12,6 +12,8 @@ import { OfflineError, clearOfflineSnapshot, looksOffline, readOfflineSnapshot, 
 import { ZAID_SCHEMA } from "@/lib/zaid";
 import { clearPending, readBlueprintHash, readPending, savePending } from "@/lib/blueprint";
 import { clearAccountDevice, pendingChangeKeys } from "@/lib/signOut";
+import { getLocalDate } from "@/lib/dayPath";
+import { carryCount, demoCarryOver, findInAccount, readCarryFlag, readDemoState, relinkBlock, writeCarryFlag } from "@/lib/demoCarry";
 
 function deviceStorage() {
   try { return window.localStorage; } catch { return null; }
@@ -270,6 +272,17 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [dataState, dataReady, isDemo, offlineSince, user]);
 
+  // Launch batch 1: what the visitor built in the demo on this device is
+  // offered once to the account (src/lib/demoCarry.js).
+  const [carryOffer, setCarryOffer] = useState(null);
+  useEffect(() => {
+    if (isDemo || !user?.id || !dataReady || offlineSince) return;
+    const store = deviceStorage();
+    if (readCarryFlag(store, user.id)) return;
+    const offer = demoCarryOver(readDemoState(store), { today: getLocalDate(), account: dataRef.current });
+    if (carryCount(offer)) setCarryOffer(offer);
+  }, [isDemo, user?.id, dataReady, offlineSince]);
+
   const collectionConfig = useMemo(
     () => ({
       task: { key: "tasks", entity: "Task" },
@@ -332,6 +345,25 @@ export default function App() {
       console.warn("[bakoor] Zaid did not answer", error?.status || "", error?.message || error);
       throw looksOffline(error) ? fail("OFFLINE") : error;
     }
+  };
+
+  // Habits, then tasks (a block linked to a task follows its new id), then
+  // blocks. What already reached the account is skipped, so a retry after a
+  // failure never doubles anything.
+  const carryDemo = async (offer) => {
+    const newIds = new Map();
+    for (const [type, list] of [["habit", offer.habits], ["task", offer.tasks], ["block", offer.blocks]]) {
+      for (const { from, record } of list) {
+        const payload = type === "block" ? relinkBlock(record, newIds) : record;
+        const created = findInAccount(type, payload, dataRef.current) || await addRecord(type, payload);
+        if (type === "task" && created?.id) newIds.set(from, created.id);
+      }
+    }
+    writeCarryFlag(deviceStorage(), user.id, "done");
+  };
+  const closeCarry = () => {
+    if (carryOffer && readCarryFlag(deviceStorage(), user?.id) !== "done") writeCarryFlag(deviceStorage(), user?.id, "declined");
+    setCarryOffer(null);
   };
 
   const enterDemo = () => {
@@ -494,6 +526,9 @@ export default function App() {
       onDeleteHabit={(id) => deleteRecord("habit", id)}
       onDeleteTask={(id) => deleteRecord("task", id)}
       onCreateAccount={isDemo ? startSignUp : null}
+      carryOffer={carryOffer}
+      onCarry={carryDemo}
+      onCloseCarry={closeCarry}
     />
   );
 }
