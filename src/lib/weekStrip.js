@@ -87,6 +87,19 @@ export function recordPrayerDay(storage, scope, date, done) {
   } catch { /* the strip just shows fewer dots */ }
 }
 
+// Launch L2: days in a row, ending today (or yesterday while today is still
+// going), with all five prayers marked done — from this device's store only.
+export function fivePrayerStreak(storage, scope, today) {
+  if (!storage || !scope || !today) return 0;
+  const store = readWeekStore(storage);
+  const full = (date) => Array.isArray(store[`${scope}|${date}`]) && store[`${scope}|${date}`].length === PRAYER_KEYS.length;
+  const before = (iso) => { const day = new Date(`${iso}T12:00:00Z`); day.setUTCDate(day.getUTCDate() - 1); return day.toISOString().slice(0, 10); };
+  let date = full(today) ? today : before(today);
+  let count = 0;
+  while (full(date) && count < 400) { count += 1; date = before(date); }
+  return count;
+}
+
 export function prayerDay(storage, scope, date) {
   const value = readWeekStore(storage)[`${scope}|${date}`];
   return Array.isArray(value) ? value : null;

@@ -1,13 +1,15 @@
-import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, Check, Clock3, Moon, Play, Plus, RotateCcw, Share2, Sun, Sunset } from "lucide-react";
+import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, Check, Clock3, Moon, Play, Plus, RotateCcw, Share2, Sun, Sunset, X } from "lucide-react";
 import TaskIcon from "@/components/TaskIcon";
 import TimeReservoir from "@/components/TimeReservoir";
 import { useWallClock } from "@/hooks/useWallClock";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
 import { taskTone } from "@/lib/taskIcons";
-import { freeUntilNextPrayer, getNowState } from "@/lib/nowView";
+import { freeUntilNextPrayer, getNowState, harvestTime } from "@/lib/nowView";
+import { useState } from "react";
+import { WEEK_ONE_CHOICES } from "@/lib/weekOne";
 import { freeDurationText } from "@/lib/dayGaps";
 import { activeDay, minutesToTime } from "@/lib/dayPath";
-import { t } from "@/lib/i18n";
+import { localizeTitle, t } from "@/lib/i18n";
 import { routineOffer } from "@/lib/routine";
 import { RoutineStartButton } from "@/components/RoutineStart";
 
@@ -69,7 +71,50 @@ export function CurrentAction({ block, now, complete, language, planDate, onFocu
   </section>;
 }
 
-export default function NowView({ planDate, schedule, completedIds, approved, dayStart, dayEnd, prayerData, language, onFocus, onToggleComplete, onRecover, onOpenDay, onPlan, onSleep, onReview, onStartRoutine = null, onShareDay = null, bedtime = "", waiting = null, zone = null }) {
+// Launch L2, «احصد يومك»: after Isha, what today's plan got done, and the
+// open tasks to tomorrow in one tap (the same move as «لم تُنجز اليوم»).
+export function HarvestCard({ harvest, language, onMoveToTomorrow }) {
+  const [busy, setBusy] = useState(false);
+  if (!harvest?.total) return null;
+  const move = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await onMoveToTomorrow(harvest.open); } finally { setBusy(false); }
+  };
+  return <section className="now-harvest" aria-labelledby="now-harvest-title">
+    <header><Moon size={18} aria-hidden="true" /><h2 id="now-harvest-title">{t(language, "harvestTitle")}</h2></header>
+    <p className="now-harvest-score">{t(language, harvest.open.length ? "harvestScore" : "harvestAllDone", { done: harvest.done, total: harvest.total })}</p>
+    {harvest.open.length > 0 && <>
+      <ul>{harvest.open.slice(0, 3).map((task) => <li key={task.id}>{localizeTitle(task.title, language)}</li>)}{harvest.open.length > 3 && <li className="now-harvest-more">{t(language, "demoCarryMore", { count: harvest.open.length - 3 })}</li>}</ul>
+      {onMoveToTomorrow && <button type="button" className="now-secondary now-harvest-move" onClick={move} disabled={busy} aria-busy={busy}><CalendarDays size={18} aria-hidden="true" />{t(language, "harvestMove", { count: harvest.open.length })}</button>}
+    </>}
+  </section>;
+}
+
+// Launch L2: «كيف كان أسبوعك الأول؟», once, from the 7th day.
+export function WeekOneCard({ language, onSend, onClose }) {
+  const [choice, setChoice] = useState("");
+  const [note, setNote] = useState("");
+  const [state, setState] = useState("ask");
+  const send = async () => {
+    if (!choice || state === "sending") return;
+    setState("sending");
+    try { await onSend(choice, note); setState("sent"); } catch { setState("error"); }
+  };
+  return <section className="now-week-one" aria-labelledby="now-week-one-title">
+    <header><h2 id="now-week-one-title">{t(language, state === "sent" ? "weekOneThanks" : "weekOneTitle")}</h2><button type="button" className="planner-icon-button" onClick={onClose} aria-label={t(language, "gapSheetClose")}><X size={17} /></button></header>
+    {state !== "sent" && <>
+      <div className="now-week-one-choices" role="radiogroup" aria-label={t(language, "weekOneTitle")}>
+        {WEEK_ONE_CHOICES.map((value) => <button type="button" role="radio" key={value} aria-checked={choice === value} className={choice === value ? "active" : ""} onClick={() => setChoice(value)}>{t(language, `weekOne_${value}`)}</button>)}
+      </div>
+      {choice && <label className="now-week-one-note"><span>{t(language, "weekOneNote")}</span><textarea rows={2} maxLength={400} value={note} onChange={(event) => setNote(event.target.value)} name="week-one-note" /></label>}
+      {state === "error" && <p className="gap-sheet-error" role="alert">{t(language, "noteError")}</p>}
+      {choice && <button type="button" className="now-primary" onClick={send} disabled={state === "sending"}>{t(language, state === "sending" ? "noteSending" : "noteSend")}</button>}
+    </>}
+  </section>;
+}
+
+export default function NowView({ planDate, schedule, completedIds, approved, dayStart, dayEnd, prayerData, language, onFocus, onToggleComplete, onRecover, onOpenDay, onPlan, onSleep, onReview, onStartRoutine = null, onShareDay = null, bedtime = "", waiting = null, zone = null, harvest = null, onMoveToTomorrow = null, streak = 0, weekOne = null }) {
   // The plan's city clock, not the device's.
   const now = useWallClock(zone);
   // A day that ends after midnight is still "today" until its end (01:30 in
@@ -83,6 +128,7 @@ export default function NowView({ planDate, schedule, completedIds, approved, da
   return <main className="now-main" data-mode={state.mode}>
     <PrayerWindowHeader window={isCurrentPlan || prayerData.canSchedule ? state.window : null} now={now} language={language} source={prayerData.source} approved={isCurrentPlan} free={isCurrentPlan ? freeUntilNextPrayer(schedule, minute, state.window) : null} />
     {isCurrentPlan && <PrayerDots schedule={schedule} completedIds={completedIds} language={language} onShare={onShareDay} />}
+    {isCurrentPlan && streak >= 2 && <p className="now-streak">{t(language, "streakLine", { count: streak })}</p>}
     {isCurrentPlan && onStartRoutine && <RoutineStartButton offer={routineOffer(schedule, completedIds, minute)} language={language} onStart={onStartRoutine} />}
     {state.current ? <CurrentAction key={state.current.id} block={state.current} now={now} planDate={planDate} complete={completedIds.has(state.current.id)} language={language} onFocus={onFocus} onToggleComplete={onToggleComplete} onRecover={onRecover} /> : <section className="now-empty" aria-labelledby="now-empty-title">
       <span className="now-empty-symbol" aria-hidden="true">{windingDown ? <Moon size={30} /> : state.mode === "unplanned" ? <CalendarDays size={30} /> : <Sun size={30} />}</span>
@@ -96,7 +142,9 @@ export default function NowView({ planDate, schedule, completedIds, approved, da
       {windingDown && <button type="button" className="now-primary" onClick={onSleep}><BedDouble size={19} />{t(language, "nowSleep")}</button>}
     </section>}
     {state.next && <section className="now-next" data-task-tone={taskTone(state.next.icon, state.next.kind)} aria-label={t(language, "nextTask")}><TaskIcon icon={state.next.icon} size={19} /><div><span>{t(language, "nextTask")}</span><strong>{state.next.title}</strong></div><time dir="ltr">{minutesToTime(state.next.start)}<span aria-hidden="true">–</span>{minutesToTime(state.next.end)}</time></section>}
+    {isCurrentPlan && harvestTime(state) && <HarvestCard harvest={harvest} language={language} onMoveToTomorrow={onMoveToTomorrow} />}
     {waiting}
+    {weekOne && <WeekOneCard language={language} onSend={weekOne.onSend} onClose={weekOne.onClose} />}
     {isCurrentPlan && <footer className="now-footer">
       <button type="button" className="now-open-day" onClick={onOpenDay}><CalendarDays size={18} />{t(language, "nowViewDay")}<Arrow size={16} /></button>
       {windingDown && <button type="button" onClick={onReview}>{t(language, "reviewMyDay")}</button>}

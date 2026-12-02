@@ -53,6 +53,8 @@ export default function SettingsView({
   reminderEnabled,
   reminderTime,
   prayerReminders,
+  prayerReminderLead = 0,
+  onPrayerReminderLeadChange = null,
   notificationsBlocked = false,
   onLanguageChange,
   onThemeChange,
@@ -176,6 +178,11 @@ export default function SettingsView({
           <Row label={t(language, "prayerRemindersLabel")} hint={t(language, !onTogglePrayerReminders ? "settingsNotificationsUnsupported" : notificationsBlocked ? "prayerRemindersBlocked" : prayerReminders ? "prayerRemindersOn" : "prayerRemindersOff")}>
             <Switch checked={Boolean(prayerReminders)} label={t(language, "prayerRemindersLabel")} onChange={onTogglePrayerReminders || (() => {})} disabled={!onTogglePrayerReminders} />
           </Row>
+          {prayerReminders && onPrayerReminderLeadChange && <Row label={t(language, "prayerLeadLabel")} hint={t(language, "prayerLeadHint")}>
+            <select value={String(prayerReminderLead)} onChange={(event) => onPrayerReminderLeadChange(Number(event.target.value))} aria-label={t(language, "prayerLeadLabel")}>
+              {[0, 5, 10, 15].map((minutes) => <option key={minutes} value={minutes}>{minutes ? t(language, "prayerLeadMinutes", { minutes }) : t(language, "prayerLeadAtAdhan")}</option>)}
+            </select>
+          </Row>}
           <Row label={t(language, "feedbackHaptics")} hint={t(language, canVibrate() ? "feedbackHapticsHint" : "feedbackHapticsUnsupported")}>
             <Switch checked={canVibrate() && feedbackSettings.haptics} label={t(language, "feedbackHaptics")} disabled={!canVibrate()} onChange={() => changeFeedback("haptics")} />
           </Row>

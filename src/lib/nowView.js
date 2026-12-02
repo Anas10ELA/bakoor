@@ -36,6 +36,27 @@ export function freeUntilNextPrayer(schedule = [], minute, window) {
   return { prayer: window.next.key, minutes: Math.max(0, Math.round(to - from - busy)) };
 }
 
+// Launch L2, «احصد يومك» (after Isha): today's planned tasks — done, and the
+// ones still open that can move to tomorrow. A task split into sessions is
+// done when all its sessions are. Habits are not tasks here.
+export function dayHarvest(schedule = [], completedIds = new Set(), tasks = [], planDate = null) {
+  const sessions = new Map();
+  for (const block of schedule) {
+    if (block?.kind !== "task" || !block.sourceId || block.sourceHabitId) continue;
+    sessions.set(block.sourceId, (sessions.get(block.sourceId) ?? true) && completedIds.has(block.id));
+  }
+  // A task already moved to another day leaves today's harvest.
+  const ids = [...sessions.keys()].filter((id) => { const task = tasks.find((item) => item.id === id); return !(planDate && task?.scheduled_date && task.scheduled_date !== planDate); });
+  const done = ids.filter((id) => sessions.get(id)).length;
+  const open = ids.filter((id) => !sessions.get(id))
+    .map((id) => tasks.find((task) => task.id === id))
+    .filter((task) => task && !task.is_habit && !["completed", "cancelled"].includes(task.status) && (!planDate || !task.scheduled_date || task.scheduled_date === planDate));
+  return { total: ids.length, done, open };
+}
+
+// After Isha (or at the end of the planned day): the time to harvest it.
+export const harvestTime = (state) => Boolean(state && (["closing", "rest"].includes(state.mode) || state.window?.previous?.key === "Isha"));
+
 export function getNowState({ schedule = [], completedIds = new Set(), minute, dayStart, dayEnd, timings, approved = false }) {
   const sorted = [...schedule].sort((a, b) => a.start - b.start);
   const window = getPrayerWindow(timings, minute, approved ? sorted : []);

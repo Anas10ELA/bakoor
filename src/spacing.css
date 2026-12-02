@@ -463,3 +463,30 @@ a.settings-link { text-decoration: none; }
 .account-delete-confirm input { width: 20px; height: 20px; margin: 0; accent-color: var(--planner-coral); }
 .account-delete-sheet .account-delete-send { background: var(--planner-coral); border-color: var(--planner-coral); color: #fff; }
 .account-delete-sheet .account-delete-send:disabled { opacity: .5; }
+
+/* Launch L2 (2026-12-02): «احصد يومك», the five-prayer days, the first-week
+   question, and «ابدأ بقالب جاهز». Same panels, lines and buttons as Now. */
+.planner-app .now-streak { margin: calc(-1 * var(--space-2, 8px)) 0 0; text-align: center; color: var(--bakoor-gold-text, #8a5f14); font-size: 13px; font-weight: 600; }
+.planner-app .now-harvest, .planner-app .now-week-one { display: grid; gap: var(--space-3, 12px); padding: var(--space-4, 16px); border: 1px solid var(--planner-line); border-radius: 16px; background: var(--planner-panel); }
+.planner-app .now-harvest header, .planner-app .now-week-one header { display: flex; align-items: center; gap: var(--space-2, 8px); }
+.planner-app .now-harvest h2, .planner-app .now-week-one h2 { margin: 0; flex: 1; font-size: 17px; line-height: 24px; }
+.planner-app .now-harvest header svg { color: var(--bakoor-gold-text, #8a5f14); }
+.planner-app .now-harvest-score { margin: 0; color: var(--planner-ink); font-size: 14px; line-height: 22px; }
+.planner-app .now-harvest ul { display: grid; gap: var(--space-1, 4px); margin: 0; padding-inline-start: var(--space-4, 16px); color: var(--planner-ink); font-size: 14px; line-height: 22px; }
+.planner-app .now-harvest-more { color: var(--planner-muted); list-style: none; }
+.planner-app .now-harvest-move { min-height: 48px; justify-content: center; }
+.planner-app .now-week-one-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2, 8px); }
+.planner-app .now-week-one-choices button { min-height: 44px; border: 1px solid var(--planner-line); border-radius: 999px; background: transparent; color: var(--planner-ink); font: inherit; font-size: 14px; }
+.planner-app .now-week-one-choices button.active { border-color: var(--planner-gold); background: var(--planner-gold-soft); font-weight: 700; }
+.planner-app .now-week-one-note { display: grid; gap: var(--space-1, 4px); color: var(--planner-muted); font-size: 13px; }
+.planner-app .now-week-one-note textarea { padding: var(--space-2, 8px); border: 1px solid var(--planner-line); border-radius: 10px; background: transparent; color: var(--planner-ink); font: inherit; resize: vertical; }
+.planner-app .starter-templates { display: grid; gap: var(--space-2, 8px); margin-bottom: var(--space-4, 16px); }
+.planner-app .starter-templates header { display: flex; align-items: center; justify-content: space-between; }
+.planner-app .starter-templates h2 { margin: 0; font-size: 16px; line-height: 24px; }
+.planner-app .starter-templates header .text-button { min-height: 44px; color: var(--planner-muted); font-size: 13px; }
+.planner-app .starter-templates ul { display: grid; gap: var(--space-2, 8px); margin: 0; padding: 0; list-style: none; }
+.planner-app .starter-template { display: grid; gap: 2px; width: 100%; min-height: 64px; padding: var(--space-3, 12px) var(--space-4, 16px); border: 1px solid var(--planner-line); border-radius: 14px; background: var(--planner-panel); color: var(--planner-ink); font: inherit; text-align: start; cursor: pointer; }
+.planner-app .starter-template strong { font-size: 15px; line-height: 22px; }
+.planner-app .starter-template small { color: var(--planner-muted); font-size: 13px; line-height: 20px; }
+.planner-app .starter-template-count { color: var(--bakoor-gold-text, #8a5f14); font-size: 12px; font-weight: 600; }
+.planner-app .starter-templates-more { justify-self: center; min-height: 44px; color: var(--planner-blue); font-size: 14px; }

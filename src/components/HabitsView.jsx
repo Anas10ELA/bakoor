@@ -30,6 +30,8 @@ import ActionMenu from "@/components/ActionMenu";
 import SheetFallback from "@/components/SheetFallback";
 import SectionBoundary from "@/components/SectionBoundary";
 import { localizeTitle, t } from "@/lib/i18n";
+import { STARTER_TEMPLATES } from "@/lib/starterTemplates";
+import { habitCount } from "@/lib/blueprint";
 import { availableLibraryItems, habitFromLibrary } from "@/lib/habitLibrary";
 
 // AUDIT.md A-09: Zaid (switched off) and «أسبوعي» load on first use.
@@ -322,7 +324,41 @@ export function HabitCheckInDialog({ habit, logDate = getLocalDate(), today: tod
 }
 
 // "today" is the plan's today (the city's date), passed in by the dashboard.
-export default function HabitsView({ habits = [], logs = [], language, today: todayDate = null, onAddHabit, onUpdateHabit, onCheckIn, onOpenPlanner, onShareHabits = null, zaid = null }) {
+// Launch L2: «ابدأ بقالب جاهز» — Bakoor's own templates (src/lib/starterTemplates.js),
+// three first, the rest on request. A tap opens the usual template sheet
+// (choose the day or every week, edit, add). Hidden for good with «إخفاء».
+const STARTERS_HIDDEN_KEY = "bakoor-starters-hidden-v1";
+const FIRST_STARTERS = ["bukoor", "light-wird", "after-work"];
+export function StarterTemplates({ language, onOpen }) {
+  const [hidden, setHidden] = useState(() => { try { return window.localStorage.getItem(STARTERS_HIDDEN_KEY) === "1"; } catch { return false; } });
+  const [all, setAll] = useState(false);
+  if (hidden) return null;
+  const ordered = [...STARTER_TEMPLATES].sort((a, b) => (FIRST_STARTERS.indexOf(a.id) + 1 || 99) - (FIRST_STARTERS.indexOf(b.id) + 1 || 99));
+  const shown = all ? ordered : ordered.slice(0, 3);
+  const hide = () => { try { window.localStorage.setItem(STARTERS_HIDDEN_KEY, "1"); } catch { /* this visit */ } setHidden(true); };
+  return (
+    <section className="starter-templates" aria-labelledby="starter-templates-title">
+      <header>
+        <h2 id="starter-templates-title">{t(language, "startersTitle")}</h2>
+        <button type="button" className="text-button" onClick={hide}>{t(language, "startersHide")}</button>
+      </header>
+      <ul>
+        {shown.map((template) => (
+          <li key={template.id}>
+            <button type="button" className="starter-template" onClick={() => onOpen(template)}>
+              <strong>{template.name}</strong>
+              <small>{template.blurb || ""}</small>
+              <span className="starter-template-count">{habitCount(template.items.length, language)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!all && ordered.length > 3 && <button type="button" className="text-button starter-templates-more" onClick={() => setAll(true)}>{t(language, "startersAll", { count: ordered.length })}</button>}
+    </section>
+  );
+}
+
+export default function HabitsView({ habits = [], logs = [], language, today: todayDate = null, onAddHabit, onUpdateHabit, onCheckIn, onOpenPlanner, onShareHabits = null, zaid = null, onOpenStarter = null }) {
   const [composerOpen, setComposerOpen] = useState(false);
   // «عاداتي» (today's list) or «أسبوعي» (the week, day by day).
   const [view, setView] = useState("list");
@@ -422,6 +458,7 @@ export default function HabitsView({ habits = [], logs = [], language, today: to
       {composerOpen && !editingHabit && <HabitComposer key={presetDays ? presetDays.join() : "all"} language={language} presetDays={presetDays} onAdd={onAddHabit} onClose={() => setComposerOpen(false)} />}
       {editingHabit && <HabitComposer key={editingHabit.id} language={language} habit={editingHabit} onAdd={(changes) => onUpdateHabit(editingHabit.id, changes)} onClose={() => setEditingHabit(null)} />}
 
+      {onOpenStarter && language === "ar" && habits.filter((habit) => habit.active !== false).length < 3 && view === "list" && <StarterTemplates language={language} onOpen={onOpenStarter} />}
       {habits.length > 0 && view === "week" ? (
         <SectionBoundary language={language} onClose={() => setView("list")}>
         <Suspense fallback={<div className="memory-status" role="status"><Loader2 size={16} className="spin" aria-hidden="true" />{t(language, "loading")}</div>}>

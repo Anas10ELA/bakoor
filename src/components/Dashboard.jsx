@@ -99,7 +99,9 @@ import { dayGapModel, gapSlotHeight, stationGaps, usableGap } from "@/lib/dayGap
 import { CapacityRibbon, GapPill, GapSheet } from "@/components/DayGaps";
 import ActionMenu from "@/components/ActionMenu";
 import WeekStrip from "@/components/WeekStrip";
-import { donePrayers, prayerDay, readCalendar, recordPrayerDay, writeCalendar } from "@/lib/weekStrip";
+import { donePrayers, fivePrayerStreak, prayerDay, readCalendar, recordPrayerDay, writeCalendar } from "@/lib/weekStrip";
+import { dayHarvest } from "@/lib/nowView";
+import { askWeekOne, closeWeekOne, weekOneRecord } from "@/lib/weekOne";
 import { readCachedPlan } from "@/lib/offlineSnapshot";
 import { RoutineStartButton, routineTitle } from "@/components/RoutineStart";
 import SheetFallback from "@/components/SheetFallback";
@@ -114,7 +116,7 @@ import { effectiveAsrSchool, effectiveLatitudeRule, readAsrSchool, readCityZone,
 import { clockChanges as zoneClockChanges, deviceTimeZone, isValidTimeZone, resolvePlanZone, zonedClock } from "@/lib/zonedTime";
 import { savedPlanZone } from "@/lib/dayClock";
 import { NO_LOCATION, locationPermissionState, locationZoneKey, prayerLocation, requestDeviceLocation, travelledTo } from "@/lib/geolocation";
-import { markSent, nextUnsent, readPrayerRemindersSetting, readSent, showReminder, upcomingReminders, writePrayerRemindersSetting } from "@/lib/reminders";
+import { markSent, nextUnsent, readPrayerLead, readPrayerRemindersSetting, readSent, showReminder, upcomingReminders, writePrayerLead, writePrayerRemindersSetting } from "@/lib/reminders";
 import { serviceWorkerRegistration } from "@/lib/serviceWorker";
 import { localizeMinimumVersion, localizeTitle, t } from "@/lib/i18n";
 import { describeSaveError, logSaveError } from "@/lib/saveError";
@@ -1971,6 +1973,8 @@ export default function Dashboard({
   onCreateAccount = null,
   // Launch batch 1: the demo's own work, offered once after sign-in (App.jsx).
   carryOffer = null,
+  // Launch L2: «ابدأ بقالب جاهز» opens Bakoor's own template like a link.
+  onOpenStarter = null,
   onCarry = null,
   onCloseCarry = null,
   onAskZaid = null,
@@ -2119,6 +2123,9 @@ export default function Dashboard({
   const [prayerReminders, setPrayerReminders] = useState(() => {
     try { return readPrayerRemindersSetting(window.localStorage); } catch { return false; }
   });
+  // Launch L2: the prayer reminder at the adhan or 5/10/15 minutes before it.
+  const [prayerLead, setPrayerLead] = useState(() => { try { return readPrayerLead(window.localStorage); } catch { return 0; } });
+  const changePrayerLead = (minutes) => { try { writePrayerLead(window.localStorage, minutes); } catch { /* this visit */ } setPrayerLead(Number(minutes) || 0); };
 
   const habitTasks = useMemo(
     () => buildHabitTasks(habits, habitLogs, planningDate, language),
@@ -2352,6 +2359,7 @@ export default function Dashboard({
       nextTimings: planningDate === tomorrowDate ? (prayerData.canSchedule ? prayerData.timings : null) : planningDate === todayDate && nextPrayerData.canSchedule ? nextPrayerData.timings : null,
       now: new Date(),
       zone: planZone,
+      lead: prayerLead,
     });
     const next = nextUnsent(events, readSent(storage));
     if (!next) return undefined;
@@ -2360,11 +2368,11 @@ export default function Dashboard({
       markSent(storage, next.id);
       const prayer = t(language, PRAYER_KEYS[next.prayer]);
       const registration = await serviceWorkerRegistration();
-      await showReminder(t(language, "prayerReminderTitle", { prayer }), t(language, "prayerReminderBody", { prayer, time: next.clock }), { registration, tag: next.id });
+      await showReminder(t(language, next.lead ? "prayerReminderSoonTitle" : "prayerReminderTitle", { prayer, minutes: next.lead }), t(language, next.lead ? "prayerReminderSoonBody" : "prayerReminderBody", { prayer, time: next.clock, minutes: next.lead }), { registration, tag: next.id });
       setReminderTick((value) => value + 1);
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [prayerReminders, notificationPermission, reminderPrayerData.canSchedule, reminderPrayerData.timings, todayDate, planningDate, tomorrowDate, prayerData.canSchedule, prayerData.timings, language, reminderTick, planZone, nextPrayerData.canSchedule, nextPrayerData.timings]);
+  }, [prayerReminders, prayerLead, notificationPermission, reminderPrayerData.canSchedule, reminderPrayerData.timings, todayDate, planningDate, tomorrowDate, prayerData.canSchedule, prayerData.timings, language, reminderTick, planZone, nextPrayerData.canSchedule, nextPrayerData.timings]);
 
   useEffect(() => {
     if (!message) return undefined;
@@ -2790,14 +2798,15 @@ export default function Dashboard({
     return () => window.clearTimeout(timer);
   }, [undoComplete]);
 
-  // Moves unfinished tasks to the day being planned by changing their date.
-  const moveTasksToPlanningDate = async (items) => {
+  // Moves unfinished tasks to the day being planned (or another date, as
+  // «احصد يومك» does for tomorrow) by changing their date.
+  const moveTasksToPlanningDate = async (items, date = planningDate) => {
     if (!items.length) return;
     setMovingIds(new Set(items.map((task) => task.id)));
     let moved = 0;
     try {
       for (const task of items) {
-        await onUpdateTask(task.id, { status: task.status === "in_progress" ? "in_progress" : "planned", scheduled_date: planningDate, start_time: "", end_time: "" });
+        await onUpdateTask(task.id, { status: task.status === "in_progress" ? "in_progress" : "planned", scheduled_date: date, start_time: "", end_time: "" });
         moved += 1;
       }
       setMessage(t(language, "carryMoved", { count: moved }));
@@ -2991,10 +3000,23 @@ export default function Dashboard({
   const [calendar, setCalendar] = useState(() => readCalendar());
   const changeCalendar = (value) => { setCalendar(value); writeCalendar(value); };
   const weekStorage = isShowcase ? window.sessionStorage : window.localStorage;
+  // Launch L2: days in a row with all five prayers (this device's record).
+  const [streak, setStreak] = useState(0);
   useEffect(() => {
-    if (!savedPlanRef.current || !memory.scope) return;
-    recordPrayerDay(weekStorage, memory.scope, planningDate, donePrayers(completedIds));
-  }, [completedIds, planningDate, memory.scope, memory.saved?.operation_id]);
+    if (savedPlanRef.current && memory.scope) recordPrayerDay(weekStorage, memory.scope, planningDate, donePrayers(completedIds));
+    setStreak(memory.scope ? fivePrayerStreak(weekStorage, memory.scope, todayDate) : 0);
+  }, [completedIds, planningDate, memory.scope, memory.saved?.operation_id, todayDate]);
+  // Launch L2, «احصد يومك»: today's plan after Isha.
+  const harvest = useMemo(() => (planningDate === todayDate ? dayHarvest(schedule, completedIds, tasks, todayDate) : null), [schedule, completedIds, tasks, planningDate, todayDate]);
+  // Launch L2: «كيف كان أسبوعك الأول؟», once, from the account's 7th day.
+  const [weekOneOpen, setWeekOneOpen] = useState(() => { try { return askWeekOne({ createdDate: user?.created_date, storage: window.localStorage, userId: user?.id, isDemo }); } catch { return false; } });
+  const weekOne = weekOneOpen && onSendFeedback ? {
+    onSend: async (choice, note) => {
+      await onSendFeedback(weekOneRecord({ choice, label: t(language, `weekOne_${choice}`), note, language }));
+      try { closeWeekOne(window.localStorage, user?.id, "answered"); } catch { /* asked again later */ }
+    },
+    onClose: () => { try { if (!window.localStorage.getItem(`bakoor-week-one-v1:${user?.id}`)) closeWeekOne(window.localStorage, user?.id, "closed"); } catch { /* this visit */ } setWeekOneOpen(false); },
+  } : null;
   const prayersFor = (date) => {
     if (date === planningDate && savedPlanRef.current) return donePrayers(completedIds);
     const kept = prayerDay(weekStorage, memory.scope, date);
@@ -3219,6 +3241,10 @@ export default function Dashboard({
           onShareDay={canShareDay ? () => setShareOpen(true) : null}
           bedtime={preference?.sleep_start_time || ""}
           zone={executionZone}
+          harvest={harvest}
+          onMoveToTomorrow={memory.loading || memory.error ? null : (items) => moveTasksToPlanningDate(items, tomorrowDate)}
+          streak={streak}
+          weekOne={weekOne}
           waiting={
             planningDate === todayDate && overdue.count > 0 ? (
               nowOverdueOpen ? (
@@ -3311,6 +3337,8 @@ export default function Dashboard({
           reminderEnabled={reminderEnabled}
           reminderTime={reminderTime}
           prayerReminders={prayerReminders}
+          prayerReminderLead={prayerLead}
+          onPrayerReminderLeadChange={changePrayerLead}
           notificationsBlocked={notificationPermission === "denied"}
           onLanguageChange={onLanguageChange}
           onThemeChange={onThemeChange}
@@ -3337,6 +3365,7 @@ export default function Dashboard({
           today={todayDate}
           onAddHabit={onAddHabit}
           onUpdateHabit={onUpdateHabit}
+          onOpenStarter={onOpenStarter}
           onShareHabits={habits.some((habit) => habit.active !== false) ? (day = null) => setRoutineShare({ day: Number.isInteger(day) ? day : null }) : null}
           zaid={zaidEnabled() ? {
             isDemo,

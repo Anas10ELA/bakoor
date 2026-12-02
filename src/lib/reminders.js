@@ -7,6 +7,15 @@ import { isValidTimeZone, zonedInstant } from "./zonedTime.js";
 
 export const PRAYER_REMINDERS_KEY = "bakoor-prayer-reminders";
 export const REMINDERS_SENT_KEY = "bakoor-reminders-sent";
+// Launch L2: how long before the adhan the prayer reminder comes (0 = at the adhan).
+export const PRAYER_LEAD_KEY = "bakoor-prayer-reminder-lead";
+export const PRAYER_LEADS = [0, 5, 10, 15];
+export function readPrayerLead(storage) {
+  try { const value = Number(storage?.getItem(PRAYER_LEAD_KEY)); return PRAYER_LEADS.includes(value) ? value : 0; } catch { return 0; }
+}
+export function writePrayerLead(storage, minutes) {
+  try { storage?.setItem(PRAYER_LEAD_KEY, String(PRAYER_LEADS.includes(Number(minutes)) ? Number(minutes) : 0)); } catch { /* at the adhan */ }
+}
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 
 // A moment on a plan date's axis (1480 = 00:40 the next morning), on the
@@ -20,17 +29,18 @@ export function dateAtMinute(planDate, minute, zone = null) {
 
 // The reminders still ahead for a plan date, soonest first: each prayer at
 // its adhan, and the evening planning reminder when asked for.
-export function upcomingReminders({ planDate, timings, now = new Date(), prayers = true, eveningMinute = null, nextTimings = null, zone = null }) {
+export function upcomingReminders({ planDate, timings, now = new Date(), prayers = true, eveningMinute = null, nextTimings = null, zone = null, lead = 0 }) {
+  const early = PRAYER_LEADS.includes(Number(lead)) ? Number(lead) : 0;
   const events = [];
   if (prayers) {
     const minutes = prayerMinutes(timings || {});
     PRAYERS.forEach((key) => {
-      if (minutes[key] !== null) events.push({ id: `${planDate}:${key}`, kind: "prayer", prayer: key, at: dateAtMinute(planDate, minutes[key], zone), clock: minuteToClock(minutes[key]) });
+      if (minutes[key] !== null) events.push({ id: `${planDate}:${key}`, kind: "prayer", prayer: key, at: dateAtMinute(planDate, minutes[key] - early, zone), clock: minuteToClock(minutes[key]), lead: early });
     });
     // After Isha the next reminder is tomorrow's Fajr, from tomorrow's own
     // times only (today's are never reused for another date).
     const nextFajr = nextTimings ? prayerMinutes(nextTimings).Fajr : null;
-    if (nextFajr !== null) events.push({ id: `${planDate}:Fajr-next`, kind: "prayer", prayer: "Fajr", at: dateAtMinute(planDate, nextFajr + DAY_MINUTES, zone), clock: minuteToClock(nextFajr) });
+    if (nextFajr !== null) events.push({ id: `${planDate}:Fajr-next`, kind: "prayer", prayer: "Fajr", at: dateAtMinute(planDate, nextFajr + DAY_MINUTES - early, zone), clock: minuteToClock(nextFajr), lead: early });
   }
   if (Number.isFinite(eveningMinute)) events.push({ id: `${planDate}:evening`, kind: "evening", at: dateAtMinute(planDate, eveningMinute, zone), clock: minuteToClock(eveningMinute) });
   return events.filter((event) => event.at > now).sort((a, b) => a.at - b.at);

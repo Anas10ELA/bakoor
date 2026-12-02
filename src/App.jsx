@@ -10,7 +10,7 @@ import { isExpiredSession, listAllRecords } from "@/lib/reliability";
 import { collectAccountExport, downloadJson, exportFileName, exportRecordCount } from "@/lib/accountExport";
 import { OfflineError, clearOfflineSnapshot, looksOffline, readOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offlineSnapshot";
 import { ZAID_SCHEMA } from "@/lib/zaid";
-import { clearPending, readBlueprintHash, readPending, savePending } from "@/lib/blueprint";
+import { clearPending, readBlueprintHash, readPending, savePending, starterBlueprint } from "@/lib/blueprint";
 import { clearAccountDevice, pendingChangeKeys } from "@/lib/signOut";
 import { getLocalDate } from "@/lib/dayPath";
 import { carryCount, demoCarryOver, findInAccount, readCarryFlag, readDemoState, relinkBlock, writeCarryFlag } from "@/lib/demoCarry";
@@ -99,6 +99,13 @@ export default function App() {
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+  // Launch L2: one of Bakoor's own templates, opened like a shared link.
+  const openStarter = (template) => {
+    const blueprint = starterBlueprint(template);
+    if (!blueprint) return;
+    try { savePending(window.sessionStorage, blueprint); } catch { /* shown this visit */ }
+    setPendingBlueprint(blueprint);
+  };
   const finishBlueprint = () => {
     try { clearPending(window.sessionStorage); } catch { /* nothing kept */ }
     setPendingBlueprint(null);
@@ -527,6 +534,7 @@ export default function App() {
       onDeleteTask={(id) => deleteRecord("task", id)}
       onCreateAccount={isDemo ? startSignUp : null}
       carryOffer={carryOffer}
+      onOpenStarter={openStarter}
       onCarry={carryDemo}
       onCloseCarry={closeCarry}
     />

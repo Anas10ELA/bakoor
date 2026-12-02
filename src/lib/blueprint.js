@@ -5,7 +5,7 @@
 // Every item becomes a Habit tied to a prayer, so it lands in the friend's
 // day by their own city's prayer times.
 
-import { STARTER_TEMPLATES } from "./starterTemplates.js";
+import { STARTER_AUTHOR, STARTER_TEMPLATES } from "./starterTemplates.js";
 
 export const BLUEPRINT_VERSION = 1;
 export const BLUEPRINT_MAX_ITEMS = 12;
@@ -208,6 +208,13 @@ export function encodeBlueprint({ name = "", author = "", day = null, language =
     }).filter((row) => row[0]),
   };
   return toBase64Url(JSON.stringify(payload));
+}
+
+// Launch L2: one of Bakoor's own templates, read exactly as its link would be
+// (so it shows «من بكور» and passes isOfficialBlueprint).
+export function starterBlueprint(template) {
+  if (!template) return null;
+  return readBlueprintHash(`#bp=${encodeBlueprint({ name: template.name, author: STARTER_AUTHOR, day: template.day ?? null, items: template.items })}`);
 }
 
 export function blueprintUrl(origin, blueprint) {
