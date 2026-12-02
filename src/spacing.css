@@ -502,3 +502,14 @@ a.settings-link { text-decoration: none; }
 /* While typing on a phone, the floating bar and the add button step aside. */
 html[data-keyboard="open"] .planner-app .workspace-nav,
 html[data-keyboard="open"] .planner-app .live-add-fab { visibility: hidden; pointer-events: none; }
+
+/* Competitive batch C1 (2026-12-02): «مواقيت مسجدك». */
+.prayer-offsets { display: grid; gap: var(--space-1, 4px); margin: 0; padding: 0; list-style: none; }
+.prayer-offsets li { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid var(--planner-line); }
+.prayer-offsets li:last-child { border-bottom: 0; }
+.prayer-offsets strong { font-size: 15px; }
+.prayer-offset-stepper { display: flex; align-items: center; gap: var(--space-2, 8px); }
+.prayer-offset-stepper button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--planner-line); border-radius: 12px; background: transparent; color: var(--planner-ink); cursor: pointer; }
+.prayer-offset-stepper button:disabled { opacity: .4; cursor: default; }
+.prayer-offset-stepper output { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.prayer-offsets-reset { justify-self: center; min-height: 44px; color: var(--planner-muted); }

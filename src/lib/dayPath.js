@@ -1,4 +1,5 @@
 import { localizeMinimumVersion, localizeTitle, t } from "@/lib/i18n";
+import { JUMUAH_AFTER_ADHAN, jumuahDay, ramadanDay } from "./prayerRules.js";
 import { inferTaskIcon } from "@/lib/taskIcons";
 import { habitLogCountsAsDone } from "@/lib/habitOutcome";
 import { DAY_MINUTES, dayEndMinutes, minuteOnPlanDate, minuteToClock, prayerMinutes } from "@/lib/dayClock";
@@ -452,8 +453,10 @@ function roundToFive(value) {
 }
 
 // Prayer blocks plus the morning and evening adhkar. A prayer without a valid
-// time is left out rather than drawn at 00:00.
-export function buildSacredBlocks(timings = {}, language = "ar") {
+// time is left out rather than drawn at 00:00. With `date` and `rules`
+// (src/lib/prayerRules.js): Friday's Dhuhr is «صلاة الجمعة», and Ramadan adds
+// «السحور», «الإفطار» and «التراويح». Prayers keep their own times.
+export function buildSacredBlocks(timings = {}, language = "ar", { date = null, rules = null } = {}) {
   // Minutes on the plan date's axis: an Isha after midnight reads as 1440+.
   const minutes = prayerMinutes(timings);
   const blocks = Object.keys(prayerDurations).filter((key) => minutes[key] !== null).map((key) => {
@@ -473,8 +476,41 @@ export function buildSacredBlocks(timings = {}, language = "ar") {
     };
   });
 
+  // Friday: from leaving for the mosque until after the prayer.
+  if (jumuahDay(date, rules)) {
+    const dhuhr = blocks.find((block) => block.id === "prayer-Dhuhr");
+    if (dhuhr) {
+      const lead = Number(rules.jumuah.lead) || 0;
+      Object.assign(dhuhr, {
+        title: t(language, "jumuahTitle"),
+        subtitle: t(language, lead ? "jumuahSubtitleLead" : "jumuahSubtitle", { lead }),
+        start: dhuhr.start - lead,
+        end: dhuhr.start + JUMUAH_AFTER_ADHAN,
+        duration: lead + JUMUAH_AFTER_ADHAN,
+        jumuah: true,
+      });
+    }
+  }
+
   const fajr = blocks.find((block) => block.id === "prayer-Fajr");
   const asr = blocks.find((block) => block.id === "prayer-Asr");
+  // Ramadan: suhoor ends at the imsak (10 minutes before Fajr); iftar follows
+  // the Maghrib prayer (dates at the adhan, then the prayer, then the meal);
+  // taraweeh follows Isha. Each stops short of the next prayer.
+  if (ramadanDay(date, rules)) {
+    const maghrib = blocks.find((block) => block.id === "prayer-Maghrib");
+    const isha = blocks.find((block) => block.id === "prayer-Isha");
+    const ramadanBlock = (id, titleKey, subtitleKey, icon, start, end) => (end - start >= 10 ? {
+      id, title: t(language, titleKey), subtitle: t(language, subtitleKey), kind: "adhkar", icon,
+      start, end, duration: end - start, locked: true, color: "worship", ramadan: true,
+    } : null);
+    const extra = [
+      fajr && ramadanBlock("ramadan-suhoor", "suhoorTitle", "suhoorSubtitle", "meal", fajr.start - 40, fajr.start - 10),
+      maghrib && ramadanBlock("ramadan-iftar", "iftarTitle", "iftarSubtitle", "meal", maghrib.end, Math.min(maghrib.end + 30, isha ? isha.start : maghrib.end + 30)),
+      isha && ramadanBlock("ramadan-taraweeh", "taraweehTitle", "taraweehSubtitle", "quran", isha.end, isha.end + 60),
+    ].filter(Boolean);
+    blocks.push(...extra);
+  }
   if (fajr) blocks.push({
       id: "adhkar-morning",
       title: t(language, "morningAdhkarTitle"),
@@ -523,9 +559,9 @@ export function findPrayerConflict(start, end, timings = {}, language = "ar") {
 // «حجز وقت بنفسي» (2026-11-30): what booking start–end gives once the day is
 // built — the prayers it crosses, and the pieces the timeline shows (the same
 // cut as normalizeUserBlocks). No pieces: nothing is left outside the prayer.
-export function bookingAroundPrayers(start, end, timings = {}, language = "ar") {
+export function bookingAroundPrayers(start, end, timings = {}, language = "ar", options = {}) {
   if (!timings || !Object.keys(prayerDurations).some((key) => timings[key])) return { prayers: [], pieces: [{ start, end }] };
-  const prayers = buildSacredBlocks(timings, language).filter((block) => block.kind === "prayer");
+  const prayers = buildSacredBlocks(timings, language, options).filter((block) => block.kind === "prayer");
   return { prayers: prayers.filter((block) => overlaps(start, end, block)), pieces: splitAroundPrayers(start, end, prayers) };
 }
 
@@ -1023,6 +1059,8 @@ export function buildDayPath({
   // A skipped hour (clocks go forward) does not exist, so nothing is placed
   // in it; a repeated hour leaves the wall-clock plan as it is.
   clockChanges = [],
+  // Competitive batch C1: Friday and Ramadan (src/lib/prayerRules.js).
+  prayerRules = null,
 } = {}) {
   const learned = learningIndex || buildLearningIndex(learningTasks);
   const startBoundary = timeToMinutes(dayStart);
@@ -1033,7 +1071,7 @@ export function buildDayPath({
   const planFrom = planningStartMinute(startBoundary, endBoundary, notBefore);
   // The next morning's Fajr comes only from the next day's own verified times;
   // today's times are never reused for another date.
-  const sacred = [...buildSacredBlocks(timings, language), ...(nextTimings ? nextMorningFajr(nextTimings, endBoundary, language) : [])];
+  const sacred = [...buildSacredBlocks(timings, language, { date, rules: prayerRules }), ...(nextTimings ? nextMorningFajr(nextTimings, endBoundary, language) : [])];
   // Every prayer that has a time protects its block, also when another prayer
   // could not be calculated (high latitudes).
   const prayers = sacred.filter((item) => item.kind === "prayer");

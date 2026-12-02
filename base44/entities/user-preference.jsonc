@@ -14,6 +14,30 @@
     "calculation_method": { "type": "integer", "minimum": 0, "maximum": 99, "default": 5 },
     "latitude_adjustment_method": { "type": "integer", "enum": [0, 1, 2, 3], "description": "AlAdhan latitudeAdjustmentMethod for Fajr/Isha at high latitudes: 3 angle based (provider default), 1 middle of the night, 2 one seventh, 0 none. Absent = provider default." },
     "asr_school": { "type": "integer", "enum": [0, 1], "description": "AlAdhan school for Asr: 0 standard (Shafi'i, Maliki, Hanbali; provider default), 1 Hanafi. Absent = standard." },
+    "prayer_rules": {
+      "type": "object",
+      "description": "The person's mosque, Friday and Ramadan (src/lib/prayerRules.js). offsets: minutes added to each calculated adhan (-30..30); jumuah: Friday's Dhuhr as Jumu'ah, leaving `lead` minutes before the adhan; ramadan: auto adds suhoor, iftar and taraweeh in Ramadan, off leaves them out. Absent = no offsets, Jumu'ah on with 30 minutes, Ramadan auto.",
+      "properties": {
+        "offsets": {
+          "type": "object",
+          "properties": {
+            "Fajr": { "type": "integer", "minimum": -30, "maximum": 30 },
+            "Dhuhr": { "type": "integer", "minimum": -30, "maximum": 30 },
+            "Asr": { "type": "integer", "minimum": -30, "maximum": 30 },
+            "Maghrib": { "type": "integer", "minimum": -30, "maximum": 30 },
+            "Isha": { "type": "integer", "minimum": -30, "maximum": 30 }
+          }
+        },
+        "jumuah": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "lead": { "type": "integer", "enum": [0, 15, 30, 45, 60] }
+          }
+        },
+        "ramadan": { "type": "string", "enum": ["auto", "off"] }
+      }
+    },
     "theme": { "type": "string", "enum": ["auto", "day", "night", "system"], "default": "auto" },
     "day_start_time": { "type": "string", "format": "time", "default": "04:00" },
     "day_end_time": { "type": "string", "format": "time", "default": "23:00" },

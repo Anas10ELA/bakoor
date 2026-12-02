@@ -8,6 +8,8 @@ import { readShareEnabled, writeShareEnabled } from "@/lib/shareCard";
 import ProfileSheet, { Avatar } from "@/components/ProfileSheet";
 import FeedbackSheet from "@/components/FeedbackSheet";
 import AccountDeleteSheet from "@/components/AccountDeleteSheet";
+import PrayerOffsetsSheet from "@/components/PrayerOffsetsSheet";
+import { JUMUAH_LEADS, OFFSET_PRAYERS, hasOffsets } from "@/lib/prayerRules";
 import { greetingKey, markSeen, profileName, readSeen } from "@/lib/profile";
 
 const THEMES = ["auto", "day", "night", "system"];
@@ -59,6 +61,8 @@ export default function SettingsView({
   onLanguageChange,
   onThemeChange,
   onAsrSchoolChange,
+  prayerRules = null,
+  onPrayerRulesChange = null,
   onLatitudeRuleChange,
   onToggleReminder,
   onTogglePrayerReminders,
@@ -101,6 +105,7 @@ export default function SettingsView({
   const [profileOpen, setProfileOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [offsetsOpen, setOffsetsOpen] = useState(false);
   const Chevron = isArabic ? ChevronLeft : ChevronRight;
 
   const exportData = async () => {
@@ -138,6 +143,7 @@ export default function SettingsView({
           </dl>
         )}
       </section>
+      {offsetsOpen && prayerRules && onPrayerRulesChange && <PrayerOffsetsSheet language={language} offsets={prayerRules.offsets} onSave={(offsets) => onPrayerRulesChange({ ...prayerRules, offsets })} onClose={() => setOffsetsOpen(false)} />}
       {deleteOpen && onSendFeedback && <AccountDeleteSheet language={language} onSend={onSendFeedback} onExport={onExportData} onSignOut={onExit} onClose={() => setDeleteOpen(false)} />}
       {noteOpen && onSendFeedback && <FeedbackSheet language={language} isDemo={isDemo} onSend={onSendFeedback} onCreateAccount={onCreateAccount} onClose={() => setNoteOpen(false)} />}
       {profileOpen && onSaveProfile && <ProfileSheet language={language} name={displayName === t(language, "profileGuest") ? "" : displayName} avatarKey={preference?.avatar_key} onSave={onSaveProfile} onClose={() => setProfileOpen(false)} />}
@@ -169,6 +175,26 @@ export default function SettingsView({
               {[1, 2, 0].map((rule) => <option key={rule} value={rule}>{t(language, `latitudeRule_${rule}`)}</option>)}
             </select>
           </Row>
+          {/* Competitive batch C1: the person's mosque, Friday and Ramadan. */}
+          {prayerRules && onPrayerRulesChange && <>
+            <Row label={t(language, "offsetsLabel")} hint={hasOffsets(prayerRules) ? OFFSET_PRAYERS.filter((key) => prayerRules.offsets[key]).map((key) => `${t(language, `prayer${key}`)} ${prayerRules.offsets[key] > 0 ? "+" : ""}${prayerRules.offsets[key]}`).join(" · ") : t(language, "offsetsNone")}>
+              <button type="button" className="planner-secondary settings-offsets" onClick={() => setOffsetsOpen(true)}>{t(language, "settingsChange")}</button>
+            </Row>
+            <Row label={t(language, "jumuahLabel")} hint={prayerRules.jumuah.enabled ? t(language, prayerRules.jumuah.lead ? "jumuahHintLead" : "jumuahHintAdhan", { lead: prayerRules.jumuah.lead }) : t(language, "jumuahHintOff")}>
+              <Switch checked={prayerRules.jumuah.enabled} label={t(language, "jumuahLabel")} onChange={() => onPrayerRulesChange({ ...prayerRules, jumuah: { ...prayerRules.jumuah, enabled: !prayerRules.jumuah.enabled } })} />
+            </Row>
+            {prayerRules.jumuah.enabled && <Row label={t(language, "jumuahLeadLabel")}>
+              <select value={String(prayerRules.jumuah.lead)} onChange={(event) => onPrayerRulesChange({ ...prayerRules, jumuah: { ...prayerRules.jumuah, lead: Number(event.target.value) } })} aria-label={t(language, "jumuahLeadLabel")}>
+                {JUMUAH_LEADS.map((lead) => <option key={lead} value={lead}>{lead ? t(language, "jumuahLeadMinutes", { lead }) : t(language, "jumuahLeadAtAdhan")}</option>)}
+              </select>
+            </Row>}
+            <Row label={t(language, "ramadanLabel")} hint={t(language, "ramadanHint")}>
+              <select value={prayerRules.ramadan} onChange={(event) => onPrayerRulesChange({ ...prayerRules, ramadan: event.target.value })} aria-label={t(language, "ramadanLabel")}>
+                <option value="auto">{t(language, "ramadanAuto")}</option>
+                <option value="off">{t(language, "ramadanOff")}</option>
+              </select>
+            </Row>
+          </>}
         </Section>
 
         <Section icon={BellRing} title={t(language, "settingsReminders")} id="settings-reminders">

@@ -101,6 +101,7 @@ import ActionMenu from "@/components/ActionMenu";
 import WeekStrip from "@/components/WeekStrip";
 import { donePrayers, fivePrayerStreak, prayerDay, readCalendar, recordPrayerDay, writeCalendar } from "@/lib/weekStrip";
 import { dayHarvest } from "@/lib/nowView";
+import { normalizeRules, readPrayerRules, writePrayerRules } from "@/lib/prayerRules";
 import { askWeekOne, closeWeekOne, weekOneRecord } from "@/lib/weekOne";
 import { readCachedPlan } from "@/lib/offlineSnapshot";
 import { RoutineStartButton, routineTitle } from "@/components/RoutineStart";
@@ -580,7 +581,7 @@ function roundDuration(value) {
   return Math.max(5, Math.round(Number(value || 30) / 5) * 5);
 }
 
-function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, onAddTask, onAddBlock, onUpdateTask }) {
+function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, prayerRules = null, onAddTask, onAddBlock, onUpdateTask }) {
   const [type, setType] = useState("task");
   const [title, setTitle] = useState("");
   const [energy, setEnergy] = useState("medium");
@@ -612,7 +613,7 @@ function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, onAd
 
   const activeTasks = tasks.filter((task) => taskBelongsToDate(task, targetDate));
   const clock = (minute) => clock12(minute, t(language, "timePickerAm"), t(language, "timePickerPm"));
-  const booking = type === "fixed" && timeToMinutes(end) > timeToMinutes(start) ? bookingAroundPrayers(timeToMinutes(start), timeToMinutes(end), prayerTimings, language) : null;
+  const booking = type === "fixed" && timeToMinutes(end) > timeToMinutes(start) ? bookingAroundPrayers(timeToMinutes(start), timeToMinutes(end), prayerTimings, language, { date: targetDate, rules: prayerRules }) : null;
   const fixedBlocks = blocks.filter((block) => block.start_time && block.end_time && block.generated_by !== "zayd" && !block.source_task_id && (!block.scheduled_date || block.scheduled_date === targetDate));
 
   const submit = async (event) => {
@@ -650,7 +651,7 @@ function TaskComposer({ language, targetDate, tasks, blocks, prayerTimings, onAd
         // A block across a prayer is kept as typed: the day cuts it around the
         // prayer (the note under the fields says so). Refused only when nothing
         // would be left outside the prayer.
-        const around = bookingAroundPrayers(timeToMinutes(start), timeToMinutes(end), prayerTimings, language);
+        const around = bookingAroundPrayers(timeToMinutes(start), timeToMinutes(end), prayerTimings, language, { date: targetDate, rules: prayerRules });
         if (!around.pieces.length) { const prayer = around.prayers[0]; throw new Error(t(language, "blockOverlapsPrayer", { prayer: prayer.title, start: clock(prayer.start), end: clock(prayer.end) })); }
         const linked = activeTasks.find((task) => task.id === linkedTask);
         await onAddBlock({
@@ -2031,6 +2032,10 @@ export default function Dashboard({
       setLocalAsrSchool(account);
     }
   }, [accountAsrSchool]);
+  // Competitive batch C1: mosque minutes, Friday and Ramadan (src/lib/prayerRules.js).
+  const [localPrayerRules, setLocalPrayerRules] = useState(() => { try { return readPrayerRules(window.localStorage); } catch { return null; } });
+  const [chosenPrayerRules, setChosenPrayerRules] = useState(null);
+  const prayerRules = useMemo(() => normalizeRules(chosenPrayerRules ?? preferences[0]?.prayer_rules ?? localPrayerRules), [chosenPrayerRules, preferences[0]?.prayer_rules, localPrayerRules]);
   // "Today" is the planning day the clock is in: a day that ends after
   // midnight (02:00) stays today until it ends, then the new date begins.
   const active = activeDay(zonedNow, preferences[0]?.day_start_time || "04:00", preferences[0]?.day_end_time || "23:00");
@@ -2092,7 +2097,7 @@ export default function Dashboard({
   const showNowAfterApproval = useRef(false);
   const fingerprintPrompted = useRef(false);
   const preference = preferences[0];
-  const prayerData = usePrayerTimes({ ...prayerLoc, method: preference?.calculation_method ?? null, date: planningDate, sample: isShowcase, latitudeAdjustment: latitudeRule, asrSchool });
+  const prayerData = usePrayerTimes({ ...prayerLoc, method: preference?.calculation_method ?? null, date: planningDate, sample: isShowcase, latitudeAdjustment: latitudeRule, asrSchool, offsets: prayerRules.offsets });
   // Remember the city's zone as soon as the provider reports it.
   useEffect(() => {
     if (prayerData.source !== "sample" && prayerData.confirmed && isValidTimeZone(prayerData.timezone)) setKnownZone((current) => (current === prayerData.timezone ? current : prayerData.timezone));
@@ -2111,13 +2116,13 @@ export default function Dashboard({
   // The next day's own times: its Fajr for a day that runs past midnight and
   // for the after-Isha reminder. Each date has its own times; one day's are
   // never reused for another.
-  const nextPrayerData = usePrayerTimes({ ...prayerLoc, method: preference?.calculation_method ?? null, date: nextDateAfter(planningDate), sample: isShowcase, latitudeAdjustment: latitudeRule, asrSchool });
+  const nextPrayerData = usePrayerTimes({ ...prayerLoc, method: preference?.calculation_method ?? null, date: nextDateAfter(planningDate), sample: isShowcase, latitudeAdjustment: latitudeRule, asrSchool, offsets: prayerRules.offsets });
   // Planning needs the plan date's verified times, and the next day's too
   // when the day runs past midnight.
   const planTimesReady = prayerData.canSchedule && (!overnightDay || nextPrayerData.canSchedule);
   // Today's times for adhan reminders while another day is being planned.
   const otherDay = planningDate !== todayDate;
-  const todayPrayerData = usePrayerTimes({ ...(otherDay ? prayerLoc : NO_LOCATION), method: preference?.calculation_method ?? null, date: todayDate, sample: isShowcase && otherDay, latitudeAdjustment: latitudeRule, asrSchool });
+  const todayPrayerData = usePrayerTimes({ ...(otherDay ? prayerLoc : NO_LOCATION), method: preference?.calculation_method ?? null, date: todayDate, sample: isShowcase && otherDay, latitudeAdjustment: latitudeRule, asrSchool, offsets: prayerRules.offsets });
   const reminderPrayerData = otherDay ? todayPrayerData : prayerData;
   const notificationsSupported = typeof window !== "undefined" && "Notification" in window;
   const [notificationPermission, setNotificationPermission] = useState(() => (notificationsSupported ? window.Notification.permission : "denied"));
@@ -2183,7 +2188,8 @@ export default function Dashboard({
     today: todayDate,
     nextTimings: overnightDay && nextPrayerData.canSchedule ? nextPrayerData.timings : null,
     clockChanges: planClockChanges,
-  }), [planningTasks, planningBlocks, prayerData.timings, dayStart, dayEnd, language, planningDate, preference, planNotBefore, todayDate, overnightDay, nextPrayerData.canSchedule, nextPrayerData.timings, planClockChanges]);
+    prayerRules,
+  }), [prayerRules, planningTasks, planningBlocks, prayerData.timings, dayStart, dayEnd, language, planningDate, preference, planNotBefore, todayDate, overnightDay, nextPrayerData.canSchedule, nextPrayerData.timings, planClockChanges]);
   const proposal = proposalVariants[selectedVariant] || proposalVariants.balanced;
 
   const executionCapacity = useMemo(() => {
@@ -2439,12 +2445,13 @@ export default function Dashboard({
           profile: preference || {},
           notBefore: null,
           today: todayDate,
+          prayerRules,
         })
       : null;
     const preview = forkPreview(items, { plan, existingHabits: habits, isDuplicate: taskDuplicatesHabit });
     // Without prayer times nothing can be placed yet: keep all but duplicates.
     return plan ? preview : preview.map((item) => (item.status === "outside" ? { ...item, status: "fits", on: true } : item));
-  }, [language, prayerData.canSchedule, prayerData.timings, activeTasks, tasks, habitLogs, planningBlocks, dayStart, dayEnd, planningDate, preference, todayDate, habits]);
+  }, [language, prayerData.canSchedule, prayerData.timings, activeTasks, tasks, habitLogs, planningBlocks, dayStart, dayEnd, planningDate, preference, todayDate, habits, prayerRules]);
   // Weekly: habits on the chosen weekdays. One day: tasks on that date that
   // follow their prayers (they stay for that day only).
   const addBlueprint = async (items, when = { mode: "weekly", days: [0, 1, 2, 3, 4, 5, 6] }) => {
@@ -2527,6 +2534,15 @@ export default function Dashboard({
     setChosenLatitudeRule(rule);
     try { await savePreference({ latitude_adjustment_method: rule }); }
     catch { setMessage(t(language, "latitudeRuleLocalOnly")); }
+  };
+
+  const changePrayerRules = async (next) => {
+    const rules = normalizeRules(next);
+    try { writePrayerRules(window.localStorage, rules); } catch { /* kept for this visit */ }
+    setLocalPrayerRules(rules);
+    setChosenPrayerRules(rules);
+    try { await savePreference({ prayer_rules: rules }); }
+    catch { setMessage(t(language, "prayerRulesLocalOnly")); }
   };
 
   const changeAsrSchool = async (value) => {
@@ -3304,6 +3320,8 @@ export default function Dashboard({
           onLatitudeRuleChange={changeLatitudeRule}
           asrSchool={asrSchool}
           onAsrSchoolChange={changeAsrSchool}
+          prayerRules={prayerRules}
+          onPrayerRulesChange={changePrayerRules}
           onSave={saveFingerprint}
           onSaveLocation={async (changes) => { await savePreference(changes); setMessage(t(language, "locationSavedNote")); }}
           registerLeaveGuard={(guard) => { fingerprintGuard.current = guard; }}
@@ -3345,6 +3363,8 @@ export default function Dashboard({
           onLanguageChange={onLanguageChange}
           onThemeChange={onThemeChange}
           onAsrSchoolChange={changeAsrSchool}
+          prayerRules={prayerRules}
+          onPrayerRulesChange={changePrayerRules}
           onLatitudeRuleChange={changeLatitudeRule}
           onToggleReminder={toggleEveningReminder}
           onTogglePrayerReminders={notificationsSupported ? togglePrayerReminders : null}
@@ -3407,7 +3427,7 @@ export default function Dashboard({
                   />
                 )}
                 <div className="prepare-layout">
-                  <TaskComposer language={language} targetDate={planningDate} tasks={tasks} blocks={blocks} prayerTimings={prayerData.canSchedule ? prayerData.timings : null} onAddTask={onAddTask} onAddBlock={onAddBlock} onUpdateTask={onUpdateTask} />
+                  <TaskComposer language={language} targetDate={planningDate} tasks={tasks} blocks={blocks} prayerTimings={prayerData.canSchedule ? prayerData.timings : null} prayerRules={prayerRules} onAddTask={onAddTask} onAddBlock={onAddBlock} onUpdateTask={onUpdateTask} />
                   <DaySetupPanel
                     language={language}
                     dayStart={dayStart}

@@ -5,6 +5,7 @@ import { beforeFajrPlan, calculateSleep, clockTime, dayEndForBedtime, formatSlee
 import { deviceTimeZone, isValidTimeZone, zoneDifferenceMinutes, zonedClock } from "@/lib/zonedTime";
 import { t } from "@/lib/i18n";
 import { usePrayerTimes } from "@/hooks/usePrayerTimes";
+import { normalizeRules, readPrayerRules } from "@/lib/prayerRules";
 import { prayerLocation } from "@/lib/geolocation";
 import { getLocalDate, getTomorrowDate, minuteOfDay } from "@/lib/dayPath";
 
@@ -48,8 +49,10 @@ export default function SleepCalculator({ preference, language, sample = false, 
   const tomorrowDate = getTomorrowDate(now);
   const location = { ...prayerLocation(preference), method: preference?.calculation_method ?? null, sample, latitudeAdjustment: latitudeRule, asrSchool };
   // After midnight the next Fajr is today's, not tomorrow's.
-  const todayPrayers = usePrayerTimes({ ...location, date: todayDate });
-  const tomorrowPrayers = usePrayerTimes({ ...location, date: tomorrowDate });
+  // Competitive batch C1: the mosque minutes, as in the day.
+  const offsets = normalizeRules(preference?.prayer_rules ?? (() => { try { return readPrayerRules(window.localStorage); } catch { return null; } })()).offsets;
+  const todayPrayers = usePrayerTimes({ ...location, date: todayDate, offsets });
+  const tomorrowPrayers = usePrayerTimes({ ...location, date: tomorrowDate, offsets });
   const fajrDate = nextFajrDate({ nowMinute, todayFajr: todayPrayers.canSchedule ? todayPrayers.timings.Fajr : null, today: todayDate, tomorrow: tomorrowDate });
   const prayerData = fajrDate === todayDate ? todayPrayers : tomorrowPrayers;
   // The entered time is the next time the clock reads it (tonight's bedtime,

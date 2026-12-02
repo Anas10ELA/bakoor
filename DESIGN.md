@@ -105,7 +105,8 @@ reorder inside Arabic text.
   - Blocks keep a readable height (at least 84px, more if their content needs it — measured after render).
   - Prayers and adhkar are **slim rows**: 30px slot, 24px visible, time · name · check.
   - Free stretches of 15+ minutes inside a station become **gap pills**, height `min(88, max(36, 36 + 22·ln(m/15)))`.
-  - A day with nothing but prayers fits in **624px** (13 × 48 touch slots): pills shrink proportionally above 48, keeping their order.
+  - A day with nothing but prayers fits in **624px** (13 × 48 touch slots): pills shrink proportionally above 48, keeping their order. A Ramadan day has three more slim rows (السحور، الإفطار، التراويح): 16 × 48 = 768.
+  - **Friday**: Dhuhr's slim row is «صلاة الجمعة», from the time the person leaves for the mosque (0–60 min before the adhan, default 30) until 45 minutes after it. **Ramadan** (Umm al-Qura month 9, «وضع رمضان» on «تلقائي»): «السحور» ends at the imsak (Fajr − 10, 30 min), «الإفطار» follows the Maghrib prayer (30 min, never into Isha), «التراويح» follows Isha (60 min); all three are locked worship rows like the adhkar. The adhan times themselves never move for these (`src/lib/prayerRules.js`).
   - Every item sits in its slot with an 8px gutter (4 above, 4 below). Nothing overlaps.
   - Hour lines are hidden inside a compressed free stretch (the pill shows its own range).
 - **Capacity ribbon** at the top of a timeline: "مشغول X٪ · متاح Y٪" and the usable free time.
@@ -169,6 +170,7 @@ Soft depth (`src/polish.css`, loaded last): cards and panels float with `--bakoo
 - **«كيف كان أسبوعك الأول؟»** (Now, accounts, day 7 to 30, once): three pill choices (44 high), then an optional two-line note and «أرسل»; the thanks replaces the question; × closes it for good.
 - **«ابدأ بقالب جاهز»** (Habits, Arabic, fewer than three active habits, «عاداتي» view): three of Bakoor's templates as 64-high cards (name, blurb, «4 عادات» in gold text), «اعرض كل القوالب (7)», and «إخفاء» for good. A tap opens the usual template sheet («من بكور»).
 - **Prayer reminder lead** (Account → reminders, shown once «تنبيه الأذان» is on): «عند الأذان / قبل الأذان بـ 5 / 10 / 15 د». An early reminder reads «الظهر بعد 10 د» / «أذان الظهر عند 12:00.».
+- **Your mosque, Friday and Ramadan** (Account → الصلاة, after «قاعدة العروض العالية»; `src/lib/prayerRules.js`, `PrayerOffsetsSheet.jsx`): «مواقيت مسجدك» shows the minutes in use («العشاء +5 · المغرب +3», or «كما تحسبها طريقة الحساب») and «تغيير» opens a bottom sheet with one 52-high row per prayer: the name, then a 44×44 «−» / value / «+» stepper (±30 min; the value is `<bdi dir="ltr">` so «−1 د» reads right), «أعد الضبط» and one primary «تم» that saves. The minutes move the adhan everywhere (the day, «الآن», reminders, the sleep helper) because they come from the person's own mosque. «صلاة الجمعة في المسجد» is a switch; while on, «الذهاب إلى الجمعة» picks «عند الأذان / قبل الأذان بـ 15 / 30 / 45 / 60 د». «وضع رمضان»: «تلقائي في رمضان / متوقف». Kept on the device first, then on the account (`UserPreference.prayer_rules`); if the account cannot take it yet: «حُفظ على هذا الجهاز فقط…».
 - **«أضف بكور إلى شاشتك الرئيسية»** (Now, from the second day the app is opened, not installed, not inside another app's browser): a Now panel with a blue download icon, one line on why, and either «أضِفه الآن» (the browser's own install dialog) or, on iPhone Safari, the two Share-button steps; × is «ليس الآن» and rests it 30 days.
 - **Typing on a phone**: the page shrinks with the keyboard (`interactive-widget=resizes-content`), so bottom sheets sit above it; while a field is in use and the keyboard is up, the floating bar and the add button step aside (`html[data-keyboard="open"]`).
   - When this tab has hit an error, the note sheet adds one unticked 44-high checkbox row «أرفق آخر الأخطاء على هذا الجهاز (n)» above the privacy line; ticked, a small LTR monospace box (max 96 high, scrolls) shows exactly the text that will be appended (`src/lib/errorLog.js`, AUDIT.md A-07).
@@ -204,7 +206,7 @@ Soft depth (`src/polish.css`, loaded last): cards and panels float with `--bakoo
 - Keep one primary (gold) action per screen.
 
 ### Don't
-- Don't move, shorten or hide a prayer to fit a task.
+- Don't move, shorten or hide a prayer to fit a task. (The person's own mosque minutes and Jumu'ah are not "fitting a task": they are where the prayer really is.)
 - Don't leave free time as empty space; don't stretch an empty hour to its minutes.
 - Don't use violet, neon or AI-style gradients; don't add glow or glass.
 - Don't block the whole screen while a save runs: show the change at once and save in the background.

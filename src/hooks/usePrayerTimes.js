@@ -5,6 +5,7 @@ import { validPrayerMethod } from "@/lib/prayerMethods";
 import { matchingClockZones, parsePrayerResponse, prayerRequestKey, prayerRequestOptions, readPrayerCache, validAsrSchool, validLatitudeAdjustment, writeCityZone, writePrayerCache } from "@/lib/prayerData";
 import { deviceTimeZone, isValidTimeZone } from "@/lib/zonedTime";
 import { locationZoneKey, roundCoordinate, validCoordinates } from "@/lib/geolocation";
+import { applyOffsets } from "@/lib/prayerRules";
 
 const NO_TIMINGS = Object.freeze({});
 const prayerLabels = { Fajr: "الفجر", Dhuhr: "الظهر", Asr: "العصر", Maghrib: "المغرب", Isha: "العشاء" };
@@ -19,7 +20,7 @@ function localStorageOrNull() {
 // blocks planning (`zoneDiffers` only tells the person).
 // With valid latitude/longitude (the device's location service) the times are
 // requested for those coordinates; otherwise for the typed city and country.
-export function usePrayerTimes({ city = "Cairo", country = "Egypt", method = 5, date = getLocalDate(), sample = false, latitudeAdjustment = null, latitude = null, longitude = null, asrSchool = null } = {}) {
+export function usePrayerTimes({ city = "Cairo", country = "Egypt", method = 5, date = getLocalDate(), sample = false, latitudeAdjustment = null, latitude = null, longitude = null, asrSchool = null, offsets = null } = {}) {
   const rule = validLatitudeAdjustment(latitudeAdjustment) ? Number(latitudeAdjustment) : null;
   const school = validAsrSchool(asrSchool) ? Number(asrSchool) : 0;
   const coordinates = validCoordinates(latitude, longitude);
@@ -80,7 +81,10 @@ export function usePrayerTimes({ city = "Cairo", country = "Egypt", method = 5, 
   const zoneDiffers = timezoneCompatible && visible.source !== "sample" && !matchingClockZones(date, timezone);
   // Times exist only when verified for this exact date (or the demo sample);
   // never another day's or a fixed set while loading or unavailable.
-  const timings = visible?.data?.timings || NO_TIMINGS;
+  // Competitive batch C1: the person's mosque minutes on top of the provider's times.
+  const offsetKey = offsets ? ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].map((name) => offsets[name] || 0).join(",") : "";
+  const rawTimings = visible?.data?.timings || NO_TIMINGS;
+  const timings = useMemo(() => (rawTimings === NO_TIMINGS ? NO_TIMINGS : applyOffsets(rawTimings, offsets)), [rawTimings, offsetKey]);
   const unavailable = visible?.data?.unavailable || [];
   const prayers = useMemo(() => Object.entries(prayerLabels).map(([prayerKey, label]) => ({ key: prayerKey, label, time: timings[prayerKey] })), [timings]);
   return {
