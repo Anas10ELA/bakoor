@@ -4,7 +4,7 @@
     "slug": "bakoor",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/bakoor-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -12,10 +12,8 @@
     "android": {
       "package": "app.bakoor",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#0b132b",
+        "foregroundImage": "./assets/bakoor-icon.png"
       }
     },
     "web": {
@@ -26,6 +24,19 @@
         "projectId": "8ba59ab9-e9e8-41c0-95d4-9b403fb1eab1"
       }
     },
-    "owner": "a241"
+    "owner": "a241",
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/IBMPlexSansArabic_400Regular.ttf",
+            "./assets/fonts/IBMPlexSansArabic_600SemiBold.ttf",
+            "./assets/fonts/IBMPlexSansArabic_700Bold.ttf"
+          ]
+        }
+      ]
+    ],
+    "backgroundColor": "#f9fafc"
   }
 }

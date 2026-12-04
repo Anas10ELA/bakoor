@@ -1,5 +1,6 @@
 import { Account, Client, ID, Query, TablesDB } from "react-native-appwrite";
 import { APPWRITE_DATABASE, fromRow, rowPermissions, tableId, toRow } from "@/lib/appwriteRows";
+import { createDayPlanRepository, taskProgress } from "@/lib/dayMemory";
 import app from "../app.json";
 
 // Appwrite for the app (docs/native-app-plan.md §2.2). The endpoint and
@@ -69,3 +70,49 @@ export async function updateRecord(entity, id, changes) {
 }
 
 export const tasksFor = (date) => listRecords("Task", [Query.equal("scheduled_date", date), Query.orderAsc("$createdAt")]);
+
+// Everything one day needs, read together (the website's own data, shape for
+// shape): settings, open tasks, habits and the day's logs, booked times.
+const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
+export async function loadDayData(date) {
+  const [preferences, tasks, habits, habitLogs, blocks] = await Promise.all([
+    listRecords("UserPreference", [Query.orderDesc("$updatedAt")]),
+    listRecords("Task", [Query.equal("status", OPEN_TASK), Query.orderAsc("$createdAt")]),
+    listRecords("Habit", [Query.orderAsc("$createdAt")]),
+    listRecords("HabitLog", [Query.equal("log_date", date)]),
+    listRecords("TimeBlock", [Query.orderAsc("$createdAt")]),
+  ]);
+  return { preference: preferences[0] || null, tasks, habits, habitLogs, blocks };
+}
+
+export async function savePreference(user, existing, changes) {
+  return existing?.id ? updateRecord("UserPreference", existing.id, changes) : createRecord("UserPreference", user, changes);
+}
+
+// The day's plan: immutable revisions (DayPlan), the website's own
+// repository on top of Appwrite rows.
+export function dayPlanRepository(user) {
+  return createDayPlanRepository({
+    list: (date) => listRecords("DayPlan", [Query.equal("plan_date", date), Query.orderAsc("$createdAt")]),
+    create: (payload) => createRecord("DayPlan", user, payload),
+  });
+}
+
+export const newId = () => ID.unique();
+
+// What a saved day means for its tasks and habits (the website's
+// syncDayPlan): task status and minutes, and one HabitLog per habit result.
+export async function syncDay(user, snapshot, date, data) {
+  for (const update of taskProgress(snapshot, data.tasks, date)) {
+    const task = data.tasks.find((item) => item.id === update.id);
+    if (Object.entries(update.changes).every(([key, value]) => (key === "actual_minutes" ? Number(task?.[key] || 0) : task?.[key]) === value)) continue;
+    await updateRecord("Task", update.id, update.changes);
+  }
+  for (const payload of Object.values(snapshot.habit_results || {})) {
+    if (payload.log_date !== date) continue;
+    const [existing] = await listRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
+    if (existing && Object.entries(payload).every(([key, value]) => existing[key] === value)) continue;
+    if (existing) await updateRecord("HabitLog", existing.id, payload);
+    else await createRecord("HabitLog", user, payload);
+  }
+}

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
 import { confirmEmailCode, sendEmailCode, signIn, signUp } from "./backend";
 import { colors } from "./theme";
+import { Field, Txt } from "./ui";
 
 // M1 sign-in: email and password, a new account, or a code by email.
 // Google comes once its keys are added in Appwrite (docs/native-app-plan.md §2.2).
@@ -38,24 +39,26 @@ export default function SignIn({ onSignedIn }) {
 
   return (
     <View style={styles.box}>
-      <Text style={styles.title}>بكور</Text>
-      <TextInput style={styles.input} value={email} onChangeText={setEmail} placeholder="البريد" autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
+      <Image source={require("../assets/bakoor-icon.png")} style={styles.icon} accessibilityIgnoresInvertColors />
+      <Txt size="display" weight={700} align="center" color={colors.indigo}>بكور</Txt>
+      <Txt align="center" color={colors.muted} style={styles.tagline}>يومك مرتّب حول الصلاة</Txt>
+      <Field value={email} onChangeText={setEmail} placeholder="البريد" autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
       {codeUser ? (
         <>
-          <TextInput style={styles.input} value={code} onChangeText={setCode} placeholder="الرمز من البريد" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} />
+          <Field value={code} onChangeText={setCode} placeholder="الرمز من البريد" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} />
           <Button label="تأكيد الرمز" onPress={run(() => confirmEmailCode(codeUser, code.trim()))} disabled={busy || code.trim().length < 6} />
           <Button label="رجوع" plain onPress={() => { setCodeUser(null); setCode(""); }} disabled={busy} />
         </>
       ) : (
         <>
-          <TextInput style={styles.input} value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoComplete="password" textContentType="password" />
+          <Field value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoComplete="password" textContentType="password" />
           <Button label="دخول" onPress={run(() => signIn(address, password))} disabled={busy || !address || !password} />
           <Button label="حساب جديد" plain onPress={run(() => signUp(address, password, address.split("@")[0]))} disabled={busy || !address || password.length < 8} />
           <Button label="أرسل لي رمزاً بالبريد" plain onPress={run(async () => { setCodeUser(await sendEmailCode(address)); })} disabled={busy || !address} />
         </>
       )}
       {busy && <ActivityIndicator />}
-      {!!error && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
+      {!!error && <Txt align="center" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
     </View>
   );
 }
@@ -63,19 +66,16 @@ export default function SignIn({ onSignedIn }) {
 function Button({ label, onPress, disabled, plain }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, plain && styles.plain, disabled && styles.disabled]}>
-      <Text style={[styles.buttonText, plain && styles.plainText]}>{label}</Text>
+      <Txt weight={600} align="center" color={plain ? colors.indigo : colors.dawnInk}>{label}</Txt>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   box: { flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 12 },
-  title: { fontSize: 32, fontWeight: "700", textAlign: "center", marginBottom: 12, color: colors.indigo },
-  input: { borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, color: colors.ink, borderRadius: 12, paddingHorizontal: 14, minHeight: 48, fontSize: 16, textAlign: "right", writingDirection: "rtl" },
+  icon: { width: 72, height: 72, borderRadius: 18, alignSelf: "center" },
+  tagline: { marginBottom: 12 },
   button: { minHeight: 48, borderRadius: 12, backgroundColor: colors.dawnAction, alignItems: "center", justifyContent: "center" },
   plain: { backgroundColor: "transparent" },
   disabled: { opacity: 0.45 },
-  buttonText: { color: colors.dawnInk, fontSize: 16, fontWeight: "600" },
-  plainText: { color: colors.indigo },
-  error: { color: colors.coral, textAlign: "center" },
 });

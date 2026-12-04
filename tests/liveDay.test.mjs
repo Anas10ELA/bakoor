@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { register } from "node:module";
+import { fixtureTimings } from "./prayerFixture.mjs";
+
+register("./aliasHooks.mjs", import.meta.url);
+const { activeBlock, dayRisk, markBlock, offerGap, planRevision, prayerRequest, shrinkSpentGaps, timelineGaps, visibleHourMarkers } = await import("../src/lib/liveDay.js");
+const { buildDayPath, timeToMinutes } = await import("../src/lib/dayPath.js");
+const { buildPlanSnapshot, validateSnapshot } = await import("../src/lib/dayMemory.js");
+
+// The phone app's live day (docs/native-app-plan.md, M2): the same rules as
+// the website's live day in Dashboard.jsx.
+const date = "2026-12-05";
+const plan = buildDayPath({
+  tasks: [{ id: "t1", title: "مراجعة", status: "planned", scheduled_date: date, duration_minutes: 60, priority: "important" }],
+  timings: fixtureTimings,
+  dayStart: "04:00",
+  dayEnd: "23:00",
+  date,
+  today: date,
+});
+
+test("prayer request: the person's place and method, else Cairo with Egypt's method", () => {
+  assert.deepEqual(prayerRequest(null), { city: "Cairo", country: "Egypt", method: 5, latitudeAdjustment: null, latitude: null, longitude: null, asrSchool: 0 });
+  assert.deepEqual(prayerRequest({ city: "Riyadh", country: "Saudi Arabia", calculation_method: 4, asr_school: 1 }), { city: "Riyadh", country: "Saudi Arabia", method: 4, latitudeAdjustment: null, latitude: null, longitude: null, asrSchool: 1 });
+  // No method chosen: the country's own.
+  assert.equal(prayerRequest({ city: "Riyadh", country: "Saudi Arabia" }).method, 4);
+  // A city without a country is not a place yet.
+  assert.equal(prayerRequest({ city: "Riyadh", country: "" }).city, "Cairo");
+  // The device's location wins when it is the chosen source.
+  const gps = prayerRequest({ location_source: "gps", latitude: 30.0444, longitude: 31.2357, city: "Cairo", country: "Egypt" });
+  assert.equal(typeof gps.latitude, "number");
+});
+
+test("gaps: free time between prayers becomes pills, including before Fajr; spent ones shrink", () => {
+  const start = timeToMinutes("04:00");
+  const end = timeToMinutes("23:00");
+  const { gaps, capacity } = timelineGaps(plan.schedule, start, end);
+  assert.ok(gaps.length >= 5);
+  assert.ok(gaps[0].start === start, "the stretch before Fajr is drawn");
+  assert.ok(gaps.every((gap) => gap.minutes >= 15 && gap.height >= 48 && gap.height <= 96 && gap.height % 8 === 0));
+  assert.equal(capacity.busyPercent + capacity.freePercent, 100);
+  // No gap overlaps a block.
+  for (const gap of gaps) assert.ok(!plan.schedule.some((block) => block.start < gap.end && gap.start < block.end));
+  const shrunk = shrinkSpentGaps(gaps, 13 * 60);
+  assert.ok(shrunk.filter((gap) => gap.end <= 13 * 60).every((gap) => gap.spent && gap.height <= 32));
+  assert.ok(shrunk.filter((gap) => gap.start >= 13 * 60 && gap.minutes >= 15).every((gap) => !gap.spent));
+  // Hour lines are hidden inside a pill.
+  assert.ok(visibleHourMarkers(start, end, gaps).every((minute) => !gaps.some((gap) => minute > gap.start && minute < gap.end)));
+});
+
+test("offer: only what is still ahead and before midnight", () => {
+  assert.equal(offerGap({ start: 600, end: 700, minutes: 100 }, 690), null);
+  assert.deepEqual([offerGap({ start: 600, end: 700, minutes: 100 }, 640)].map((gap) => [gap.start, gap.end]), [[640, 700]]);
+  assert.equal(offerGap({ start: 1430, end: 1500, minutes: 70 }, 0)?.end ?? null, null);
+});
+
+test("day status: relaxed, tight under 90 free minutes or a 72% load, crowded past 92%", () => {
+  const tasks = (minutes) => [{ kind: "prayer", duration: 30 }, { kind: "task", duration: minutes }];
+  assert.equal(dayRisk(tasks(60), { gapMinutes: 300 }), "balanced");
+  assert.equal(dayRisk(tasks(60), { gapMinutes: 60 }), "tight");
+  assert.equal(dayRisk(tasks(300), { gapMinutes: 100 }), "tight");
+  assert.equal(dayRisk(tasks(300), { gapMinutes: 20 }), "overloaded");
+  assert.equal(dayRisk([], { gapMinutes: 0 }), "tight");
+});
+
+test("active block: the one under way, else the next open one", () => {
+  const schedule = [{ id: "a", start: 300, end: 330 }, { id: "b", start: 400, end: 460 }, { id: "c", start: 500, end: 520 }];
+  assert.deepEqual(activeBlock(schedule, new Set(), 410), { block: schedule[1], current: true });
+  assert.deepEqual(activeBlock(schedule, new Set(["b"]), 410), { block: schedule[2], current: false });
+  assert.deepEqual(activeBlock(schedule, new Set(["a", "b", "c"]), 410), { block: null, current: false });
+});
+
+test("marking done and undoing: tasks keep their minutes, habits log the full target, undo clears both", () => {
+  const snapshot = buildPlanSnapshot({ schedule: plan.schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
+  const task = plan.schedule.find((block) => block.kind === "task" && block.sourceId === "t1");
+  const done = markBlock(snapshot, task, true);
+  assert.ok(done.completedIds.has(task.id));
+  assert.equal(done.actualByBlock[task.id], task.duration);
+  const undone = markBlock({ ...snapshot, completed_ids: [...done.completedIds], actual_by_block: done.actualByBlock }, task, false);
+  assert.equal(undone.completedIds.has(task.id), false);
+  assert.equal(task.id in undone.actualByBlock, false);
+
+  const habit = { id: "h1", title: "ورد", target_amount: 2, minimum_amount: 1, unit: "pages" };
+  const habitBlock = { id: "hb", kind: "task", sourceId: "habit-h1", sourceHabitId: "h1", start: 400, end: 410, duration: 10 };
+  const logged = markBlock(snapshot, habitBlock, true, { habit, logDate: date });
+  assert.deepEqual([logged.habitResults.h1.actual_amount, logged.habitResults.h1.completed_target, logged.habitResults.h1.log_date], [2, true, date]);
+  const cleared = markBlock({ ...snapshot, habit_results: logged.habitResults, completed_ids: ["hb"] }, habitBlock, false);
+  assert.deepEqual([cleared.habitResults.h1.actual_amount, cleared.habitResults.h1.completed_target], [0, false]);
+});
+
+test("a revision sits on the current head and stays a valid snapshot", () => {
+  const snapshot = buildPlanSnapshot({ schedule: plan.schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
+  const first = planRevision({ date, snapshot, event: { type: "approve" }, operationId: "op1", recordedAt: "2026-12-05T05:00:00.000Z" });
+  assert.deepEqual(first.parent_ids, []);
+  assert.equal(first.event.type, "approve");
+  const second = planRevision({ date, head: first, snapshot, event: { type: "complete", block_id: "x" }, operationId: "op2", recordedAt: "2026-12-05T06:00:00.000Z" });
+  assert.deepEqual(second.parent_ids, ["op1"]);
+  assert.doesNotThrow(() => validateSnapshot(second.snapshot));
+});

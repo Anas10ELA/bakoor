@@ -1,61 +1,94 @@
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { buildSacredBlocks, getLocalDate, minutesToTime } from "@/lib/dayPath";
-import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
-import { refreshMonths, todayTimes } from "./src/prayerTimes";
+import { Image, Pressable, StyleSheet, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
+import { CalendarDays, UserRound } from "./src/icons";
 import { currentUser, signOut } from "./src/backend";
+import { useDay } from "./src/useDay";
 import SignIn from "./src/SignIn";
-import TodayTasks from "./src/TodayTasks";
+import DayScreen from "./src/DayScreen";
+import AccountScreen from "./src/AccountScreen";
 import { colors } from "./src/theme";
+import { Txt } from "./src/ui";
 
-// M1 checks (docs/native-app-plan.md §4): today's prayers from the month kept
-// on the phone (MMKV), drawn by the website's own logic (src/lib); sign-in and
-// today's tasks in Appwrite. Settings come next.
-const request = { city: "Cairo", country: "Egypt", method: 5, latitudeAdjustment: null, latitude: null, longitude: null, asrSchool: 0 };
-const rules = normalizeRules(null);
-
+// The app shell (DESIGN.md, Layout): a 56 header with the mark, the screen,
+// and the bottom bar. M2 so far: «يومي» and «حسابي»; «الآن» and «العادات»
+// join the bar as they are built (docs/native-app-plan.md §4).
 export default function App() {
-  const today = getLocalDate();
-  const [day, setDay] = useState(() => todayTimes(request, today));
-  const [failed, setFailed] = useState(false);
-  const [user, setUser] = useState(undefined);
-  useEffect(() => {
-    refreshMonths(request, today)
-      .then((fetched) => { if (fetched) setDay(todayTimes(request, today)); })
-      .catch(() => setFailed(true));
-  }, [today]);
-  useEffect(() => { currentUser().then(setUser); }, []);
-  const blocks = day ? buildSacredBlocks(applyOffsets(day.timings, rules.offsets), "ar", { date: today, rules }) : [];
-
-  if (user === undefined) return <View style={[styles.container, styles.center]}><ActivityIndicator /></View>;
-  if (!user) return <View style={styles.container}><SignIn onSignedIn={setUser} /><StatusBar style="dark" /></View>;
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Text style={styles.muted}>{user.name || user.email}</Text>
-          <Pressable accessibilityRole="button" onPress={() => signOut().then(() => setUser(null))} hitSlop={8}>
-            <Text style={styles.link}>خروج</Text>
-          </Pressable>
-        </View>
-        {!day && <Text style={styles.row}>{failed ? "تعذّر جلب المواقيت" : "…"}</Text>}
-        {blocks.map((block) => (
-          <Text key={block.id} style={styles.row}>{minutesToTime(block.start)} · {block.title}</Text>
-        ))}
-        <TodayTasks user={user} today={today} />
-      </ScrollView>
+    <SafeAreaProvider>
+      <Root />
+    </SafeAreaProvider>
+  );
+}
+
+function Root() {
+  const insets = useSafeAreaInsets();
+  const [user, setUser] = useState(undefined);
+  useEffect(() => { currentUser().then(setUser); }, []);
+
+  if (user === undefined) {
+    // Launch: the icon centred on the dawn ink, like the website's first paint.
+    return (
+      <View style={[styles.flex, styles.launch]}>
+        <Image source={require("./assets/bakoor-icon.png")} style={styles.launchIcon} accessibilityLabel="بكور" />
+        <StatusBar style="light" />
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
+      {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => signOut().then(() => setUser(null))} /> : <SignIn onSignedIn={setUser} />}
       <StatusBar style="dark" />
     </View>
   );
 }
 
+const TABS = [
+  { key: "day", label: "يومي", Icon: CalendarDays },
+  { key: "account", label: "حسابي", Icon: UserRound },
+];
+
+function Signed({ user, insets, onSignOut }) {
+  const day = useDay(user);
+  const [tab, setTab] = useState("day");
+  const barHeight = 80 + insets.bottom;
+  return (
+    <View style={styles.flex}>
+      <Pressable style={styles.header} onPress={() => setTab("day")} accessibilityRole="button" accessibilityLabel="بكور، إلى يومي">
+        <Image source={require("./assets/bakoor-icon.png")} style={styles.mark} />
+        <Txt size="primary" weight={700} color={colors.indigo}>بكور</Txt>
+      </Pressable>
+      <View style={styles.flex}>
+        {tab === "day"
+          ? <DayScreen day={day} bottomInset={barHeight} />
+          : <AccountScreen user={user} preference={day.data?.preference || null} onSaved={() => day.reload()} onSignOut={onSignOut} bottomInset={barHeight} />}
+      </View>
+      <View style={[styles.bar, { height: barHeight, paddingBottom: insets.bottom }]} accessibilityRole="tablist">
+        {TABS.map(({ key, label, Icon }) => {
+          const on = tab === key;
+          return (
+            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={styles.tab}>
+              <View style={[styles.capsule, on && styles.capsuleOn]}>
+                <Icon size={24} color={on ? colors.dawnInk : colors.muted} />
+              </View>
+              <Txt size="meta" weight={on ? 700 : 400} align="center" color={on ? colors.ink : colors.muted}>{label}</Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas, paddingTop: 64 },
-  center: { alignItems: "center", justifyContent: "center" },
-  list: { paddingHorizontal: 16, paddingBottom: 48, gap: 12 },
-  header: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" },
-  muted: { color: colors.muted },
-  link: { color: colors.indigo, fontWeight: "600" },
-  row: { fontSize: 18, color: colors.prayer, textAlign: "right", writingDirection: "rtl" },
+  flex: { flex: 1 },
+  launch: { backgroundColor: "#0b132b", alignItems: "center", justifyContent: "center" },
+  launchIcon: { width: 96, height: 96, borderRadius: 24 },
+  header: { height: 56, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  mark: { width: 32, height: 32, borderRadius: 8 },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row-reverse", backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, paddingTop: 12 },
+  tab: { flex: 1, alignItems: "center", gap: 4 },
+  capsule: { width: 64, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  capsuleOn: { backgroundColor: colors.dawnAction },
 });
