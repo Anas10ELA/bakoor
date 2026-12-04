@@ -26,3 +26,11 @@ Notes:
 - Packages: this project uses **pnpm** (`pnpm-lock.yaml`); do not run `npm install` here.
 - Build: `node node_modules/vite/bin/vite.js build`.
 - Deploy only with the owner's explicit approval.
+
+## Mobile app (`mobile/`, plan in `docs/native-app-plan.md`)
+
+- Expo (SDK 58) with Prebuild (CNG): `android/` and `ios/` are generated, git-ignored, never edited by hand; native settings go in `app.json` / config plugins.
+- Packages in `mobile/` use **npm** and `npx expo install <pkg>` (its own `package-lock.json`); the website's root stays pnpm. Add a package only if the plan's size list (§3.2) allows it.
+- Shared logic is `../src/lib`, imported as `@/lib/...` (`mobile/jsconfig.json`, `mobile/metro.config.js`); keep it free of browser APIs and covered by `tests/*.test.mjs`.
+- Checks: `npx expo-doctor`, and `npx expo export --platform android` (bundles without a device). No Java/Android SDK on this machine: builds go through EAS (the owner's Expo account).
+- Backend for the app: Appwrite (decided 2026-12-04). Prayer times: a month at a time in MMKV (`src/lib/prayerMonth.js`, `mobile/src/prayerTimes.js`).
