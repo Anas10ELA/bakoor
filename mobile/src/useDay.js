@@ -233,7 +233,7 @@ export function useDay(user, date) {
   const changeBounds = useCallback((start, end) => setBounds({ start, end }), []);
 
   return {
-    date, today, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, prayerFailed, habitTasks,
+    date, today, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
     saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,

@@ -85,7 +85,7 @@ function Composer({ day }) {
   const { Icon, color } = taskLook(icon, type);
   const startMinute = CLOCK.test(start) ? timeToMinutes(start) : null;
   const endMinute = CLOCK.test(end) ? timeToMinutes(end) : null;
-  const booking = type === "fixed" && startMinute !== null && endMinute > startMinute ? bookingAroundPrayers(startMinute, endMinute, day.timings, "ar", { date: day.date }) : null;
+  const booking = type === "fixed" && startMinute !== null && endMinute > startMinute ? bookingAroundPrayers(startMinute, endMinute, day.timings, "ar", { date: day.date, rules: day.rules }) : null;
 
   const submit = async () => {
     if (!title.trim() || saving) return;
