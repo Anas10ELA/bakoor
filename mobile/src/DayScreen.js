@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { CheckCircle2, Plus, RotateCcw } from "./icons";
+import { ArrowRight, Check, CheckCircle2, Plus, RotateCcw } from "./icons";
+import { t } from "@/lib/i18n";
 import { minuteOnPlanDate, timeToMinutes, dayEndMinutes } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
 import { activeBlock, dayRisk, offerGap, shrinkSpentGaps, timelineGaps } from "@/lib/liveDay";
 import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
+import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
@@ -29,8 +31,10 @@ function useNow() {
 
 // «يومي»: before approval, the proposed path and «اعتماد المسار»; after,
 // the live day with its checks, free-time pills and the floating «+».
-export default function DayScreen({ day, bottomInset }) {
+export default function DayScreen({ day, bottomInset, header = null }) {
   const now = useNow();
+  // Before approval: step 1 «الاستعداد» (Setup), then step 2 «المسار».
+  const [step, setStep] = useState("setup");
   const scroll = useRef(null);
   const scrolled = useRef(false);
   const [openGap, setOpenGap] = useState(null);
@@ -75,6 +79,20 @@ export default function DayScreen({ day, bottomInset }) {
     );
   }
 
+  if (!approved && step === "setup") {
+    return (
+      <View style={styles.flex}>
+        <ScrollView key="setup" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
+          {header}
+          <Stepper step={1} />
+          <Txt weight={700} style={styles.pageTitle}>{t("ar", "prepareDayTitle")}</Txt>
+          <Setup day={day} onBuild={() => { scrolled.current = false; setStep("path"); }} />
+        </ScrollView>
+        {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
+      </View>
+    );
+  }
+
   const tasksPlaced = schedule.filter((block) => block.kind === "task");
   const unscheduled = proposal?.unscheduled?.length || 0;
   const [statusText, statusColor, statusSoft] = STATUS[dayRisk(schedule, capacity)];
@@ -82,10 +100,23 @@ export default function DayScreen({ day, bottomInset }) {
 
   return (
     <View style={styles.flex}>
-      <ScrollView ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: bottomInset + (approved ? 96 : 120) }]}>
+      <ScrollView key="path" ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: bottomInset + (approved ? 96 : 176) }]}>
+        {header}
+        {!approved && <Stepper step={2} />}
+        {!approved ? (
+          <Row style={styles.pathHead}>
+            <Pressable onPress={() => setStep("setup")} accessibilityRole="button" accessibilityLabel={t("ar", "editProposal")} style={styles.iconButton}>
+              <ArrowRight size={20} color={colors.ink} />
+            </Pressable>
+            <View style={styles.flex}>
+              <Txt size="meta" color={colors.muted}>{dayTitle(day.date)}</Txt>
+              <Txt weight={700} style={styles.pathTitle}>مسار مقترح</Txt>
+            </View>
+          </Row>
+        ) : null}
         <View style={styles.header}>
-          <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>
-          <Txt size="title" weight={700}>{approved ? "يومك أمامك الآن" : "مسار مقترح لليوم"}</Txt>
+          {approved && <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>}
+          {approved && <Txt size="title" weight={700}>{day.date === day.today ? "يومك أمامك الآن" : "خطة الغد"}</Txt>}
           {!approved && (
             <Txt size="meta" color={colors.muted}>
               {tasksPlaced.length ? `${tasksPlaced.length} من مهامك وعاداتك حول الصلوات · ${formatDuration(tasksPlaced.reduce((sum, block) => sum + block.duration, 0))}` : "لا مهام لليوم بعد. اضغط على أي فراغ لتضيف ما ستفعله."}
@@ -152,13 +183,34 @@ export default function DayScreen({ day, bottomInset }) {
         )
       ) : (
         <View style={[styles.approveBar, { paddingBottom: bottomInset + 12 }]}>
-          <Button label="اعتماد المسار" onPress={day.approve} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+          <Button label={t("ar", "approvePath")} onPress={day.approve} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+          <Button kind="secondary" label={t("ar", "editProposal")} onPress={() => setStep("setup")} />
         </View>
       )}
 
       {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
-      {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved ? 88 : 80)} />}
+      {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved ? 88 : 136)} />}
     </View>
+  );
+}
+
+// «1 الاستعداد — 2 المسار»: where the person is in preparing the day.
+function Stepper({ step }) {
+  return (
+    <Row style={styles.stepper} accessibilityLabel={`${t("ar", "step")} ${step} ${t("ar", "of")} 2`}>
+      {["prepareStep", "planStep"].map((key, index) => {
+        const done = index + 1 < step;
+        const on = index + 1 === step;
+        return (
+          <Row key={key} style={{ gap: 8, flex: 1 }}>
+            <View style={[styles.stepDot, (on || done) && styles.stepDotOn]}>
+              {done ? <Check size={14} color={colors.dawnInk} /> : <Txt size="meta" weight={700} align="center" color={on ? colors.dawnInk : colors.muted}>{String(index + 1)}</Txt>}
+            </View>
+            <Txt size="meta" weight={on ? 700 : 600} color={on ? colors.ink : colors.muted}>{t("ar", key)}</Txt>
+          </Row>
+        );
+      })}
+    </Row>
   );
 }
 
@@ -174,7 +226,7 @@ function Ring({ value }) {
 }
 
 // One line, with «تراجع» where the change can be undone (6 seconds).
-function Toast({ message, onClose, bottom }) {
+export function Toast({ message, onClose, bottom }) {
   useEffect(() => {
     const timer = setTimeout(onClose, 6000);
     return () => clearTimeout(timer);
@@ -196,13 +248,20 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 16 },
   header: { gap: 4 },
-  ribbon: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 8, ...shadow },
+  pageTitle: { fontSize: 24, lineHeight: 36 },
+  stepper: { gap: 0 },
+  stepDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
+  stepDotOn: { backgroundColor: colors.dawnAction, borderColor: colors.dawnAction },
+  pathHead: { gap: 12 },
+  pathTitle: { fontSize: 22, lineHeight: 32 },
+  iconButton: { width: 44, height: 44, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
+  ribbon: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 8, paddingHorizontal: 16, gap: 6, ...shadow },
   ribbonHead: { justifyContent: "space-between" },
   status: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 4 },
-  bar: { height: 8, borderRadius: 4, backgroundColor: colors.goldSoft, overflow: "hidden", flexDirection: "row-reverse" },
+  bar: { height: 8, borderRadius: 4, backgroundColor: "rgba(185,129,31,0.16)", overflow: "hidden", flexDirection: "row-reverse" },
   barFill: { height: 8, borderRadius: 4, backgroundColor: colors.gold },
   fab: { position: "absolute", left: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.dawnAction, alignItems: "center", justifyContent: "center", ...shadow, elevation: 6 },
-  approveBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.canvas, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+  approveBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, gap: 8, backgroundColor: colors.canvas, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   toast: { position: "absolute", left: 16, right: 16, minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnInk, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, elevation: 8 },
   undo: { minHeight: 32, justifyContent: "center" },
 });

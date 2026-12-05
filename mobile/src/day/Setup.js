@@ -1,0 +1,438 @@
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { t } from "@/lib/i18n";
+import { bookingAroundPrayers, crossesMidnight, normalizeRecurrenceKey, taskBelongsToDate, timeToMinutes, validDayBounds } from "@/lib/dayPath";
+import { parseQuickTask } from "@/lib/quickAdd";
+import { inferTaskCategory, inferTaskIcon } from "@/lib/taskIcons";
+import { ArrowLeft, ChevronDown, Clock3, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
+import { taskLook } from "./Timeline";
+import { formatDuration } from "./format";
+import { colors, fonts, radius, shadow } from "../theme";
+import { Num, Row, Txt } from "../ui";
+
+const ENERGY = ["low", "medium", "high"];
+const QUICK_DURATIONS = [15, 30, 45, 60, 90];
+const MINIMUM_DURATIONS = [5, 10, 15, 20, 30, 45];
+const TASK_ANCHORS = ["flexible", "after_fajr", "after_dhuhr", "after_asr", "after_maghrib", "after_isha"];
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+const anchorLabel = (value) => t("ar", value === "flexible" ? "taskAnchorAny" : `habitAnchor_${value}`);
+
+// «إعداد يومك» (the website's step 1, TaskComposer + the day's bounds): what
+// the person wants done today, in one line or with details, and the times
+// they book themselves; then «ابنِ مسار اليوم».
+export default function Setup({ day, onBuild }) {
+  const tasks = day.data.tasks.filter((task) => taskBelongsToDate(task, day.date, day.today));
+  const fixed = day.data.blocks.filter((block) => block.start_time && block.end_time && block.generated_by !== "zayd" && !block.source_task_id && (!block.scheduled_date || block.scheduled_date === day.date));
+  const count = tasks.length + fixed.length;
+  const boundsValid = validDayBounds(day.dayStart, day.dayEnd);
+  return (
+    <View style={styles.page}>
+      <Composer day={day} />
+      <View style={styles.entered}>
+        <Row style={styles.enteredHead}>
+          <Txt size="meta" weight={700}>{t("ar", "entered")}</Txt>
+          <Txt size="meta" color={colors.muted}>{`${count} ${t("ar", "blocks")}`}</Txt>
+        </Row>
+        {tasks.map((task) => <EnteredTask key={task.id} task={task} onRemove={() => day.removeTask(task.id)} />)}
+        {fixed.map((block) => <EnteredBlock key={block.id} block={block} />)}
+      </View>
+      <DayBounds day={day} />
+      <View style={styles.buildBar}>
+        <Pressable
+          onPress={onBuild}
+          disabled={!count || !boundsValid || !day.timings}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !count || !boundsValid || !day.timings }}
+          style={({ pressed }) => [styles.primary, (!count || !boundsValid || !day.timings) && styles.disabled, pressed && styles.pressed]}
+        >
+          <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{t("ar", "buildProposal")}</Txt>
+          <ArrowLeft size={18} color={colors.dawnInk} />
+        </Pressable>
+        <Txt size="meta" align="center" color={colors.muted}>{`${count} ${t("ar", "blocks")}`}</Txt>
+      </View>
+    </View>
+  );
+}
+
+function Composer({ day }) {
+  const [type, setType] = useState("task");
+  const [title, setTitle] = useState("");
+  const [energy, setEnergy] = useState("medium");
+  const [duration, setDuration] = useState(30);
+  const [anchor, setAnchor] = useState("flexible");
+  const [essential, setEssential] = useState(false);
+  const [minimumOn, setMinimumOn] = useState(false);
+  const [minimumVersion, setMinimumVersion] = useState("");
+  const [minimumDuration, setMinimumDuration] = useState(15);
+  const [start, setStart] = useState("07:00");
+  const [end, setEnd] = useState("07:45");
+  const [open, setOpen] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  // One line is enough: "مراجعة درس 30د بعد العصر" fills the duration and
+  // the prayer anchor (the website's parseQuickTask).
+  const quick = useMemo(() => (type === "task" ? parseQuickTask(title) : null), [type, title]);
+  useEffect(() => {
+    if (!quick) return;
+    if (quick.duration && quick.durationValid) setDuration(quick.duration);
+    if (quick.anchor) setAnchor(quick.anchor);
+    if (quick.essential) setEssential(true);
+  }, [quick?.duration, quick?.anchor, quick?.essential]);
+  const taskTitle = quick ? quick.title : title.trim();
+  const icon = inferTaskIcon(type === "task" ? taskTitle : title, type === "task" ? inferTaskCategory(taskTitle) : "personal", type);
+  const { Icon, color } = taskLook(icon, type);
+  const startMinute = CLOCK.test(start) ? timeToMinutes(start) : null;
+  const endMinute = CLOCK.test(end) ? timeToMinutes(end) : null;
+  const booking = type === "fixed" && startMinute !== null && endMinute > startMinute ? bookingAroundPrayers(startMinute, endMinute, day.timings, "ar", { date: day.date }) : null;
+
+  const submit = async () => {
+    if (!title.trim() || saving) return;
+    if (type === "task" && !taskTitle) { setError(t("ar", "quickTitleMissing")); return; }
+    if (type === "task" && quick && !quick.durationValid) { setError(t("ar", "taskDurationInvalid")); return; }
+    if (type === "task" && (!Number.isInteger(Number(duration)) || Number(duration) < 5 || Number(duration) > 480)) { setError(t("ar", "taskDurationInvalid")); return; }
+    if (type === "task" && minimumOn && !minimumVersion.trim()) { setError(t("ar", "minimumVersionLabel")); return; }
+    if (type === "fixed") {
+      if (startMinute === null || endMinute === null || endMinute <= startMinute) { setError(t("ar", "endAfterStart")); return; }
+      if (booking && !booking.pieces.length) {
+        const prayer = booking.prayers[0];
+        setError(t("ar", "blockOverlapsPrayer", { prayer: prayer.title, start: clockOf(prayer.start), end: clockOf(prayer.end) }));
+        return;
+      }
+    }
+    setSaving(true);
+    setError("");
+    try {
+      if (type === "task") {
+        await day.addTask({
+          title: taskTitle,
+          status: "planned",
+          category: inferTaskCategory(taskTitle),
+          priority: essential ? "essential" : "important",
+          preferred_anchor: anchor,
+          difficulty: energy === "high" ? "hard" : energy === "low" ? "light" : "medium",
+          energy_required: energy,
+          duration_minutes: Number(duration),
+          scheduled_date: day.date,
+          recurrence_key: normalizeRecurrenceKey(taskTitle),
+          is_deep_work: energy === "high" && Number(duration) > 120,
+          ...(minimumOn ? { minimum_version: minimumVersion.trim(), minimum_duration_minutes: Number(minimumDuration) } : {}),
+        });
+      } else {
+        await day.addBlock({ title: title.trim(), start: startMinute, end: endMinute });
+      }
+      setTitle("");
+      setEssential(false);
+      setAnchor("flexible");
+      setDuration(30);
+      setMinimumOn(false);
+      setMinimumVersion("");
+      setMinimumDuration(15);
+    } catch {
+      setError(t("ar", "blockError"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={styles.composer}>
+      <Row style={styles.tabs} accessibilityRole="tablist">
+        {[["task", "flexibleTask", WandSparkles], ["fixed", "reserveTime", Clock3]].map(([value, key, TabIcon]) => {
+          const on = type === value;
+          return (
+            <Pressable key={value} onPress={() => { setType(value); setError(""); }} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.tab, on && styles.tabOn]}>
+              <TabIcon size={16} color={on ? colors.surface : colors.muted} />
+              <Txt weight={700} color={on ? colors.surface : colors.muted} style={styles.tabText}>{t("ar", key)}</Txt>
+            </Pressable>
+          );
+        })}
+      </Row>
+
+      <View style={styles.field}>
+        <Txt weight={600} style={styles.label}>{t("ar", type === "task" ? "taskName" : "blockName")}</Txt>
+        <Row style={styles.inputShell}>
+          <Icon size={20} color={color} />
+          <TextInput
+            value={title}
+            onChangeText={(value) => { setTitle(value); setError(""); }}
+            placeholder={t("ar", type === "task" ? "quickTaskPlaceholder" : "blockPlaceholder")}
+            placeholderTextColor={colors.muted}
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            accessibilityLabel={t("ar", type === "task" ? "taskName" : "blockName")}
+            style={styles.input}
+          />
+        </Row>
+        {quick && (quick.duration || quick.anchor || quick.essential) && (
+          <Row style={styles.quickChips} accessibilityLiveRegion="polite">
+            {quick.duration && <Chip icon={<Clock3 size={13} color={quick.durationValid ? colors.indigo : colors.coral} />} label={formatDuration(quick.duration)} invalid={!quick.durationValid} />}
+            {quick.anchor && <Chip icon={<MoonStar size={13} color={colors.indigo} />} label={t("ar", `habitAnchor_${quick.anchor}`)} />}
+            {quick.essential && <Chip icon={<Target size={13} color={colors.indigo} />} label={t("ar", "taskEssential")} />}
+          </Row>
+        )}
+      </View>
+
+      {type === "task" ? (
+        <View style={styles.details}>
+          <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.detailsSummary}>
+            <SlidersHorizontal size={16} color={colors.ink} />
+            <Txt weight={600} style={styles.small14}>{t("ar", "quickDetails")}</Txt>
+            <Txt size="meta" color={colors.muted} style={styles.flex} numberOfLines={1}>{`${formatDuration(Number(duration) || 0)} · ${anchorLabel(anchor)} · ${t("ar", energy)}`}</Txt>
+            <ChevronDown size={16} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
+          </Pressable>
+          {open && (
+            <View style={styles.detailsBody}>
+              <Txt weight={600} style={styles.label}>{t("ar", "requiredEnergy")}</Txt>
+              <Row style={styles.segment}>
+                {ENERGY.map((value) => (
+                  <Pressable key={value} onPress={() => setEnergy(value)} accessibilityRole="button" accessibilityState={{ selected: energy === value }} style={[styles.segmentItem, energy === value && styles.segmentOn]}>
+                    <Bolts value={value} />
+                    <Txt size="meta" weight={600} color={energy === value ? colors.ink : colors.muted}>{t("ar", value)}</Txt>
+                  </Pressable>
+                ))}
+              </Row>
+
+              <Txt weight={600} style={styles.label}>{`${t("ar", "estimatedDuration")} (${t("ar", "minuteShort")})`}</Txt>
+              <View style={styles.stepper}>
+                <StepButton icon={<Minus size={19} color={colors.ink} />} label={t("ar", "decreaseDuration")} disabled={Number(duration) <= 5} onPress={() => setDuration(Math.max(5, (Number(duration) || 30) - 5))} />
+                <TextInput value={String(duration)} onChangeText={(value) => setDuration(value.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={3} accessibilityLabel={t("ar", "estimatedDuration")} style={styles.stepperInput} />
+                <StepButton icon={<Plus size={19} color={colors.ink} />} label={t("ar", "increaseDuration")} disabled={Number(duration) >= 480} onPress={() => setDuration(Math.min(480, (Number(duration) || 30) + 5))} />
+              </View>
+              <Row style={styles.chips}>
+                {QUICK_DURATIONS.map((value) => <Chip key={value} label={formatDuration(value)} on={Number(duration) === value} onPress={() => setDuration(value)} />)}
+              </Row>
+
+              <Txt weight={600} style={styles.label}>{t("ar", "taskAnchorLabel")}</Txt>
+              <Row style={styles.chips}>
+                {TASK_ANCHORS.map((value) => <Chip key={value} label={anchorLabel(value)} on={anchor === value} onPress={() => setAnchor(value)} />)}
+              </Row>
+
+              <Pressable onPress={() => setEssential((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: essential }} style={[styles.essential, essential && styles.essentialOn]}>
+                <Target size={16} color={essential ? colors.goldText : colors.muted} />
+                <View style={styles.flex}>
+                  <Txt weight={700} style={styles.small14}>{t("ar", "taskEssential")}</Txt>
+                  <Txt size="meta" color={colors.muted}>{t("ar", "taskEssentialHint")}</Txt>
+                </View>
+              </Pressable>
+
+              <Pressable onPress={() => setAdvanced((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: advanced }} style={styles.advancedSummary}>
+                <Txt weight={600} color={colors.muted} style={[styles.small14, styles.flex]}>{t("ar", "taskAdvanced")}</Txt>
+                <ChevronDown size={16} color={colors.muted} style={advanced && { transform: [{ rotate: "180deg" }] }} />
+              </Pressable>
+              {advanced && (
+                <View style={{ gap: 8 }}>
+                  <Pressable onPress={() => setMinimumOn((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: minimumOn }} style={[styles.essential, minimumOn && styles.essentialOn]}>
+                    <View style={[styles.toggle, minimumOn && styles.toggleOn]}><View style={[styles.knob, minimumOn && styles.knobOn]} /></View>
+                    <View style={styles.flex}>
+                      <Txt weight={700} style={styles.small14}>{t("ar", "minimumPlanToggle")}</Txt>
+                      <Txt size="meta" color={colors.muted}>{t("ar", "minimumPlanHint")}</Txt>
+                    </View>
+                  </Pressable>
+                  {minimumOn && (
+                    <>
+                      <Txt weight={600} style={styles.label}>{t("ar", "minimumVersionLabel")}</Txt>
+                      <TextInput value={minimumVersion} onChangeText={setMinimumVersion} placeholder={t("ar", "minimumVersionPlaceholder")} placeholderTextColor={colors.muted} style={[styles.inputShell, styles.input]} />
+                      <Txt weight={600} style={styles.label}>{t("ar", "minimumDurationLabel")}</Txt>
+                      <Row style={styles.chips}>
+                        {MINIMUM_DURATIONS.map((value) => <Chip key={value} label={formatDuration(value)} on={minimumDuration === value} onPress={() => setMinimumDuration(value)} />)}
+                      </Row>
+                    </>
+                  )}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={{ gap: 12 }}>
+          <Row style={{ gap: 12 }}>
+            <ClockField label={t("ar", "from")} value={start} onChange={setStart} />
+            <ClockField label={t("ar", "to")} value={end} onChange={setEnd} />
+          </Row>
+          {booking?.prayers.length > 0 && booking.pieces.length > 0 && (
+            <Txt size="meta" color={colors.goldText}>{t("ar", "blockAcrossPrayer", {
+              prayers: booking.prayers.map((prayer) => `${prayer.title} (${clockOf(prayer.start)} – ${clockOf(prayer.end)})`).join(t("ar", "listAnd")),
+              pieces: booking.pieces.map((piece) => `${clockOf(piece.start)} – ${clockOf(piece.end)}`).join(t("ar", "listComma")),
+            })}</Txt>
+          )}
+        </View>
+      )}
+
+      {error ? <Txt size="meta" color={colors.coral} accessibilityRole="alert">{error}</Txt> : null}
+      <Pressable onPress={submit} disabled={saving} accessibilityRole="button" style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+        {saving ? <ActivityIndicator color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />}
+        <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{t("ar", "addToDay")}</Txt>
+      </Pressable>
+    </View>
+  );
+}
+
+const clockOf = (minute) => `${String(Math.floor((minute % 1440) / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+
+function Chip({ label, icon = null, on = false, invalid = false, onPress }) {
+  const content = (
+    <>
+      {icon}
+      <Txt size="meta" weight={600} color={invalid ? colors.coral : on ? colors.surface : colors.indigo}>{label}</Txt>
+    </>
+  );
+  if (!onPress) return <Row style={[styles.chip, invalid && styles.chipInvalid]}>{content}</Row>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, styles.chipButton, on && styles.chipOn]}>
+      {content}
+    </Pressable>
+  );
+}
+
+function Bolts({ value, size = 15 }) {
+  const count = { low: 1, medium: 2, high: 3 }[value] || 2;
+  return (
+    <Row style={{ gap: 0 }} accessible accessibilityLabel={`${t("ar", "requiredEnergy")} ${t("ar", value)}`}>
+      {[1, 2, 3].map((item) => <Zap key={item} size={size} color={item <= count ? colors.gold : colors.hairline} fill={item <= count ? colors.gold : "none"} />)}
+    </Row>
+  );
+}
+
+function StepButton({ icon, label, disabled, onPress }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} style={[styles.stepButton, disabled && styles.disabled]}>
+      {icon}
+    </Pressable>
+  );
+}
+
+function ClockField({ label, value, onChange, onDone }) {
+  return (
+    <View style={[styles.flex, { gap: 6 }]}>
+      <Txt weight={600} style={styles.label}>{label}</Txt>
+      <TextInput
+        value={value}
+        onChangeText={(text) => onChange(text.replace(/[^\d:]/g, "").slice(0, 5))}
+        onEndEditing={onDone}
+        keyboardType="numbers-and-punctuation"
+        maxLength={5}
+        accessibilityLabel={label}
+        style={[styles.inputShell, styles.clockInput, !CLOCK.test(value) && { borderColor: colors.coral }]}
+      />
+    </View>
+  );
+}
+
+function EnteredTask({ task, onRemove }) {
+  const { Icon } = taskLook(inferTaskIcon(task.title, task.category, "task"), "task");
+  return (
+    <Row style={styles.item}>
+      <Icon size={22} color={colors.indigo} />
+      <View style={styles.flex}>
+        <Txt weight={700} style={styles.small14} numberOfLines={2}>{task.title}</Txt>
+        <Txt size="meta" color={colors.muted}>{formatDuration(task.duration_minutes)}</Txt>
+        {task.minimum_version ? <Txt size="meta" color={colors.gold}>{`${task.minimum_version} · ${formatDuration(task.minimum_duration_minutes || 15)}`}</Txt> : null}
+      </View>
+      <Bolts value={task.energy_required} size={12} />
+      <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`${t("ar", "removeTask")}: ${task.title}`} style={styles.remove}>
+        <X size={15} color={colors.muted} />
+      </Pressable>
+    </Row>
+  );
+}
+
+function EnteredBlock({ block }) {
+  const { Icon } = taskLook(inferTaskIcon(block.title, "personal", block.block_type), "fixed");
+  return (
+    <Row style={styles.item}>
+      <Icon size={22} color={colors.indigo} />
+      <View style={styles.flex}>
+        <Txt weight={700} style={styles.small14} numberOfLines={2}>{block.title}</Txt>
+        <Num size="meta" color={colors.muted}>{`${block.start_time} – ${block.end_time}`}</Num>
+      </View>
+      <View style={styles.remove}><Lock size={14} color={colors.muted} /></View>
+    </Row>
+  );
+}
+
+// «حدود اليوم والثوابت»: when this day starts and ends (the proposal fits
+// inside them); the prayers move with the city's times on their own.
+function DayBounds({ day }) {
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(day.dayStart);
+  const [end, setEnd] = useState(day.dayEnd);
+  useEffect(() => { setStart(day.dayStart); setEnd(day.dayEnd); }, [day.dayStart, day.dayEnd]);
+  const apply = (nextStart, nextEnd) => {
+    if (CLOCK.test(nextStart) && CLOCK.test(nextEnd) && validDayBounds(nextStart, nextEnd)) day.setBounds(nextStart, nextEnd);
+  };
+  const shown = `${day.dayStart} – ${day.dayEnd}${crossesMidnight(day.dayStart, day.dayEnd) ? " +1" : ""}`;
+  return (
+    <View style={styles.fold}>
+      <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.foldSummary}>
+        <SlidersHorizontal size={19} color={colors.ink} />
+        <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", "daySettings")}</Txt>
+        <Num size="meta" color={colors.muted}>{shown}</Num>
+        <ChevronDown size={17} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
+      </Pressable>
+      {open && (
+        <View style={styles.foldBody}>
+          <Row style={{ gap: 12 }}>
+            <ClockField label={t("ar", "dayStart")} value={start} onChange={(value) => { setStart(value); apply(value, end); }} />
+            <ClockField label={t("ar", "dayEnd")} value={end} onChange={(value) => { setEnd(value); apply(start, value); }} />
+          </Row>
+          {crossesMidnight(start, end) && <Txt size="meta" color={colors.muted}>{t("ar", "dayEndsNextMorning", { time: end })}</Txt>}
+          {CLOCK.test(start) && CLOCK.test(end) && !validDayBounds(start, end) && <Txt size="meta" color={colors.coral}>{t("ar", "dayBoundsInvalid")}</Txt>}
+          <Txt size="meta" color={colors.muted}>{t("ar", "fixedRhythmDescription")}</Txt>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  page: { gap: 24 },
+  small14: { fontSize: 14, lineHeight: 22 },
+  label: { fontSize: 13, lineHeight: 20 },
+  buttonText: { fontSize: 15, lineHeight: 24 },
+  composer: { gap: 16 },
+  tabs: { height: 46, borderWidth: 1, borderColor: colors.hairline, borderRadius: 14, padding: 3, gap: 4, backgroundColor: colors.surface },
+  tab: { flex: 1, height: "100%", borderRadius: 12, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
+  tabOn: { backgroundColor: colors.indigoDeep },
+  tabText: { fontSize: 14, lineHeight: 20 },
+  field: { gap: 8 },
+  inputShell: { minHeight: 50, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, paddingHorizontal: 14, gap: 10 },
+  input: { flex: 1, minHeight: 48, fontFamily: fonts[400], fontSize: 16, color: colors.ink, textAlign: "right", writingDirection: "rtl" },
+  quickChips: { gap: 6, flexWrap: "wrap" },
+  chips: { gap: 8, flexWrap: "wrap" },
+  chip: { gap: 4, borderRadius: radius.pill, backgroundColor: colors.indigoSoft, paddingHorizontal: 10, minHeight: 28 },
+  chipButton: { minHeight: 36, paddingHorizontal: 12, flexDirection: "row-reverse", alignItems: "center" },
+  chipOn: { backgroundColor: colors.indigoDeep },
+  chipInvalid: { backgroundColor: colors.coralSoft },
+  details: { backgroundColor: colors.surface, borderRadius: radius.card, ...shadow },
+  detailsSummary: { minHeight: 50, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  detailsBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  segment: { gap: 8 },
+  segmentItem: { flex: 1, minHeight: 56, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center", gap: 2 },
+  segmentOn: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 8 },
+  stepButton: { width: 48, height: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
+  stepperInput: { flex: 1, height: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, textAlign: "center", fontFamily: fonts[700], fontSize: 18, color: colors.ink },
+  essential: { flexDirection: "row-reverse", alignItems: "center", gap: 10, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, padding: 12 },
+  essentialOn: { borderColor: colors.gold, backgroundColor: colors.goldSoft },
+  advancedSummary: { flexDirection: "row-reverse", alignItems: "center", minHeight: 44, gap: 8 },
+  toggle: { width: 40, height: 24, borderRadius: 12, backgroundColor: colors.hairline, padding: 2, alignItems: "flex-end" },
+  toggleOn: { backgroundColor: colors.gold, alignItems: "flex-start" },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surface },
+  knobOn: {},
+  clockInput: { fontFamily: fonts[700], fontSize: 18, color: colors.ink, textAlign: "center", fontVariant: ["tabular-nums"] },
+  add: { minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, shadowColor: colors.dawnAction, shadowOpacity: 0.38, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  pressed: { opacity: 0.85 },
+  disabled: { opacity: 0.45 },
+  entered: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingTop: 24 },
+  enteredHead: { justifyContent: "space-between", marginBottom: 4 },
+  item: { minHeight: 64, paddingVertical: 12, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
+  remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  fold: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline },
+  foldSummary: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 16 },
+  foldBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
+  buildBar: { gap: 6 },
+  primary: { minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
+});

@@ -1,0 +1,250 @@
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { t } from "@/lib/i18n";
+import { activeDay, minutesToTime } from "@/lib/dayPath";
+import { freeDurationText } from "@/lib/dayGaps";
+import { freeUntilNextPrayer, getNowState } from "@/lib/nowView";
+import { blockCountdown, formatCountdown } from "@/lib/countdown";
+import { ArrowLeft, CalendarDays, Check, Moon, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { taskLook } from "./day/Timeline";
+import { Toast } from "./DayScreen";
+import { colors } from "./theme";
+import { Button, Num, Row, Txt } from "./ui";
+
+// The clock, every second while a block counts down, else every 30 seconds.
+function useClock(fast) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), fast ? 1000 : 30000);
+    return () => clearInterval(timer);
+  }, [fast]);
+  return now;
+}
+
+// «الآن» (the website's NowView): where the day stands between two prayers,
+// the block of this moment with its time running out, and what comes next.
+// Before the day is approved it invites «إعداد يومي».
+export default function NowScreen({ day, bottomInset, onPlan, onOpenDay }) {
+  const approved = Boolean(day.head);
+  const [fast, setFast] = useState(false);
+  const now = useClock(fast);
+  const active = activeDay(now, day.dayStart, day.dayEnd);
+  const isCurrentPlan = approved && day.date === active.date;
+  const minute = active.minute;
+  const state = getNowState({ schedule: day.schedule, completedIds: day.completedIds, approved: isCurrentPlan, minute, dayStart: day.dayStart, dayEnd: day.dayEnd, timings: day.timings });
+  useEffect(() => { setFast(Boolean(state.current)); }, [Boolean(state.current)]);
+
+  if (!day.ready || (!day.timings && !day.prayerFailed)) {
+    return (
+      <View style={styles.center}>
+        {day.loadError ? (
+          <>
+            <Txt align="center" color={colors.muted}>تعذّر جلب يومك. تحقق من الاتصال.</Txt>
+            <Button kind="secondary" label="إعادة المحاولة" onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
+          </>
+        ) : <ActivityIndicator color={colors.indigo} />}
+      </View>
+    );
+  }
+
+  const windingDown = ["closing", "rest"].includes(state.mode);
+  const free = isCurrentPlan ? freeUntilNextPrayer(day.schedule, minute, state.window) : null;
+  return (
+    <View style={styles.flex}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
+        <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
+        {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
+        {state.current ? (
+          <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} />
+        ) : (
+          <View style={styles.empty}>
+            {windingDown ? <Moon size={30} color={colors.blue} /> : state.mode === "unplanned" ? <CalendarDays size={30} color={colors.blue} /> : <Sun size={30} color={colors.blue} />}
+            <Txt weight={700} align="center" style={styles.emptyTitle}>{t("ar", state.mode === "unplanned" ? "nowUnplanned" : windingDown ? "nowRestTitle" : "nowSpaceTitle")}</Txt>
+            <Txt align="center" color={colors.muted} style={styles.emptyBody}>{t("ar", state.mode === "unplanned" ? "nowUnplannedBody" : windingDown ? "nowRestBody" : "nowSpaceBody")}</Txt>
+            {windingDown && day.timings?.Fajr && (
+              <Txt size="meta" align="center" color={colors.muted}>{t("ar", "nowNightTimes", { fajr: "" })}<Num size="meta" weight={700}>{day.timings.Fajr}</Num></Txt>
+            )}
+            {state.mode === "unplanned" && <NowPrimary label={t("ar", "nowPlan")} icon={<Plus size={19} color={colors.dawnInk} />} onPress={onPlan} style={styles.planButton} />}
+          </View>
+        )}
+        {state.next && <NextRow block={state.next} />}
+        {isCurrentPlan && (
+          <View style={styles.footer}>
+            <Pressable onPress={onOpenDay} accessibilityRole="button" style={styles.openDay}>
+              <CalendarDays size={18} color={colors.green} />
+              <Txt weight={600} color={colors.green}>{t("ar", "nowViewDay")}</Txt>
+              <ArrowLeft size={16} color={colors.green} />
+            </Pressable>
+            {state.pendingCount > 0 && <Txt size="meta" color={colors.muted}>{t("ar", "nowPending", { count: state.pendingCount })}</Txt>}
+          </View>
+        )}
+      </ScrollView>
+      {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
+    </View>
+  );
+}
+
+// «هذه اللحظة»: between which prayers, how far along, the next prayer's time.
+function PrayerWindowHeader({ window, now, approved, free }) {
+  const previous = window?.previous;
+  const next = window?.next;
+  const label = previous && next
+    ? t("ar", "nowBetween", { from: t("ar", `prayer${previous.key}`), to: t("ar", `prayer${next.key}`) })
+    : previous ? t("ar", "nowAfterIsha") : next ? t("ar", "nowBeforeFajr") : t("ar", "nowToday");
+  const Icon = !previous || previous.key === "Isha" ? Moon : previous.key === "Maghrib" ? Sunset : Sun;
+  const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return (
+    <View style={styles.period}>
+      <Row style={styles.periodMeta}>
+        <Row style={{ gap: 6 }}>
+          <Icon size={18} color={colors.muted} />
+          <Txt color={colors.muted} style={styles.small}>{t("ar", "nowMoment")}</Txt>
+        </Row>
+        <Num color={colors.muted} style={styles.small}>{clock}</Num>
+      </Row>
+      <Txt weight={700} style={styles.periodTitle}>{label}</Txt>
+      {window && (
+        <View style={styles.track}>
+          <View style={[styles.trackFill, { width: `${window.progress * 100}%` }]} />
+        </View>
+      )}
+      <Row style={styles.periodDetails}>
+        <View style={{ flexShrink: 1, gap: 4 }}>
+          {next ? (
+            <Txt style={styles.small}>{`${t("ar", "nowNextPrayer", { prayer: t("ar", `prayer${next.key}`) })} `}<Num weight={700} style={styles.small}>{minutesToTime(next.minute % 1440)}</Num></Txt>
+          ) : <Txt style={styles.small}>{t("ar", window ? "nowNight" : "prayerUnavailableShort")}</Txt>}
+          {free && (
+            <Txt style={styles.small} color={colors.goldText}>
+              {free.minutes >= 5 ? t("ar", "nowFreeUntil", { prayer: t("ar", `prayer${free.prayer}`), time: freeDurationText(free.minutes) }) : t("ar", "nowFullUntil", { prayer: t("ar", `prayer${free.prayer}`) })}
+            </Txt>
+          )}
+        </View>
+        {window && <Txt size="meta" color={colors.muted}>{t("ar", approved ? "nowSavedTimes" : "nowLocalTimes")}</Txt>}
+      </Row>
+    </View>
+  );
+}
+
+// The day's five prayers as dots, filled as each is marked done.
+function PrayerDots({ schedule, completedIds }) {
+  const prayers = schedule.filter((block) => block.kind === "prayer");
+  if (!prayers.length) return null;
+  const done = prayers.filter((block) => completedIds.has(block.id)).length;
+  const all = done === prayers.length;
+  const label = t("ar", all ? "prayerDotsAll" : "prayerDotsLabel", { done, total: prayers.length });
+  return (
+    <View style={styles.dotsWrap} accessible accessibilityRole="image" accessibilityLabel={label}>
+      <Row style={styles.dots}>
+        {prayers.map((block) => <View key={block.id} style={[styles.dot, completedIds.has(block.id) && styles.dotDone]} />)}
+      </Row>
+      {all && <Txt size="meta" align="center" color={colors.muted}>{label}</Txt>}
+    </View>
+  );
+}
+
+// The block of this moment: the time reservoir drains as it runs.
+function CurrentAction({ block, now, planDate, complete, onToggle }) {
+  const countdown = blockCountdown(block, now, complete, planDate);
+  const { Icon, color } = taskLook(block.icon, block.kind);
+  const fraction = countdown.fraction;
+  return (
+    <View style={styles.action}>
+      <View style={styles.reservoir} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }} accessibilityLabel={`${block.title}: ${t("ar", "blockTimeRemaining")}`}>
+        <View style={styles.reservoirTrack}>
+          <View style={[styles.reservoirFill, { height: `${fraction * 100}%`, backgroundColor: color }]} />
+          {countdown.phase === "active" && !complete && <View style={[styles.reservoirEdge, { top: `${(1 - fraction) * 100}%` }]} />}
+        </View>
+        <View style={styles.reservoirIcon}><Icon size={23} color={complete ? colors.muted : color} /></View>
+      </View>
+      <View style={styles.actionCopy}>
+        <Txt size="meta" color={colors.muted}>{t("ar", block.kind === "prayer" ? "nowPrayerTime" : "currentTask")}</Txt>
+        <Row style={{ gap: 12, flexWrap: "wrap" }}>
+          <Num style={styles.small}>{minutesToTime(block.start % 1440)} - {minutesToTime(block.end % 1440)}</Num>
+          <Txt style={styles.small} color={colors.muted}>{t("ar", "minutes", { value: block.duration })}</Txt>
+        </Row>
+        <Txt weight={700} color={complete ? colors.muted : colors.ink} style={styles.actionTitle}>{block.title}</Txt>
+        {block.isMinimum && <Txt size="meta" color={colors.goldText}>{block.minimumVersion}</Txt>}
+        <View style={styles.countdown}>
+          {complete
+            ? <Check size={40} color={colors.green} />
+            : <Num weight={700} style={styles.countdownTime}>{formatCountdown(countdown.remainingSeconds)}</Num>}
+          <Txt color={colors.muted} style={styles.small}>{t("ar", complete ? "nowCompleted" : "blockTimeRemaining")}</Txt>
+        </View>
+        {complete ? (
+          <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ selected: true }} style={styles.secondary}>
+            <RotateCcw size={18} color={colors.ink} />
+            <Txt weight={600} style={styles.buttonText}>{t("ar", "nowUndoCompletion")}</Txt>
+          </Pressable>
+        ) : (
+          <NowPrimary label={t("ar", "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+function NextRow({ block }) {
+  const { Icon, color } = taskLook(block.icon, block.kind);
+  return (
+    <Row style={styles.next} accessible accessibilityLabel={`${t("ar", "nextTask")}: ${block.title}، ${minutesToTime(block.start % 1440)}`}>
+      <Icon size={19} color={color} />
+      <View style={styles.nextCopy}>
+        <Txt size="meta" color={colors.muted}>{t("ar", "nextTask")}</Txt>
+        <Txt weight={700} style={styles.nextTitle} numberOfLines={2}>{block.title}</Txt>
+      </View>
+      <Num color={colors.muted} style={styles.small}>{minutesToTime(block.start % 1440)}–{minutesToTime(block.end % 1440)}</Num>
+    </Row>
+  );
+}
+
+// «الآن»'s own primary button (the website's .now-primary): square corners
+// and a pressed-down gold edge.
+export function NowPrimary({ label, icon, onPress, style }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.primary, pressed && styles.primaryPressed, style]}>
+      {icon}
+      <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
+  content: { paddingHorizontal: 20, paddingTop: 18 },
+  small: { fontSize: 13, lineHeight: 20 },
+  period: { paddingBottom: 22, borderBottomWidth: 1, borderBottomColor: colors.hairline },
+  periodMeta: { justifyContent: "space-between" },
+  periodTitle: { fontSize: 24, lineHeight: 36, marginTop: 10, marginBottom: 14 },
+  track: { height: 2, backgroundColor: "#e4e8ed", flexDirection: "row-reverse" },
+  trackFill: { height: 2, backgroundColor: colors.sun },
+  periodDetails: { justifyContent: "space-between", alignItems: "flex-start", marginTop: 12, gap: 16 },
+  dotsWrap: { alignItems: "center", gap: 6, marginTop: 16 },
+  dots: { gap: 8, justifyContent: "center" },
+  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.gold },
+  dotDone: { backgroundColor: colors.gold },
+  empty: { alignItems: "center", paddingVertical: 36, gap: 8, minHeight: 280, justifyContent: "center" },
+  emptyTitle: { fontSize: 26, lineHeight: 42, marginTop: 8 },
+  emptyBody: { fontSize: 15, lineHeight: 27 },
+  planButton: { marginTop: 8, alignSelf: "stretch" },
+  primary: { minHeight: 50, borderRadius: 4, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16, shadowColor: "#b47b20", shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  primaryPressed: { shadowOpacity: 0, elevation: 0, transform: [{ translateY: 1 }] },
+  secondary: { minHeight: 48, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
+  buttonText: { fontSize: 15, lineHeight: 24 },
+  action: { flexDirection: "row-reverse", gap: 12, paddingTop: 28, paddingBottom: 30 },
+  reservoir: { width: 28, minHeight: 280 },
+  reservoirTrack: { position: "absolute", top: 0, bottom: 40, left: 2, width: 24, borderRadius: 3, backgroundColor: "#e4e8ed", overflow: "visible" },
+  reservoirFill: { position: "absolute", bottom: 0, left: 0, right: 0, borderRadius: 3 },
+  reservoirEdge: { position: "absolute", left: -2, right: -2, height: 2, marginTop: -1, backgroundColor: colors.ink },
+  reservoirIcon: { position: "absolute", bottom: 0, width: 28, height: 28, alignItems: "center", justifyContent: "center" },
+  actionCopy: { flex: 1, gap: 6 },
+  actionTitle: { fontSize: 22, lineHeight: 33, marginTop: 6 },
+  countdown: { marginTop: 14, marginBottom: 16, gap: 6, minHeight: 82, alignItems: "flex-end" },
+  countdownTime: { fontSize: 48, lineHeight: 56 },
+  next: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingVertical: 22, gap: 12, alignItems: "center" },
+  nextCopy: { flex: 1, gap: 4 },
+  nextTitle: { fontSize: 15, lineHeight: 24 },
+  footer: { paddingTop: 12, gap: 8, alignItems: "flex-end" },
+  openDay: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 44 },
+});

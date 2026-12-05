@@ -34,6 +34,12 @@ const tones = {
   rest: ["#68716d", "#e9edeb"],
 };
 
+// A block's icon and tone colours, shared with «الآن» and the setup list.
+export function taskLook(icon, kind) {
+  const [color, soft] = tones[taskTone(icon, kind)] || tones.rest;
+  return { Icon: icons[icon] || ClipboardList, color, soft };
+}
+
 const AXIS = 48;
 const compactRow = (block) => (isCompactBlock(block) ? COMPACT_ROW_HEIGHT : null);
 const capsuleRow = (block) => capsuleHeight(block.end - block.start);
@@ -92,8 +98,8 @@ const PrayerRow = memo(function PrayerRow({ block, top, room, done, state, inter
   const prayer = block.kind === "prayer";
   return (
     <View onLayout={onLayoutActive ? () => onLayoutActive(top) : undefined} style={[styles.row, { top, height: room }, prayer ? styles.prayerRow : styles.adhkarRow, done && styles.doneRow]}>
-      <Num size="meta" color={colors.muted} style={styles.rowTime}>{minutesToTime(block.start % 1440)}</Num>
-      <Txt weight={prayer ? 700 : 600} size={prayer ? "primary" : "body"} color={done ? colors.muted : prayer ? colors.prayer : colors.ink} style={[styles.flex, done && styles.struck]} numberOfLines={1}>{block.title}</Txt>
+      <Txt weight={700} color={done ? colors.muted : colors.ink} style={[styles.rowTitle, done && styles.struck]} numberOfLines={1}>{block.title}</Txt>
+      <Num size="meta" color={colors.muted} style={styles.rowTime}>{minutesToTime(block.start % 1440)} – {minutesToTime(block.end % 1440)}</Num>
       {state && <Txt size="meta" weight={600} color={colors.goldText}>{state}</Txt>}
       {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? "إعادة فتح" : "تم"}: ${block.title}`} />}
     </View>
@@ -148,9 +154,9 @@ const GapPill = memo(function GapPill({ gap, usable, top, height, onOpen }) {
     >
       <View style={styles.gapLine}>
         <Plus size={16} color={colors.gold} />
-        <Txt size="meta" weight={600} color={colors.goldText}>{`${freeDurationText(usable.minutes)} فراغ`}</Txt>
+        <Txt weight={600} color={colors.ink}>{`${freeDurationText(usable.minutes)} فراغ`}</Txt>
       </View>
-      {height >= 52 && <Num size="meta" color={colors.goldText} align="center">{minutesToTime(gap.start % 1440)}–{minutesToTime(gap.end % 1440)}</Num>}
+      {height >= 52 && <Num size="meta" color={colors.muted} align="center">{minutesToTime(gap.start % 1440)}–{minutesToTime(gap.end % 1440)}</Num>}
     </Pressable>
   );
 });
@@ -158,13 +164,14 @@ const GapPill = memo(function GapPill({ gap, usable, top, height, onOpen }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hour: { position: "absolute", right: 0, left: 0, flexDirection: "row-reverse", alignItems: "center", marginTop: -8 },
-  hourText: { width: AXIS - 8, textAlign: "center" },
+  hourText: { width: AXIS - 8, textAlign: "center", fontSize: 10, lineHeight: 16 },
   hourLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
   row: { position: "absolute", right: AXIS, left: 0, borderRadius: 6, borderRightWidth: 3, paddingRight: 12, paddingLeft: 0, flexDirection: "row-reverse", alignItems: "center", gap: 8 },
-  prayerRow: { backgroundColor: colors.prayerSoft, borderRightColor: colors.prayer },
-  adhkarRow: { backgroundColor: "#f5ecd9", borderRightColor: "#94651e" },
+  prayerRow: { backgroundColor: colors.surface, borderRightColor: colors.sun, borderRightWidth: 2.4 },
+  adhkarRow: { backgroundColor: colors.surface, borderRightColor: "#d9c08f", borderRightWidth: 2.4 },
+  rowTitle: { fontSize: 14, lineHeight: 20 },
   doneRow: { opacity: 0.75 },
-  rowTime: { width: 40 },
+  rowTime: { flex: 1 },
   card: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, ...shadow },
   doneCard: { opacity: 0.7 },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
@@ -172,7 +179,7 @@ const styles = StyleSheet.create({
   check: { borderRadius: 999, borderWidth: 2, borderColor: colors.indigo, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
   checkDone: { backgroundColor: colors.indigo },
   struck: { textDecorationLine: "line-through" },
-  gap: { position: "absolute", right: AXIS, left: 0, borderRadius: 18, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: "#fffaf0", alignItems: "center", justifyContent: "center" },
+  gap: { position: "absolute", right: AXIS, left: 0, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: "#fffaf0", alignItems: "center", justifyContent: "center" },
   gapPast: { borderStyle: "dotted", borderColor: colors.hairline, backgroundColor: "transparent" },
   gapLine: { flexDirection: "row-reverse", alignItems: "center", gap: 4 },
   now: { position: "absolute", right: AXIS - 6, left: 0, flexDirection: "row-reverse", alignItems: "center", marginTop: -5 },

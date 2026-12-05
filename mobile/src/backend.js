@@ -116,3 +116,7 @@ export async function syncDay(user, snapshot, date, data) {
     else await createRecord("HabitLog", user, payload);
   }
 }
+
+export async function deleteRecord(entity, id) {
+  await tables.deleteRow({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), rowId: id });
+}

@@ -2,16 +2,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildDayPathVariants, buildHabitTasks, buildProfileTimeBlocks, getLocalDate, minutesToTime, planningNotBefore, reservationBlock } from "@/lib/dayPath";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { buildPlanSnapshot } from "@/lib/dayMemory";
+import { donePrayers, recordPrayerDay } from "@/lib/weekStrip";
 import { markBlock, planRevision, prayerRequest } from "@/lib/liveDay";
-import { createRecord, dayPlanRepository, loadDayData, newId, syncDay } from "./backend";
-import { refreshMonths, todayTimes } from "./prayerTimes";
+import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
+import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 
-// One day in the app: the person's data from Appwrite, the prayer times kept
-// on the phone, and the day's plan (DayPlan revisions). Before the plan is
-// approved, the proposal is built by the website's own planner (the
-// "balanced" path); after, the saved plan is the day.
-export function useDay(user) {
-  const date = getLocalDate();
+// The prayers done each day, kept on the phone for the week strip's dots
+// (the website keeps the same record in the browser).
+export const weekStore = {
+  getItem: (key) => storage.getString(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+};
+
+// One day in the app (today or tomorrow): the person's data from Appwrite,
+// the prayer times kept on the phone, and the day's plan (DayPlan
+// revisions). Before approval the proposal is built by the website's own
+// planner (the "balanced" path); after, the saved plan is the day.
+// `date` null: nothing is loaded (the hook stays idle).
+export function useDay(user, date) {
+  const today = getLocalDate();
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [head, setHead] = useState(undefined);
@@ -27,10 +36,14 @@ export function useDay(user) {
   const preference = data?.preference || null;
   const request = useMemo(() => prayerRequest(preference), [preference]);
   const rules = useMemo(() => normalizeRules(preference?.prayer_rules), [preference]);
-  const dayStart = preference?.day_start_time || "04:00";
-  const dayEnd = preference?.day_end_time || "23:00";
+  // The day's start and end: from the settings, changeable for this day
+  // in «إعداد يومي» (the website keeps them per day too, in the plan).
+  const [bounds, setBounds] = useState(null);
+  const dayStart = bounds?.start || preference?.day_start_time || "04:00";
+  const dayEnd = bounds?.end || preference?.day_end_time || "23:00";
 
   const load = useCallback(async () => {
+    if (!date) return;
     setLoadError(false);
     try {
       const [loaded, heads] = await Promise.all([loadDayData(date), repo.load(date)]);
@@ -41,24 +54,31 @@ export function useDay(user) {
       setLoadError(true);
     }
   }, [date, repo]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setData(null);
+    setHead(undefined);
+    setPrayerDay(null);
+    setBounds(null);
+    load();
+  }, [load]);
 
   // Prayer times: read from the phone at once, fetched in the background
   // only for a month that is not kept yet.
+  const loaded = data !== null;
   useEffect(() => {
-    if (!data) return;
+    if (!loaded || !date) return;
     setPrayerDay(todayTimes(request, date));
     setPrayerFailed(false);
     refreshMonths(request, date)
       .then(() => setPrayerDay(todayTimes(request, date)))
       .catch(() => setPrayerFailed(true));
-  }, [data, request, date]);
+  }, [loaded, request, date]);
 
   const timings = useMemo(() => (prayerDay ? applyOffsets(prayerDay.timings, rules.offsets) : null), [prayerDay, rules]);
 
+  const habitTasks = useMemo(() => (data ? buildHabitTasks(data.habits, data.habitLogs, date, "ar") : []), [data, date]);
   const proposal = useMemo(() => {
     if (!data || !timings || head) return null;
-    const habitTasks = buildHabitTasks(data.habits, data.habitLogs, date, "ar");
     const profileBlocks = buildProfileTimeBlocks(preference, timings, date, "ar");
     return buildDayPathVariants({
       tasks: [...data.tasks, ...habitTasks],
@@ -70,14 +90,19 @@ export function useDay(user) {
       language: "ar",
       profile: preference || {},
       notBefore: planningNotBefore(date, new Date()),
-      today: date,
+      today,
       prayerRules: rules,
     }).balanced;
-  }, [data, timings, head, date, preference, dayStart, dayEnd, rules]);
+  }, [data, habitTasks, timings, head, date, today, preference, dayStart, dayEnd, rules]);
 
   const snapshot = local || head?.snapshot || null;
   const schedule = snapshot?.schedule || proposal?.schedule || [];
   const completedIds = useMemo(() => new Set(snapshot?.completed_ids || []), [snapshot]);
+
+  // The week strip's dots for this day.
+  useEffect(() => {
+    if (head && date) recordPrayerDay(weekStore, user.$id, date, donePrayers(completedIds));
+  }, [head, date, completedIds, user.$id]);
 
   // Saves one revision on top of the current head; the screen already shows
   // the change, and goes back to the saved day if the save fails.
@@ -122,16 +147,17 @@ export function useDay(user) {
   });
 
   const approve = useCallback(async () => {
-    if (!proposal || !timings) return;
+    if (!proposal || !timings) return null;
     const record = await persist((previous) => snapshotFrom(previous, {}), { type: "approve" });
-    if (record) setMessage({ text: "تم اعتماد المسار. يومك جاهز للتنفيذ." });
-  }, [proposal, timings, persist]);
+    if (record) setMessage({ text: date === today ? "تم اعتماد المسار. يومك جاهز للتنفيذ." : "اعتُمدت خطة الغد." });
+    return record;
+  }, [proposal, timings, persist, date, today]);
 
   const toggle = useCallback((block, nowMinute) => {
     if (!head) return;
     const done = completedIds.has(block.id);
     // A prayer is marked prayed only once its time has come (AUDIT.md A-22).
-    if (!done && block.kind === "prayer" && nowMinute < block.start) {
+    if (!done && block.kind === "prayer" && (date > today || (date === today && nowMinute < block.start))) {
       setMessage({ text: `لم يدخل وقت ${block.title} بعد (${minutesToTime(block.start % 1440)}).`, error: true });
       return;
     }
@@ -143,20 +169,36 @@ export function useDay(user) {
       const all = prayers.every((item) => item.id === block.id || completedIds.has(item.id));
       setMessage({ text: all ? "أتممت الصلوات الخمس اليوم · تقبّل الله" : `تقبّل الله · ${block.title}`, undo: () => toggleBack(block) });
     }
-    persist((previous) => {
-      const changes = markBlock(previous, block, !done, { habit, logDate: date });
-      return snapshotFrom(previous, changes);
-    }, { type: done ? "reopen" : "complete", block_id: block.id });
-  }, [head, completedIds, snapshot, schedule, data, date, persist]);
+    persist((previous) => snapshotFrom(previous, markBlock(previous, block, !done, { habit, logDate: date })), { type: done ? "reopen" : "complete", block_id: block.id });
+  }, [head, completedIds, snapshot, schedule, data, date, today, persist]);
 
   const toggleBack = (block) => {
     persist((previous) => snapshotFrom(previous, markBlock(previous, block, false, { logDate: date })), { type: "reopen", block_id: block.id });
     setMessage(null);
   };
 
-  // A free stretch filled from the sheet: saved as a booked time (TimeBlock),
-  // like the website; an approved day gets it in place at once.
-  const fillGap = useCallback(async ({ title, start, end }) => {
+  // A task for Bakoor to place: the record the setup screen built (the
+  // website's TaskComposer, field for field).
+  const addTask = useCallback(async (record) => {
+    const created = await createRecord("Task", user, record);
+    setData((current) => ({ ...current, tasks: [...current.tasks, created] }));
+    return created;
+  }, [user]);
+
+  // «إزالة المهمة»: the task is cancelled, as on the website.
+  const removeTask = useCallback(async (id) => {
+    const previous = data.tasks;
+    setData((current) => ({ ...current, tasks: current.tasks.filter((task) => task.id !== id) }));
+    try {
+      await updateRecord("Task", id, { status: "cancelled" });
+    } catch {
+      setData((current) => ({ ...current, tasks: previous }));
+      setMessage({ text: "لم تُحذف المهمة. أعد المحاولة.", error: true });
+    }
+  }, [data]);
+
+  // A booked time (TimeBlock): from the setup screen or a free-time pill.
+  const addBlock = useCallback(async ({ title, start, end }) => {
     const created = await createRecord("TimeBlock", user, {
       title,
       block_type: "fixed",
@@ -172,6 +214,12 @@ export function useDay(user) {
       relative_offset_minutes: 0,
     });
     setData((current) => ({ ...current, blocks: [...current.blocks, created] }));
+    return created;
+  }, [user, date]);
+
+  // A free stretch filled from the sheet; an approved day gets it in place.
+  const fillGap = useCallback(async ({ title, start, end }) => {
+    const created = await addBlock({ title, start, end });
     if (head) {
       const block = reservationBlock(created, "ar", start, end);
       await persist((previous) => {
@@ -180,12 +228,14 @@ export function useDay(user) {
       }, { type: "add_block", block_id: block.id });
     }
     setMessage({ text: `أُضيف «${title}» إلى يومك.` });
-  }, [user, date, head, persist]);
+  }, [addBlock, head, persist]);
+
+  const changeBounds = useCallback((start, end) => setBounds({ start, end }), []);
 
   return {
-    date, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, prayerFailed,
+    date, today, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
-    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap,
+    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,
   };
 }
