@@ -49,6 +49,16 @@ export async function deleteRecord(entity, id) {
   write(store);
 }
 
+export async function habitWeek(dates) {
+  const [habits, logs] = await Promise.all([listRecords("Habit"), listRecords("HabitLog", { log_date: dates })]);
+  return { habits, logs };
+}
+
+export async function saveHabitLog(user, payload) {
+  const [existing] = await listRecords("HabitLog", { habit_id: payload.habit_id, log_date: payload.log_date });
+  return existing ? updateRecord("HabitLog", existing.id, payload) : createRecord("HabitLog", user, payload);
+}
+
 const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
 export const tasksFor = (date) => listRecords("Task", { scheduled_date: date });
 

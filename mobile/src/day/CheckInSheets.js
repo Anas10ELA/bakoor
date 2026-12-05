@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { dayEndMinutes, minuteOnPlanDate, minutesToTime, timeToMinutes } from "@/lib/dayPath";
 import { buildHabitResultPayload, clearedHabitResult, habitOutcome, habitQuickAmounts, initialCheckInAmount } from "@/lib/habitOutcome";
-import { t } from "@/lib/i18n";
+import { localizeTitle, t } from "@/lib/i18n";
+import { habitUnitLabel } from "@/lib/habitForm";
 import { recoverySuggestions } from "@/lib/liveDay";
 import { ArrowLeft, CalendarDays, Check, CircleCheckBig, Clock3, Gauge, Lightbulb, Minimize2, Minus, MoonStar, Plus, X } from "../icons";
 import Sheet from "../Sheet";
@@ -17,7 +18,7 @@ export default function CheckInSheets({ day }) {
   const open = day.checkIn;
   if (!open) return null;
   if (open.type === "actual") return <ActualTimeSheet key={open.block.id} day={day} block={open.block} />;
-  if (open.type === "habit") return <HabitCheckInSheet key={open.block.id} day={day} block={open.block} habit={open.habit} existing={open.existing} defaultDuration={open.defaultDuration} />;
+  if (open.type === "habit") return <HabitCheckInSheet key={open.block.id} habit={open.habit} existing={open.existing} defaultDuration={open.defaultDuration ?? open.block.duration} logDate={day.date} onSubmit={day.submitHabit} onClose={day.closeCheckIn} />;
   if (open.type === "recover") return <RecoverySheet key={open.block.id} day={day} block={open.block} />;
   return null;
 }
@@ -108,24 +109,25 @@ function StepButton({ label, onPress, children }) {
 
 // The habit's real result: one-tap full / minimum / some, the amount and the
 // time as they happened, a note; a saved result can be updated or cleared.
-function HabitCheckInSheet({ day, block, habit, existing, defaultDuration }) {
+// Also opened from «العادات» (letter M), for today or yesterday.
+export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, kicker = null, onSubmit, onClose }) {
   const [amount, setAmount] = useState(() => String(initialCheckInAmount(existing)));
-  const [duration, setDuration] = useState(String(existing?.actual_duration_minutes ?? defaultDuration ?? block.duration ?? habit.duration_minutes ?? 20));
+  const [duration, setDuration] = useState(String(existing?.actual_duration_minutes ?? defaultDuration ?? habit.duration_minutes ?? 20));
   const [note, setNote] = useState(existing?.note || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const quick = habitQuickAmounts(habit);
   const actual = Number(amount || 0);
   const status = habitOutcome({ actual_amount: actual }, habit);
-  const unit = habit.unit ? t("ar", `habitUnit_${habit.unit}`) : "";
+  const unit = habitUnitLabel(habit.unit, "ar");
   const canClear = Number(existing?.actual_amount || 0) > 0;
 
   const save = async (payload) => {
     setSaving(true);
     setError("");
     try {
-      await day.submitHabit(payload, habit);
-      day.closeCheckIn();
+      await onSubmit(payload, habit);
+      onClose();
     } catch {
       setError(t("ar", "habitResultSaveError"));
       setSaving(false);
@@ -133,7 +135,7 @@ function HabitCheckInSheet({ day, block, habit, existing, defaultDuration }) {
   };
   const submit = () => {
     if (actual <= 0) return;
-    save(buildHabitResultPayload({ habit, logDate: day.date, actualAmount: actual, durationMinutes: duration, note }));
+    save(buildHabitResultPayload({ habit, logDate, actualAmount: actual, durationMinutes: duration, note }));
   };
   const chips = [
     ["full", t("ar", "habitQuickFull"), `${quick.full} ${unit}`, status === "full", () => setAmount(String(quick.full))],
@@ -143,7 +145,7 @@ function HabitCheckInSheet({ day, block, habit, existing, defaultDuration }) {
   const StatusIcon = status === "full" ? CircleCheckBig : status === "minimum" ? Minimize2 : Gauge;
 
   return (
-    <Sheet kicker={t("ar", "habitActualResult")} title={habit.title} lead={t("ar", "habitCheckInDescription")} onClose={day.closeCheckIn}>
+    <Sheet kicker={kicker || t("ar", "habitActualResult")} title={localizeTitle(habit.title, "ar")} lead={t("ar", "habitCheckInDescription")} onClose={onClose}>
       <Row style={{ gap: 8 }} accessibilityLabel={t("ar", "habitChooseResult")}>
         {chips.map(([id, label, small, on, onPress]) => (
           <Pressable key={id} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.quick, on && styles.quickOn]}>
@@ -185,7 +187,7 @@ function HabitCheckInSheet({ day, block, habit, existing, defaultDuration }) {
       </View>
       {!!error && <Txt color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
       <Button label={t("ar", existing ? "updateHabitResult" : "saveHabitResult")} onPress={submit} busy={saving} disabled={actual <= 0} icon={<Check size={18} color={colors.dawnInk} />} />
-      {canClear && <Button kind="secondary" label={t("ar", "habitClearResult")} onPress={() => save(clearedHabitResult(habit, day.date))} disabled={saving} icon={<X size={16} color={colors.indigo} />} />}
+      {canClear && <Button kind="secondary" label={t("ar", "habitClearResult")} onPress={() => save(clearedHabitResult(habit, logDate))} disabled={saving} icon={<X size={16} color={colors.indigo} />} />}
     </Sheet>
   );
 }

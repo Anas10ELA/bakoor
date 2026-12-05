@@ -1,0 +1,502 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { HABIT_ANCHORS, HABIT_CATEGORIES, HABIT_DURATIONS, HABIT_ENERGIES, HABIT_MINIMUM_DURATIONS, HABIT_UNITS, WEEKDAYS, habitFormFields, habitFormStart, habitRow, habitUnitLabel, toggleWeekday } from "@/lib/habitForm";
+import { availableLibraryItems, habitFromLibrary } from "@/lib/habitLibrary";
+import { habitBelongsToDate } from "@/lib/dayPath";
+import { habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
+import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
+import { localizeTitle, t } from "@/lib/i18n";
+import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Sparkles, Zap } from "./icons";
+import { createRecord, habitWeek, saveHabitLog, updateRecord } from "./backend";
+import { HabitCheckInSheet } from "./day/CheckInSheets";
+import { feedback } from "./feedback";
+import Sheet from "./Sheet";
+import { colors, radius, shadow } from "./theme";
+import { Button, Field, Row, Txt } from "./ui";
+
+// «العادات» (letter M): the website's habits tab (HabitsView.jsx) — one
+// summary line, a list (a result circle, the name with one line, the week as
+// seven dots, a «…» menu), the habit form, the result sheet, and the
+// ready-made awrad. «أسبوعي» and the templates come with N.
+const CATEGORY_ICONS = { worship: MoonStar, health: Dumbbell, knowledge: BookOpen, family: HeartHandshake, personal: Activity };
+const categoryIcon = (category) => CATEGORY_ICONS[category] || Activity;
+const unitLabel = (unit) => habitUnitLabel(unit, "ar");
+
+export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
+  const dates = useMemo(() => weekDatesEndingOn(today), [today]);
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [note, setNote] = useState(null);
+  const [composer, setComposer] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [checkIn, setCheckIn] = useState(null);
+  const [discover, setDiscover] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await habitWeek(dates));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }, [dates]);
+  // Results saved in today's plan count at once, before their HabitLog is written.
+  const planResults = todayDay.date === today ? todayDay.snapshot?.habit_results || null : null;
+  const planKey = JSON.stringify(planResults || {});
+  useEffect(() => { load(); }, [load, planKey]);
+
+  const habits = data?.habits || [];
+  const logs = useMemo(() => {
+    const fromPlan = Object.values(planResults || {}).filter((payload) => payload.log_date === today);
+    const replaced = new Set(fromPlan.map((payload) => payload.habit_id));
+    return [...(data?.logs || []).filter((log) => !(log.log_date === today && replaced.has(log.habit_id))), ...fromPlan];
+  }, [data, planKey, today]);
+  const stats = useMemo(() => weeklyStats(habits, logs, today), [habits, logs, today]);
+  const rows = useMemo(() => habits.map((habit) => habitRow(habit, { logs, today, dates })), [habits, logs, today, dates]);
+  const due = habits.filter((habit) => habitBelongsToDate(habit, today));
+  const doneToday = rows.filter((row) => row.done && due.some((habit) => habit.id === row.id)).length;
+
+  // A short «أحسنت» on the row that just reached its minimum or full target.
+  const doneKey = rows.filter((row) => row.done).map((row) => row.id).sort().join("|");
+  const previousDone = useRef(null);
+  const [celebrating, setCelebrating] = useState(null);
+  useEffect(() => {
+    if (!data) return;
+    const done = new Set(doneKey ? doneKey.split("|") : []);
+    if (previousDone.current) {
+      const fresh = [...done].find((id) => !previousDone.current.has(id));
+      const row = fresh ? rows.find((item) => item.id === fresh) : null;
+      const habit = fresh ? habits.find((item) => item.id === fresh) : null;
+      if (row && habit) setCelebrating({ id: fresh, full: habitOutcome(row.log, habit) === "full" });
+    }
+    previousDone.current = done;
+  }, [doneKey, data]);
+  useEffect(() => {
+    if (!celebrating) return undefined;
+    const timer = setTimeout(() => setCelebrating(null), 2600);
+    return () => clearTimeout(timer);
+  }, [celebrating]);
+
+  const changed = () => { load(); todayDay.reload(); };
+  const addHabit = async (fields) => {
+    await createRecord("Habit", user, fields);
+    changed();
+  };
+  const updateHabit = async (id, changes) => {
+    await updateRecord("Habit", id, changes);
+    changed();
+  };
+  // In today's approved plan the result goes through the plan (the block is
+  // ticked, as on the website); otherwise it is saved as the day's HabitLog.
+  const submitResult = async (payload, habit) => {
+    const inPlan = payload.log_date === today && todayDay.date === today && todayDay.head && !todayDay.conflicts.length
+      && (todayDay.snapshot?.schedule || []).some((block) => block.sourceHabitId === habit.id);
+    if (inPlan) {
+      await todayDay.submitHabit(payload, habit);
+    } else {
+      await saveHabitLog(user, payload);
+      feedback("success");
+      todayDay.reload();
+    }
+    setNote({ text: t("ar", "habitResultSaved") });
+    load();
+  };
+  const openCheckIn = (habit, logDate = today) => {
+    setNote(null);
+    const existing = logs.filter((log) => log.habit_id === habit.id && log.log_date === logDate && Number(log.actual_amount) > 0).at(-1) || null;
+    setCheckIn({ habit, logDate, existing });
+  };
+  const togglePause = async (habit) => {
+    try {
+      await updateHabit(habit.id, { active: habit.active === false });
+    } catch {
+      setNote({ text: t("ar", "habitSaveError"), error: true });
+    }
+  };
+
+  if (!data) {
+    return (
+      <View style={[styles.flex, styles.center]}>
+        {loadError
+          ? <View style={{ gap: 12, alignItems: "center", padding: 24 }}><Txt align="center" color={colors.muted}>{t("ar", "habitsLoadError")}</Txt><Button kind="secondary" label={t("ar", "retry")} onPress={load} /></View>
+          : <ActivityIndicator color={colors.indigo} />}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.flex}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]} keyboardShouldPersistTaps="handled">
+        <Row style={{ gap: 12 }}>
+          <View style={[styles.flex, { gap: 2 }]}>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "weeklyContinuity")}</Txt>
+            <Txt size="title" weight={700} accessibilityRole="header">{t("ar", "habitsTitle")}</Txt>
+          </View>
+          <Button label={t("ar", "newHabit")} onPress={() => { setNote(null); setComposer({ habit: null }); }} icon={<Plus size={18} color={colors.dawnInk} />} />
+        </Row>
+        {habits.length > 0 && <Txt size="meta" color={colors.muted}>{t("ar", "habitsSummaryLine", { done: doneToday, total: due.length, rate: stats.rate })}</Txt>}
+        {note && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
+
+        {habits.length === 0 ? (
+          <View style={[styles.card, styles.empty]}>
+            <Repeat2 size={28} color={colors.gold} />
+            <Txt weight={700} align="center">{t("ar", "noHabitsTitle")}</Txt>
+            <Txt size="meta" align="center" color={colors.muted}>{t("ar", "noHabitsDescription")}</Txt>
+            <HabitLibrary habits={habits} onAdd={addHabit} />
+            <Button kind="secondary" label={t("ar", "buildOwnHabit")} onPress={() => setComposer({ habit: null })} icon={<Pencil size={16} color={colors.indigo} />} style={{ alignSelf: "stretch" }} />
+          </View>
+        ) : (
+          <View style={[styles.card, { paddingVertical: 4 }]} accessibilityLabel={t("ar", "habitsAndAwrad")}>
+            {rows.map((row, index) => {
+              const habit = habits.find((item) => item.id === row.id);
+              return (
+                <HabitListRow
+                  key={row.id}
+                  row={row}
+                  first={index === 0}
+                  celebrating={celebrating?.id === row.id ? celebrating : null}
+                  onCheck={() => openCheckIn(habit)}
+                  onMenu={() => setMenu(habit)}
+                />
+              );
+            })}
+          </View>
+        )}
+
+        {habits.length > 0 && (
+          <View style={{ gap: 12 }}>
+            <Button kind="secondary" label={t("ar", "habitsDiscover")} onPress={() => setDiscover((value) => !value)} icon={<Sparkles size={16} color={colors.indigo} />} />
+            {discover && <View style={styles.card}><HabitLibrary habits={habits} onAdd={addHabit} /></View>}
+          </View>
+        )}
+      </ScrollView>
+
+      {composer && (
+        <HabitComposer
+          habit={composer.habit}
+          onSave={(fields) => (composer.habit ? updateHabit(composer.habit.id, fields) : addHabit(fields))}
+          onClose={() => setComposer(null)}
+        />
+      )}
+      {menu && (
+        <HabitMenu
+          habit={menu}
+          lateDate={rows.find((row) => row.id === menu.id)?.lateDate || null}
+          onLate={(date) => { setMenu(null); openCheckIn(menu, date); }}
+          onEdit={() => { setMenu(null); setComposer({ habit: menu }); }}
+          onPause={() => { setMenu(null); togglePause(menu); }}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {checkIn && (
+        <HabitCheckInSheet
+          key={`${checkIn.habit.id}:${checkIn.logDate}`}
+          habit={checkIn.habit}
+          existing={checkIn.existing}
+          logDate={checkIn.logDate}
+          kicker={checkIn.logDate < today ? t("ar", "habitLogFor", { date: t("ar", "habitYesterday") }) : null}
+          onSubmit={submitResult}
+          onClose={() => setCheckIn(null)}
+        />
+      )}
+    </View>
+  );
+}
+
+// One habit: the 28 result circle in a 48 target, the name and one line,
+// the week's dots (oldest at the start), and the borderless «…».
+function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
+  return (
+    <View style={[styles.row, !first && styles.rowLine, row.paused && { opacity: 0.6 }]}>
+      {celebrating && (
+        <Row style={{ gap: 6 }} accessibilityLiveRegion="polite">
+          <CircleCheckBig size={15} color={colors.green} />
+          <Txt size="meta" weight={600} color={colors.green}>{t("ar", celebrating.full ? "habitCelebrateFull" : "habitCelebrateMinimum")}</Txt>
+        </Row>
+      )}
+      <Row style={{ gap: 8 }}>
+        <Pressable
+          onPress={onCheck}
+          disabled={!row.canCheck}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: row.done, disabled: !row.canCheck }}
+          accessibilityLabel={t("ar", row.log ? "habitUpdateAria" : "habitCheckAria", { title: row.title })}
+          style={styles.checkTarget}
+        >
+          <View style={[styles.check, row.done && styles.checkDone, row.partial && styles.checkPartial, !row.canCheck && styles.checkIdle]}>
+            {row.done ? <Check size={16} color={colors.surface} /> : row.partial ? <Gauge size={14} color={colors.gold} /> : null}
+          </View>
+        </Pressable>
+        <View style={[styles.flex, { gap: 2 }]}>
+          <Txt weight={600} numberOfLines={2} style={row.done && { color: colors.muted }}>{row.title}</Txt>
+          <Txt size="meta" color={colors.muted} numberOfLines={2}>{row.meta}</Txt>
+        </View>
+        <View style={styles.dots} accessibilityRole="image" accessibilityLabel={t("ar", "habitWeekDotsAria", { done: row.week.completed, expected: row.week.expected })}>
+          {row.dots.map((dot) => <View key={dot.date} style={[styles.dot, styles[`dot_${dot.state}`]]} />)}
+        </View>
+        <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("ar", "habitActions", { title: row.title })} style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}>
+          <Ellipsis size={20} color={colors.muted} />
+        </Pressable>
+      </Row>
+    </View>
+  );
+}
+
+function HabitMenu({ habit, lateDate, onLate, onEdit, onPause, onClose }) {
+  const paused = habit.active === false;
+  const items = [
+    ...(lateDate ? [["late", CalendarCheck2, t("ar", "habitLogYesterday"), () => onLate(lateDate)]] : []),
+    ["edit", Pencil, t("ar", "editHabit"), onEdit],
+    ["pause", paused ? Play : Pause, t("ar", paused ? "activateHabit" : "pauseHabit"), onPause],
+  ];
+  return (
+    <Sheet title={localizeTitle(habit.title, "ar")} onClose={onClose}>
+      <View>
+        {items.map(([key, Icon, label, onPress]) => (
+          <Pressable key={key} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+            <Icon size={18} color={colors.indigo} />
+            <Txt style={styles.flex}>{label}</Txt>
+          </Pressable>
+        ))}
+      </View>
+    </Sheet>
+  );
+}
+
+// Ready-made awrad and habits, one tap each; those already added disappear.
+function HabitLibrary({ habits, onAdd }) {
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState(null);
+  const items = availableLibraryItems(habits);
+  if (!items.length && !notice) return null;
+  const add = async (item) => {
+    setBusy(item.key);
+    setNotice(null);
+    try {
+      await onAdd(habitFromLibrary(item));
+      feedback("success");
+      setNotice({ text: t("ar", "habitLibraryAdded", { title: localizeTitle(item.title, "ar"), anchor: t("ar", `habitAnchor_${item.preferred_anchor}`) }) });
+    } catch {
+      setNotice({ text: t("ar", "habitLibraryError"), error: true });
+    } finally {
+      setBusy("");
+    }
+  };
+  return (
+    <View style={{ gap: 10, alignSelf: "stretch" }}>
+      <Row style={{ gap: 10, alignItems: "flex-start" }}>
+        <View style={styles.libraryIcon}><Sparkles size={18} color={colors.gold} /></View>
+        <View style={[styles.flex, { gap: 2 }]}>
+          <Txt weight={700}>{t("ar", "habitLibraryTitle")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t("ar", "habitLibraryDescription")}</Txt>
+        </View>
+      </Row>
+      {["wird", "habit"].map((group) => {
+        const groupItems = items.filter((item) => item.group === group);
+        if (!groupItems.length) return null;
+        return (
+          <View key={group} style={{ gap: 8 }} accessibilityLabel={t("ar", `habitLibraryGroup_${group}`)}>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", `habitLibraryGroup_${group}`)}</Txt>
+            {groupItems.map((item) => {
+              const Icon = categoryIcon(item.category);
+              return (
+                <Pressable key={item.key} onPress={() => add(item)} disabled={Boolean(busy)} accessibilityRole="button" style={({ pressed }) => [styles.libraryItem, pressed && styles.pressed]}>
+                  {busy === item.key ? <ActivityIndicator size="small" color={colors.indigo} /> : <Icon size={16} color={colors.indigo} />}
+                  <View style={[styles.flex, { gap: 0 }]}>
+                    <Txt weight={600}>{localizeTitle(item.title, "ar")}</Txt>
+                    <Txt size="meta" color={colors.muted}>{`${item.amount} ${unitLabel(item.unit)} · ${t("ar", `habitAnchor_${item.preferred_anchor}`)}`}</Txt>
+                  </View>
+                  <Plus size={16} color={colors.gold} />
+                </Pressable>
+              );
+            })}
+          </View>
+        );
+      })}
+      {notice && (
+        <Row style={{ gap: 6 }}>
+          {!notice.error && <Check size={14} color={colors.green} />}
+          <Txt size="meta" color={notice.error ? colors.coral : colors.green} style={styles.flex} accessibilityLiveRegion="polite">{notice.text}</Txt>
+        </Row>
+      )}
+    </View>
+  );
+}
+
+function Chip({ label, on, onPress, icon = null, style }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && styles.pressed, style]}>
+      {icon}
+      <Txt size="meta" weight={on ? 700 : 600} color={on ? colors.indigo : colors.ink}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+function Label({ children }) {
+  return <Txt size="meta" weight={600}>{children}</Txt>;
+}
+
+// The website's HabitComposer: new or editing. A habit in minutes does not
+// ask the time again; the minimum keeps the habit alive on a hard day.
+function HabitComposer({ habit, onSave, onClose }) {
+  const editing = Boolean(habit);
+  const [form, setForm] = useState(() => habitFormStart(habit));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const set = (changes) => setForm((current) => ({ ...current, ...changes }));
+  const timeIsTarget = form.unit === "minutes";
+  const durations = [...new Set([...HABIT_DURATIONS, Number(form.duration)])].sort((a, b) => a - b);
+  const minimumDurations = [...new Set([...HABIT_MINIMUM_DURATIONS, Number(form.minimumDuration)])].sort((a, b) => a - b);
+  const submit = async () => {
+    const result = habitFormFields(form, { editing });
+    if (result.error) { setError(t("ar", result.error)); return; }
+    setSaving(true);
+    setError("");
+    try {
+      await onSave(result.fields);
+      feedback("success");
+      onClose();
+    } catch {
+      setError(t("ar", "habitSaveError"));
+      setSaving(false);
+    }
+  };
+  return (
+    <Sheet
+      kicker={t("ar", "measurableHabit")}
+      title={t("ar", editing ? "habitEditTitle" : "buildHabitTitle")}
+      onClose={onClose}
+      footer={<Button label={t("ar", editing ? "saveHabitChanges" : "addHabit")} onPress={submit} busy={saving} icon={editing ? <Check size={18} color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />} />}
+    >
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "habitName")}</Label>
+        <Field value={form.title} onChangeText={(title) => set({ title })} placeholder={t("ar", "habitNamePlaceholder")} maxLength={120} autoFocus={!editing} />
+      </View>
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "habitCategory")}</Label>
+        <View style={styles.chips}>
+          {HABIT_CATEGORIES.map((value) => {
+            const Icon = categoryIcon(value);
+            return <Chip key={value} label={t("ar", `habitCategory_${value}`)} on={form.category === value} onPress={() => set({ category: value })} icon={<Icon size={15} color={form.category === value ? colors.indigo : colors.muted} />} />;
+          })}
+        </View>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "habitTarget")}</Label>
+        <Field value={form.amount} onChangeText={(text) => set({ amount: text.replace(/[^0-9.]/g, "").slice(0, 6) })} keyboardType="decimal-pad" style={styles.number} />
+      </View>
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "habitUnit")}</Label>
+        <View style={styles.chips}>
+          {HABIT_UNITS.map((value) => <Chip key={value} label={unitLabel(value)} on={form.unit === value} onPress={() => set({ unit: value })} />)}
+        </View>
+      </View>
+      {!timeIsTarget && (
+        <View style={{ gap: 6 }}>
+          <Label>{t("ar", "habitTimeNeeded")}</Label>
+          <View style={styles.chips}>
+            {durations.map((value) => <Chip key={value} label={t("ar", "minutes", { value })} on={Number(form.duration) === value} onPress={() => set({ duration: value })} />)}
+          </View>
+        </View>
+      )}
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "habitEnergy")}</Label>
+        <Row style={{ gap: 8 }}>
+          {HABIT_ENERGIES.map((value, index) => (
+            <Chip
+              key={value}
+              style={styles.flex}
+              label={t("ar", value)}
+              on={form.energy === value}
+              onPress={() => set({ energy: value })}
+              icon={<Row style={{ gap: 0 }}>{[0, 1, 2].map((item) => <Zap key={item} size={12} color={item <= index ? colors.gold : colors.hairline} />)}</Row>}
+            />
+          ))}
+        </Row>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "habitAnchor")}</Label>
+        <View style={styles.chips}>
+          {HABIT_ANCHORS.map((value) => <Chip key={value} label={t("ar", `habitAnchor_${value}`)} on={form.anchor === value} onPress={() => set({ anchor: value })} />)}
+        </View>
+      </View>
+      <View style={{ gap: 6 }}>
+        <Label>{t("ar", "repeatOn")}</Label>
+        <Row style={{ gap: 4, justifyContent: "space-between" }}>
+          {WEEKDAYS.map((day) => {
+            const on = form.days.includes(day);
+            return (
+              <Pressable key={day} onPress={() => set({ days: toggleWeekday(form.days, day) })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={t("ar", `weekdayLong_${day}`)} style={[styles.day, on && styles.dayOn]}>
+                <Txt weight={700} align="center" color={on ? colors.surface : colors.ink}>{t("ar", `weekday_${day}`)}</Txt>
+              </Pressable>
+            );
+          })}
+        </Row>
+      </View>
+      <View style={styles.minimum}>
+        <Row style={{ gap: 10, alignItems: "flex-start" }}>
+          <Minimize2 size={17} color={colors.gold} />
+          <View style={[styles.flex, { gap: 2 }]}>
+            <Txt weight={700}>{t("ar", "habitMinimumTitle")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t("ar", "habitMinimumDescription")}</Txt>
+          </View>
+        </Row>
+        <View style={{ gap: 6 }}>
+          <Label>{t("ar", "habitMinimumAmount")}</Label>
+          <Field value={form.minimumAmount} onChangeText={(text) => set({ minimumAmount: text.replace(/[^0-9.]/g, "").slice(0, 6) })} keyboardType="decimal-pad" style={styles.number} />
+        </View>
+        {!timeIsTarget && (
+          <View style={{ gap: 6 }}>
+            <Label>{t("ar", "habitMinimumTime")}</Label>
+            <View style={styles.chips}>
+              {minimumDurations.map((value) => <Chip key={value} label={t("ar", "minutes", { value })} on={Number(form.minimumDuration) === value} onPress={() => set({ minimumDuration: value })} />)}
+            </View>
+          </View>
+        )}
+      </View>
+      <Row style={styles.preview}>
+        <Sparkles size={17} color={colors.gold} />
+        <View style={[styles.flex, { gap: 0 }]}>
+          <Txt size="meta" color={colors.muted}>{t("ar", "habitWillAppearAs")}</Txt>
+          <Txt weight={600}>{`${form.title.trim() || t("ar", "habitPreviewFallback")} · ${form.amount || 0} ${unitLabel(form.unit)}`}</Txt>
+        </View>
+      </Row>
+      {!!error && <Txt color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { alignItems: "center", justifyContent: "center" },
+  content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, paddingHorizontal: 12, paddingVertical: 16, ...shadow },
+  empty: { alignItems: "center", gap: 10, paddingHorizontal: 16 },
+  row: { minHeight: 72, paddingVertical: 12, gap: 6, justifyContent: "center" },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+  checkTarget: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  check: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.gold, alignItems: "center", justifyContent: "center" },
+  checkDone: { backgroundColor: colors.gold },
+  checkPartial: { borderStyle: "dashed", backgroundColor: colors.goldSoft },
+  checkIdle: { borderColor: colors.hairline },
+  dots: { flexDirection: "row-reverse", gap: 4, alignItems: "center" },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot_done: { backgroundColor: colors.gold },
+  dot_partial: { backgroundColor: "#e6c98c" },
+  dot_today: { borderWidth: 1.5, borderColor: colors.gold },
+  dot_missed: { borderWidth: 1.5, borderColor: "rgba(165,84,96,0.45)" },
+  dot_rest: { width: 4, height: 4, borderRadius: 2, marginHorizontal: 2, backgroundColor: colors.hairline },
+  menuButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.control },
+  pressed: { opacity: 0.7 },
+  option: { minHeight: 56, flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: radius.control },
+  libraryIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.goldSoft, alignItems: "center", justifyContent: "center" },
+  libraryItem: { minHeight: 56, flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
+  chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
+  chip: { minHeight: 48, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
+  chipOn: { borderColor: colors.indigo, backgroundColor: colors.indigoSoft },
+  number: { maxWidth: 160 },
+  day: { width: 44, height: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
+  dayOn: { backgroundColor: colors.indigo, borderColor: colors.indigo },
+  minimum: { gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: colors.goldSoft },
+  preview: { gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
+});

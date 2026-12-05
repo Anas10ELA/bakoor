@@ -3,7 +3,7 @@ import "./src/fonts";
 import { StatusBar } from "expo-status-bar";
 import { AppState, Image, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { CalendarDays, Focus, UserRound } from "./src/icons";
+import { CalendarDays, Focus, Repeat2, UserRound } from "./src/icons";
 import { getLocalDate, getTomorrowDate } from "@/lib/dayPath";
 import { t } from "@/lib/i18n";
 import { prayerRequest } from "@/lib/liveDay";
@@ -22,6 +22,7 @@ import NowScreen from "./src/NowScreen";
 import FocusScreen from "./src/FocusScreen";
 import { useFocus } from "./src/useFocus";
 import WeekStrip from "./src/WeekStrip";
+import HabitsScreen from "./src/HabitsScreen";
 import AccountScreen from "./src/AccountScreen";
 import SleepScreen from "./src/SleepScreen";
 import { colors } from "./src/theme";
@@ -64,6 +65,7 @@ function Root() {
 const TABS = [
   { key: "now", label: t("ar", "navNow"), Icon: Focus },
   { key: "day", label: t("ar", "navDayShort"), Icon: CalendarDays },
+  { key: "habits", label: t("ar", "navHabitsShort"), Icon: Repeat2 },
   { key: "account", label: t("ar", "navAccount"), Icon: UserRound },
 ];
 
@@ -180,6 +182,7 @@ function Signed({ user, insets, onSignOut }) {
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}
+        {tab === "habits" && <HabitsScreen user={user} today={today} todayDay={todayDay} bottomInset={barHeight} />}
         {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">

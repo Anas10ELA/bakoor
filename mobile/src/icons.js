@@ -50,6 +50,8 @@ export { default as MoonStar } from "lucide-react-native/icons/moon-star";
 export { default as NotebookPen } from "lucide-react-native/icons/notebook-pen";
 export { default as Paintbrush } from "lucide-react-native/icons/paintbrush";
 export { default as Pause } from "lucide-react-native/icons/pause";
+export { default as Pencil } from "lucide-react-native/icons/pencil";
+export { default as Activity } from "lucide-react-native/icons/activity";
 export { default as Phone } from "lucide-react-native/icons/phone";
 export { default as Pill } from "lucide-react-native/icons/pill";
 export { default as Plane } from "lucide-react-native/icons/plane";

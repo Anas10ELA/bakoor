@@ -122,6 +122,21 @@ export async function syncDay(user, snapshot, date, data) {
   }
 }
 
+// The habits tab (letter M): the habits and the week's results.
+export async function habitWeek(dates) {
+  const [habits, logs] = await Promise.all([
+    listRecords("Habit", [Query.orderAsc("$createdAt")]),
+    listRecords("HabitLog", [Query.equal("log_date", dates)]),
+  ]);
+  return { habits, logs };
+}
+
+// A result logged outside the day's plan: one HabitLog per habit and day.
+export async function saveHabitLog(user, payload) {
+  const [existing] = await listRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
+  return existing ? updateRecord("HabitLog", existing.id, payload) : createRecord("HabitLog", user, payload);
+}
+
 export async function deleteRecord(entity, id) {
   await tables.deleteRow({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), rowId: id });
 }
