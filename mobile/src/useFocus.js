@@ -60,7 +60,7 @@ export function useFocus(user, day) {
     active, recovery, error,
     canResume: canResumeFocus(recovery, saved, day.today),
     // Only on today's approved, saved day.
-    canStart: Boolean(day.head) && day.date === day.today && !day.saving,
+    canStart: Boolean(day.head) && day.date === day.today && !day.saving && !day.conflicts.length,
     start(block) {
       if (!day.head || day.date !== day.today) return;
       try {

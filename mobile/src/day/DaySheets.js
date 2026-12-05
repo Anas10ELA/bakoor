@@ -1,0 +1,206 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { minutesToTime } from "@/lib/dayPath";
+import { conflictVersions, estimateAccuracy, rescueStats } from "@/lib/dayEdit";
+import { t } from "@/lib/i18n";
+import { BriefcaseBusiness, Check, ChevronDown, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, ShieldCheck, TriangleAlert } from "../icons";
+import Sheet from "../Sheet";
+import { colors, radius } from "../theme";
+import { Button, Num, Row, Txt } from "../ui";
+import { formatDuration } from "./format";
+import { Bolts } from "./Setup";
+
+const ENERGY = ["low", "medium", "high"];
+
+// The live day's one «…» button (DESIGN.md, Live day screen).
+export function DayMenuButton({ onPress }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t("ar", "dayActions")} style={styles.menuButton}>
+      <Ellipsis size={22} color={colors.ink} />
+    </Pressable>
+  );
+}
+
+// «خيارات اليوم» (the website's DayActionsMenu): edit the path, rescue the
+// rest of the day, and how close the recorded times came to the plan.
+// «مراجعة يومي» joins with the day's review (G).
+export function DayMenu({ day, onClose, onEdit, onRescue }) {
+  const estimate = estimateAccuracy(day.schedule, day.snapshot?.actual_by_block || {});
+  const items = [
+    { key: "edit", Icon: GripVertical, label: t("ar", "editDayPath"), onPress: onEdit },
+    { key: "rescue", Icon: LifeBuoy, label: t("ar", "rescueDay"), onPress: onRescue },
+  ];
+  return (
+    <Sheet title={t("ar", "dayActions")} onClose={onClose}>
+      {items.map(({ key, Icon, label, onPress }) => (
+        <Pressable key={key} onPress={() => { onClose(); onPress(); }} accessibilityRole="button" style={({ pressed }) => [styles.menuItem, pressed && { opacity: 0.7 }]}>
+          <Icon size={20} color={colors.indigo} />
+          <Txt weight={600} style={styles.flex}>{label}</Txt>
+        </Pressable>
+      ))}
+      {estimate && (
+        <Row style={styles.note}>
+          <Gauge size={15} color={colors.muted} />
+          <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "estimateAccuracyDescription", { value: estimate.value, count: estimate.count })}</Txt>
+        </Row>
+      )}
+    </Sheet>
+  );
+}
+
+// «أنقذ بقية يومي» (the website's RescueDayDialog): the energy now, the
+// minimum version, what moves and what stays, then one primary button.
+export function RescueSheet({ day, onClose }) {
+  const [energy, setEnergy] = useState(day.snapshot?.energy || "medium");
+  const [useMinimum, setUseMinimum] = useState(energy === "low");
+  const [busy, setBusy] = useState(false);
+  const stats = rescueStats(day.schedule, day.completedIds);
+  const apply = async () => {
+    setBusy(true);
+    const record = await day.rescue({ energy, useMinimum });
+    setBusy(false);
+    if (record) onClose();
+  };
+  return (
+    <Sheet
+      kicker={t("ar", "rescueDayKicker")}
+      title={t("ar", "rescueDayTitle")}
+      lead={t("ar", "rescueDayDescription")}
+      onClose={onClose}
+      footer={(
+        <Row style={styles.principle}>
+          <Lightbulb size={15} color={colors.goldText} />
+          <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "rescueDayPrinciple")}</Txt>
+        </Row>
+      )}
+    >
+      <Txt weight={600} style={styles.small14}>{t("ar", "currentEnergyNow")}</Txt>
+      <Row style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "currentEnergyNow")}>
+        {ENERGY.map((value) => {
+          const on = energy === value;
+          return (
+            <Pressable
+              key={value}
+              onPress={() => { setEnergy(value); if (value === "low") setUseMinimum(true); }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              style={[styles.segmentItem, on && styles.segmentOn]}
+            >
+              <Bolts value={value} />
+              <Txt size="meta" weight={600} color={on ? colors.ink : colors.muted}>{t("ar", value)}</Txt>
+            </Pressable>
+          );
+        })}
+      </Row>
+
+      <Pressable onPress={() => setUseMinimum((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: useMinimum }} style={[styles.toggleRow, useMinimum && styles.toggleRowOn]}>
+        <View style={[styles.flex, { gap: 2 }]}>
+          <Row style={{ gap: 6 }}>
+            <Minimize2 size={16} color={colors.indigo} />
+            <Txt weight={600} style={styles.small14}>{t("ar", "useMinimumPlan")}</Txt>
+          </Row>
+          <Txt size="meta" color={colors.muted}>{t("ar", "useMinimumPlanDescription")}</Txt>
+        </View>
+        <View style={[styles.track, useMinimum && styles.trackOn]}>
+          <View style={[styles.knob, useMinimum && styles.knobOn]} />
+        </View>
+      </Pressable>
+
+      <Row style={{ gap: 8 }}>
+        <Row style={[styles.stat, styles.flex]}>
+          <BriefcaseBusiness size={15} color={colors.muted} />
+          <Txt size="meta" weight={600}>{t("ar", "remainingTasks", { value: stats.remainingTasks })}</Txt>
+        </Row>
+        <Row style={[styles.stat, styles.flex]}>
+          <ShieldCheck size={15} color={colors.green} />
+          <Txt size="meta" weight={600}>{t("ar", "protectedAnchors", { value: stats.protectedAnchors })}</Txt>
+        </Row>
+      </Row>
+
+      <Button label={t("ar", "rebuildRemainingDay")} onPress={apply} busy={busy} disabled={!stats.remainingTasks} icon={<LifeBuoy size={18} color={colors.dawnInk} />} />
+    </Sheet>
+  );
+}
+
+// «تم تحديث المسار» after a rescue: the time it saved, and what did not fit.
+export function RescueSummary({ summary }) {
+  if (!summary) return null;
+  const left = summary.unscheduled?.length || 0;
+  return (
+    <Row style={styles.summary} accessibilityLabel={t("ar", "rescueSummaryTitle")}>
+      <LifeBuoy size={19} color={colors.indigo} />
+      <View style={[styles.flex, { gap: 2 }]}>
+        <Txt weight={700} style={styles.small14}>{t("ar", "rescueSummaryTitle")}</Txt>
+        <Txt size="meta" color={colors.muted}>{t("ar", "rescueSummaryDescription", { saved: formatDuration(summary.savedMinutes || 0) })}</Txt>
+        {left > 0 && <Txt size="meta" weight={600} color={colors.coral}>{t("ar", "rescueUnscheduled", { value: left })}</Txt>}
+      </View>
+    </Row>
+  );
+}
+
+// Two versions of the same day (DayMemoryStatus): nothing was overwritten;
+// each version shows its progress and path, and the person picks one.
+export function ConflictCard({ day }) {
+  const versions = conflictVersions(day.conflicts);
+  const [open, setOpen] = useState("");
+  return (
+    <View style={styles.conflict} accessibilityRole="alert">
+      <Row style={{ gap: 12, alignItems: "flex-start" }}>
+        <TriangleAlert size={20} color={colors.coral} />
+        <View style={[styles.flex, { gap: 4 }]}>
+          <Txt weight={700}>{t("ar", "memoryConflict")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t("ar", "memoryConflictBody")}</Txt>
+        </View>
+      </Row>
+      {versions.map((version) => {
+        const expanded = open === version.id;
+        return (
+          <View key={version.id} style={styles.version}>
+            <Txt weight={700} style={styles.small14}>{t("ar", "memoryVersion", { value: version.revision })}</Txt>
+            <Txt size="meta" color={colors.muted}>{t("ar", "memoryProgress", { done: version.done, total: version.total })}</Txt>
+            <Pressable onPress={() => setOpen(expanded ? "" : version.id)} accessibilityRole="button" accessibilityState={{ expanded }} style={styles.previewHead}>
+              <Txt size="meta" weight={600} color={colors.indigo} style={styles.flex}>{t("ar", "memoryPreview")}</Txt>
+              <ChevronDown size={16} color={colors.muted} style={expanded && { transform: [{ rotate: "180deg" }] }} />
+            </Pressable>
+            {expanded && (
+              <View style={{ gap: 4 }}>
+                {version.rows.map((row) => (
+                  <Row key={row.id} style={{ gap: 8 }}>
+                    <Num size="meta" color={colors.muted} style={styles.rowTime}>{minutesToTime(row.start % 1440)}</Num>
+                    <Txt size="meta" style={styles.flex} numberOfLines={1}>{row.title}</Txt>
+                    {row.done && <Check size={14} color={colors.green} />}
+                  </Row>
+                ))}
+              </View>
+            )}
+            <Button kind="secondary" label={t("ar", "memoryUseVersion")} onPress={() => day.resolve(version.record)} disabled={day.saving} icon={<Check size={16} color={colors.indigo} />} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  small14: { fontSize: 14, lineHeight: 22 },
+  menuButton: { width: 48, height: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
+  menuItem: { flexDirection: "row-reverse", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.canvas },
+  note: { gap: 8, paddingTop: 4, alignItems: "flex-start" },
+  principle: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+  segment: { padding: 4, gap: 4, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
+  segmentItem: { flex: 1, minHeight: 56, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 2 },
+  segmentOn: { backgroundColor: colors.surface },
+  toggleRow: { flexDirection: "row-reverse", alignItems: "center", gap: 12, minHeight: 64, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline },
+  toggleRowOn: { borderColor: colors.indigo, backgroundColor: colors.indigoSoft },
+  track: { width: 44, height: 24, borderRadius: 12, backgroundColor: colors.hairline, padding: 2, flexDirection: "row-reverse" },
+  trackOn: { backgroundColor: colors.indigo, flexDirection: "row" },
+  knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surface },
+  knobOn: {},
+  stat: { gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.canvas },
+  summary: { gap: 12, padding: 12, borderRadius: radius.card, backgroundColor: colors.indigoSoft, alignItems: "flex-start" },
+  conflict: { gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.coral },
+  version: { gap: 6, padding: 12, borderRadius: radius.control, backgroundColor: colors.canvas },
+  previewHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 48 },
+  rowTime: { width: 44 },
+});

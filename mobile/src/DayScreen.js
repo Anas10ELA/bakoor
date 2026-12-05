@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { ArrowRight, Check, CheckCircle2, Plus, RotateCcw } from "./icons";
+import { ArrowRight, Check, CheckCircle2, GripVertical, Plus, RotateCcw } from "./icons";
 import { t } from "@/lib/i18n";
 import { minuteOnPlanDate, timeToMinutes, dayEndMinutes } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
 import { activeBlock, dayRisk, offerGap, shrinkSpentGaps, timelineGaps } from "@/lib/liveDay";
+import { moveBounds } from "@/lib/dayEdit";
 import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
 import PlanOptions from "./day/PlanOptions";
 import CheckInSheets from "./day/CheckInSheets";
+import { ConflictCard, DayMenu, DayMenuButton, RescueSheet, RescueSummary } from "./day/DaySheets";
 import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
@@ -41,7 +43,10 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
   const scroll = useRef(null);
   const scrolled = useRef(false);
   const [openGap, setOpenGap] = useState(null);
-  const { schedule, completedIds, head, proposal } = day;
+  // The «…» menu and «أنقذ بقية يومي»; while a task is lifted the day does not scroll.
+  const [sheet, setSheet] = useState(null);
+  const [dragging, setDragging] = useState(false);
+  const { schedule, completedIds, head, proposal, editing } = day;
   const approved = Boolean(head);
   const startMinutes = timeToMinutes(day.dayStart);
   const endMinutes = dayEndMinutes(startMinutes, day.dayEnd);
@@ -51,6 +56,14 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
   const active = approved ? activeBlock(schedule, completedIds, nowMinute) : { block: null, current: false };
   const nextGap = gaps.map((gap) => offerGap(gap, nowMinute)).find(Boolean) || null;
   const done = schedule.filter((block) => completedIds.has(block.id)).length;
+  const locked = day.conflicts.length > 0;
+  const edit = useMemo(() => (editing ? {
+    // On today a task is not moved before now (the website's planFrom).
+    boundsFor: (block) => moveBounds(block, { dayStart: startMinutes, dayEnd: endMinutes, planFrom: day.date === day.today ? nowMinute : null }),
+    onMove: day.moveInDraft,
+    onReject: (key) => day.showMessage(t("ar", key)),
+    onDragging: setDragging,
+  } : null), [editing, startMinutes, endMinutes, day.date, day.today, Math.floor(nowMinute / 5), day.moveInDraft]);
 
   if (!day.ready) {
     return (
@@ -103,7 +116,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
   return (
     <View style={styles.flex}>
-      <ScrollView key="path" ref={scroll} contentContainerStyle={[styles.content, { paddingBottom: bottomInset + (approved ? 96 : 176) }]}>
+      <ScrollView key="path" ref={scroll} scrollEnabled={!dragging} contentContainerStyle={[styles.content, { paddingBottom: bottomInset + (approved && !editing ? 96 : 176) }]}>
         {header}
         {!approved && <Stepper step={2} />}
         {!approved ? (
@@ -117,9 +130,23 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
             </View>
           </Row>
         ) : null}
+        {locked && <ConflictCard day={day} />}
         <View style={styles.header}>
-          {approved && <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>}
-          {approved && <Txt size="title" weight={700}>{day.date === day.today ? "يومك أمامك الآن" : "خطة الغد"}</Txt>}
+          {approved && (
+            <Row style={{ gap: 8, alignItems: "flex-start" }}>
+              <View style={styles.flex}>
+                <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>
+                <Txt size="title" weight={700}>{editing ? t("ar", "editDayPath") : day.date === day.today ? "يومك أمامك الآن" : "خطة الغد"}</Txt>
+              </View>
+              {!editing && !locked && <DayMenuButton onPress={() => setSheet("menu")} />}
+            </Row>
+          )}
+          {editing && (
+            <Row style={styles.editHint}>
+              <GripVertical size={17} color={colors.indigo} />
+              <Txt size="meta" color={colors.ink} style={styles.flex}>{t("ar", "editHint")}</Txt>
+            </Row>
+          )}
           {!approved && (
             <Txt size="meta" color={colors.muted}>
               {tasksPlaced.length ? `${tasksPlaced.length} من مهامك وعاداتك حول الصلوات · ${formatDuration(tasksPlaced.reduce((sum, block) => sum + block.duration, 0))}` : "لا مهام لليوم بعد. اضغط على أي فراغ لتضيف ما ستفعله."}
@@ -134,6 +161,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         </View>
 
         {!approved && <PlanOptions day={day} />}
+        {approved && !editing && <RescueSummary summary={day.snapshot?.rescue_summary} />}
 
         <View style={styles.ribbon}>
           {approved && (
@@ -171,11 +199,12 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
           completedIds={completedIds}
           nowMinute={nowMinute}
           active={active}
-          interactive={approved}
+          interactive={approved && !locked}
+          edit={edit}
           onToggle={(block) => day.toggle(block, nowMinute)}
           onRecover={day.openRecovery}
           onFocus={focus?.canStart ? focus.start : null}
-          onOpenGap={setOpenGap}
+          onOpenGap={locked ? null : setOpenGap}
           onLayoutActive={(top) => {
             if (scrolled.current) return;
             scrolled.current = true;
@@ -184,8 +213,13 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         />
       </ScrollView>
 
-      {approved ? (
-        nextGap && (
+      {editing ? (
+        <View style={[styles.approveBar, { paddingBottom: bottomInset + 12 }]}>
+          <Button label={t("ar", "approvePath")} onPress={day.saveEdit} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+          <Button kind="secondary" label={t("ar", "cancelEditing")} onPress={day.cancelEdit} disabled={day.saving} />
+        </View>
+      ) : approved ? (
+        nextGap && !locked && (
           <Pressable accessibilityRole="button" accessibilityLabel="أضف إلى يومك" onPress={() => setOpenGap(nextGap)} style={[styles.fab, { bottom: bottomInset + 16 }]}>
             <Plus size={24} color={colors.dawnInk} />
           </Pressable>
@@ -199,7 +233,9 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
       {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
       <CheckInSheets day={day} />
-      {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved ? 88 : 136)} />}
+      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} />}
+      {sheet === "rescue" && <RescueSheet day={day} onClose={() => setSheet(null)} />}
+      {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved && !editing ? 88 : 136)} />}
     </View>
   );
 }
@@ -245,7 +281,7 @@ export function Toast({ message, onClose, bottom }) {
     <View style={[styles.toast, { bottom }]} accessibilityLiveRegion="polite">
       <Txt color={message.error ? "#ffd7dc" : colors.surface} style={styles.flex}>{message.text}</Txt>
       {message.undo && (
-        <Pressable onPress={() => { message.undo(); onClose(); }} hitSlop={8} accessibilityRole="button" style={styles.undo}>
+        <Pressable onPress={() => { onClose(); message.undo(); }} hitSlop={8} accessibilityRole="button" style={styles.undo}>
           <Txt weight={700} color={colors.dawnAction}>تراجع</Txt>
         </Pressable>
       )}
@@ -263,6 +299,7 @@ const styles = StyleSheet.create({
   stepDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
   stepDotOn: { backgroundColor: colors.dawnAction, borderColor: colors.dawnAction },
   pathHead: { gap: 12 },
+  editHint: { gap: 8, padding: 12, marginTop: 8, borderRadius: radius.control, backgroundColor: colors.indigoSoft, alignItems: "flex-start" },
   pathTitle: { fontSize: 22, lineHeight: 32 },
   iconButton: { width: 44, height: 44, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
   ribbon: { backgroundColor: colors.surface, borderRadius: radius.card, paddingVertical: 8, paddingHorizontal: 16, gap: 6, ...shadow },

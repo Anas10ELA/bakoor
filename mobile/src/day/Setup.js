@@ -331,7 +331,7 @@ function Chip({ label, icon = null, on = false, invalid = false, onPress }) {
   );
 }
 
-function Bolts({ value, size = 15 }) {
+export function Bolts({ value, size = 15 }) {
   const count = { low: 1, medium: 2, high: 3 }[value] || 2;
   return (
     <Row style={{ gap: 0 }} accessible accessibilityLabel={`${t("ar", "requiredEnergy")} ${t("ar", value)}`}>

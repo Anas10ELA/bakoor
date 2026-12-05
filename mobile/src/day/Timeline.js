@@ -1,11 +1,12 @@
-import { memo, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { memo, useMemo, useRef, useState } from "react";
+import { PanResponder, Pressable, StyleSheet, View } from "react-native";
 import {
   BedDouble, BookOpen, BriefcaseBusiness, CalendarCheck2, Car, Check, ChefHat, CircleDollarSign, ClipboardList,
-  Dumbbell, Focus, GraduationCap, HeartHandshake, HeartPulse, Home, Laptop, Mail, MoonStar, NotebookPen, Paintbrush,
+  ChevronDown, ChevronUp, Dumbbell, Focus, GraduationCap, GripVertical, HeartHandshake, HeartPulse, Home, Laptop, Mail, MoonStar, NotebookPen, Paintbrush,
   Phone, Pill, Plane, Plus, RotateCcw, ShoppingCart, ShowerHead, Sparkles, Users, Utensils, WashingMachine,
 } from "../icons";
 import { minutesToTime } from "@/lib/dayPath";
+import { planMove, stepMove } from "@/lib/moveTask";
 import { freeDurationText } from "@/lib/dayGaps";
 import { COMPACT_ROW_HEIGHT, ROW_GUTTER, capsuleHeight, createElasticScale, isCompactBlock } from "@/lib/timelineScale";
 import { taskTone } from "@/lib/taskIcons";
@@ -48,12 +49,47 @@ const capsuleRow = (block) => capsuleHeight(block.end - block.start);
 // The live day (or the proposal): prayers as slim rows, tasks as capsules,
 // free time as pills, each in its own slot with an 8 gutter (DESIGN.md,
 // Layout). `interactive` is false on the proposal: nothing to tick yet.
-export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedIds, nowMinute, active, interactive, onToggle, onRecover, onFocus, onOpenGap, onLayoutActive }) {
+// `edit` ({ boundsFor, onMove, onReject, onDragging }): the path is being
+// edited; a long press lifts a task and the website's move rules
+// (lib/moveTask.js) place it and make room; prayers never move.
+export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedIds, nowMinute, active, interactive, onToggle, onRecover, onFocus, onOpenGap, onLayoutActive, edit = null }) {
   const [measured, setMeasured] = useState({});
+  // While editing, the free-time pills step aside (the website hides them).
+  const shownGaps = edit ? [] : gaps;
   const layout = useMemo(() => createElasticScale(schedule, dayStart, dayEnd, 1.22, { gaps, compact: compactRow, measured, capsule: capsuleRow }), [schedule, dayStart, dayEnd, gaps, measured]);
   const markers = visibleHourMarkers(dayStart, dayEnd, gaps);
   const grow = (id, needed) => setMeasured((current) => ((current[id] || 0) >= needed ? current : { ...current, [id]: needed }));
   const showNow = nowMinute >= dayStart && nowMinute <= dayEnd;
+
+  // The task being moved: where the finger is, and where everything would go.
+  const [drag, setDrag] = useState(null);
+  const preview = useMemo(() => {
+    if (!drag || !edit) return null;
+    const block = schedule.find((item) => item.id === drag.id);
+    return block ? planMove(schedule, block.id, drag.wished, edit.boundsFor(block)) : null;
+  }, [drag, schedule, edit]);
+  const previewStarts = useMemo(() => new Map((preview?.schedule || []).map((item) => [item.id, item.start])), [preview]);
+  const topFor = (block) => layout.yForMinute(previewStarts.get(block.id) ?? block.start) + ROW_GUTTER / 2;
+  const roomFor = (block) => Math.max(isCompactBlock(block) ? 16 : 40, layout.yForMinute(block.end) - layout.yForMinute(block.start) - ROW_GUTTER);
+  const wishedAt = (block, dy) => layout.minuteAtY(layout.yForMinute(block.start) + dy);
+  const dragHandlers = edit ? {
+    lift: (block) => { setDrag({ id: block.id, dy: 0, wished: block.start }); edit.onDragging(true); },
+    move: (block, dy) => setDrag((current) => (current ? { ...current, dy, wished: Math.round(wishedAt(block, dy) / 5) * 5 } : current)),
+    drop: (block, dy) => {
+      setDrag(null);
+      edit.onDragging(false);
+      const plan = planMove(schedule, block.id, Math.round(wishedAt(block, dy) / 5) * 5, edit.boundsFor(block));
+      if (!plan.fits) { edit.onReject("moveNoRoom"); return; }
+      if (!plan.unchanged) edit.onMove(plan, block);
+    },
+    cancel: () => { setDrag(null); edit.onDragging(false); },
+    // Screen readers: «أبكر» / «أخّر» by 15 minutes (the website's arrow keys).
+    step: (block, step) => {
+      const plan = stepMove(schedule, block.id, step, edit.boundsFor(block));
+      if (plan) edit.onMove(plan, block);
+      else edit.onReject("noSpace");
+    },
+  } : null;
 
   return (
     <View style={{ height: layout.height }}>
@@ -63,15 +99,22 @@ export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedId
           <View style={styles.hourLine} />
         </View>
       ))}
+      {preview && (
+        <View pointerEvents="none" style={[styles.landing, { top: layout.yForMinute(preview.start) + ROW_GUTTER / 2, height: roomFor(schedule.find((item) => item.id === drag.id)) }, !preview.fits && styles.landingNoRoom]}>
+          <Num size="meta" weight={700} color={preview.fits ? colors.goldText : colors.coral}>{minutesToTime(preview.start % 1440)}</Num>
+        </View>
+      )}
       {schedule.map((block) => {
-        const top = layout.yForMinute(block.start) + ROW_GUTTER / 2;
-        const room = Math.max(isCompactBlock(block) ? 16 : 40, layout.yForMinute(block.end) - layout.yForMinute(block.start) - ROW_GUTTER);
-        const props = { block, top, room, done: completedIds.has(block.id), state: active.block?.id === block.id ? (active.current ? "الآن" : "التالي") : null, interactive, onToggle, onRecover, onFocus };
+        const dragged = drag?.id === block.id;
+        const top = dragged ? layout.yForMinute(block.start) + ROW_GUTTER / 2 + drag.dy : topFor(block);
+        const room = roomFor(block);
+        const pushed = Boolean(preview) && !dragged && previewStarts.get(block.id) !== block.start;
+        const props = { block, top, room, done: completedIds.has(block.id), state: !edit && active.block?.id === block.id ? (active.current ? "الآن" : "التالي") : null, interactive: interactive && !edit, onToggle, onRecover, onFocus };
         return isCompactBlock(block)
           ? <PrayerRow key={block.id} {...props} onLayoutActive={props.state ? onLayoutActive : null} />
-          : <Capsule key={block.id} {...props} onGrow={grow} onLayoutActive={props.state ? onLayoutActive : null} />;
+          : <Capsule key={block.id} {...props} onGrow={grow} onLayoutActive={props.state ? onLayoutActive : null} drag={dragHandlers && !block.locked ? dragHandlers : null} lifted={dragged} pushed={pushed} />;
       })}
-      {gaps.map((gap) => (
+      {shownGaps.map((gap) => (
         <GapPill key={`gap-${gap.start}`} gap={gap} usable={onOpenGap ? offerGap(gap, nowMinute) : null} top={layout.yForMinute(gap.start) + ROW_GUTTER / 2} height={layout.yForMinute(gap.end) - layout.yForMinute(gap.start)} onOpen={onOpenGap} />
       ))}
       {showNow && (
@@ -107,11 +150,52 @@ const PrayerRow = memo(function PrayerRow({ block, top, room, done, state, inter
   );
 });
 
+// Moving a card (DESIGN.md, Moving a task): a swipe scrolls; a 220ms long
+// press lifts the card and it follows the finger until it is let go.
+// A plain tap (no lift, no swipe) calls `onTap`: the step buttons, so a
+// move never needs the gesture.
+function useLongPressDrag(block, drag, onTap) {
+  const latest = useRef({ block, drag, onTap });
+  latest.current = { block, drag, onTap };
+  const state = useRef({ lifted: false, timer: null });
+  const enabled = Boolean(drag);
+  return useMemo(() => {
+    if (!enabled) return {};
+    const reset = () => { clearTimeout(state.current.timer); state.current.lifted = false; };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => state.current.lifted,
+      onPanResponderGrant: () => {
+        reset();
+        state.current.timer = setTimeout(() => { state.current.lifted = true; latest.current.drag?.lift(latest.current.block); }, 220);
+      },
+      onPanResponderMove: (_, gesture) => {
+        if (state.current.lifted) latest.current.drag?.move(latest.current.block, gesture.dy);
+        else if (Math.abs(gesture.dy) > 8 || Math.abs(gesture.dx) > 8) clearTimeout(state.current.timer);
+      },
+      onPanResponderTerminationRequest: () => !state.current.lifted,
+      onPanResponderRelease: (_, gesture) => {
+        const lifted = state.current.lifted;
+        reset();
+        if (lifted) latest.current.drag?.drop(latest.current.block, gesture.dy);
+        else if (Math.abs(gesture.dy) < 8 && Math.abs(gesture.dx) < 8) latest.current.onTap?.();
+      },
+      onPanResponderTerminate: () => {
+        const lifted = state.current.lifted;
+        reset();
+        if (lifted) latest.current.drag?.cancel();
+      },
+    }).panHandlers;
+  }, [enabled]);
+}
+
 // A task, habit or booked time as a capsule: icon, title (two lines at
 // most), time range and length, check. Its room grows to fit its content.
-const Capsule = memo(function Capsule({ block, top, room, done, state, interactive, onToggle, onRecover, onFocus, onGrow, onLayoutActive }) {
+const Capsule = memo(function Capsule({ block, top, room, done, state, interactive, onToggle, onRecover, onFocus, onGrow, onLayoutActive, drag = null, lifted = false, pushed = false }) {
   const [color, soft] = tones[taskTone(block.icon, block.kind)] || tones.rest;
   const Icon = icons[block.icon] || ClipboardList;
+  const [steps, setSteps] = useState(false);
+  const handlers = useLongPressDrag(block, drag, () => setSteps((value) => !value));
   // Focus and «تعذر تنفيذها» sit under the time, so the title keeps its width.
   const canFocus = interactive && onFocus && ["task", "fixed"].includes(block.kind) && !done;
   const canRecover = interactive && onRecover && block.kind === "task" && !block.sourceHabitId && !done;
@@ -122,7 +206,10 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
         if (height > room + 1) onGrow(block.id, height);
         onLayoutActive?.(top);
       }}
-      style={[styles.card, { top, minHeight: room, backgroundColor: done ? colors.surface : soft }, state && { borderColor: color, borderWidth: 1.5 }, done && styles.doneCard]}
+      {...handlers}
+      accessibilityActions={drag ? [{ name: "decrement", label: t("ar", "moveEarlier") }, { name: "increment", label: t("ar", "moveLater") }] : undefined}
+      onAccessibilityAction={drag ? (event) => drag.step(block, event.nativeEvent.actionName === "increment" ? 15 : -15) : undefined}
+      style={[styles.card, { top, minHeight: room, backgroundColor: done ? colors.surface : soft }, state && { borderColor: color, borderWidth: 1.5 }, done && styles.doneCard, drag && styles.noSelect, pushed && styles.pushed, lifted && styles.lifted]}
     >
       <View style={[styles.icon, { backgroundColor: colors.surface }]}>
         <Icon size={20} color={done ? colors.muted : color} />
@@ -133,6 +220,16 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
         <Txt size="meta" color={colors.muted}>
           <Num size="meta" color={colors.muted}>{minutesToTime(block.start % 1440)} – {minutesToTime(block.end % 1440)}</Num>{` · ${formatDuration(block.duration)}`}
         </Txt>
+        {drag && steps && (
+          <View style={styles.actions}>
+            {[[-15, "moveEarlier", ChevronUp], [15, "moveLater", ChevronDown]].map(([step, key, StepIcon]) => (
+              <Pressable key={key} onPress={() => drag.step(block, step)} accessibilityRole="button" accessibilityLabel={`${t("ar", key)}: ${block.title}`} style={styles.stepAction}>
+                <StepIcon size={18} color={colors.indigo} />
+                <Txt size="meta" weight={600} color={colors.indigo}>{t("ar", key)}</Txt>
+              </Pressable>
+            ))}
+          </View>
+        )}
         {(canFocus || canRecover) && (
           <View style={styles.actions}>
             {canFocus && (
@@ -149,6 +246,7 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
         )}
       </View>
       {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? "إعادة فتح" : "تم"}: ${block.title}`} />}
+      {drag && <View style={styles.checkHit} accessibilityElementsHidden importantForAccessibility="no"><GripVertical size={20} color={colors.muted} /></View>}
     </View>
   );
 });
@@ -194,6 +292,12 @@ const styles = StyleSheet.create({
   action: { width: 36, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.7)" },
   card: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, ...shadow },
   doneCard: { opacity: 0.7 },
+  lifted: { zIndex: 10, transform: [{ scale: 1.02 }], borderWidth: 1.5, borderColor: colors.gold, shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  pushed: { borderWidth: 1, borderColor: colors.gold },
+  noSelect: { userSelect: "none" },
+  stepAction: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: radius.control, backgroundColor: "rgba(255,255,255,0.8)" },
+  landing: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: "#fffaf0", alignItems: "flex-start", justifyContent: "center", paddingHorizontal: 16 },
+  landingNoRoom: { borderColor: colors.coral, backgroundColor: colors.coralSoft },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   checkHit: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   check: { borderRadius: 999, borderWidth: 2, borderColor: colors.indigo, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },

@@ -9,6 +9,7 @@ import { ArrowLeft, CalendarDays, Check, Moon, Play, Plus, RotateCcw, Sun, Sunse
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
 import CheckInSheets from "./day/CheckInSheets";
+import { ConflictCard } from "./day/DaySheets";
 import { FocusRecovery } from "./FocusScreen";
 import Reservoir from "./Reservoir";
 import { colors } from "./theme";
@@ -56,6 +57,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
   return (
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
+        {day.conflicts.length > 0 && <ConflictCard day={day} />}
         {focus && <FocusRecovery focus={focus} />}
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}

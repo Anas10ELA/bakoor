@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildDayPathVariants, buildHabitTasks, recommendPlanVariant, buildProfileTimeBlocks, getLocalDate, minutesToTime, planningNotBefore, reservationBlock } from "@/lib/dayPath";
+import { buildDayPathVariants, buildHabitTasks, recommendPlanVariant, buildProfileTimeBlocks, dayEndMinutes, getLocalDate, minuteOnPlanDate, minutesToTime, planningNotBefore, rescueRemainingDay, reservationBlock, timeToMinutes } from "@/lib/dayPath";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { buildPlanSnapshot } from "@/lib/dayMemory";
 import { linkedBookingFields } from "@/lib/planOptions";
+import { moveMessage, resolveRevision } from "@/lib/dayEdit";
 import { donePrayers, recordPrayerDay } from "@/lib/weekStrip";
 import { applyHabitResult, completionQuestion, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
@@ -25,7 +26,12 @@ export function useDay(user, date) {
   const today = getLocalDate();
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(false);
-  const [head, setHead] = useState(undefined);
+  // The day's heads: one normally; two or more when the day was changed
+  // on two devices at once (the person picks the version to keep).
+  const [heads, setHeads] = useState(undefined);
+  const head = heads === undefined ? undefined : heads[0] || null;
+  const setHead = (record) => setHeads(record ? [record] : []);
+  const conflicts = heads && heads.length > 1 ? heads : [];
   const [prayerDay, setPrayerDay] = useState(null);
   const [prayerFailed, setPrayerFailed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -51,17 +57,18 @@ export function useDay(user, date) {
     if (!date) return;
     setLoadError(false);
     try {
-      const [loaded, heads] = await Promise.all([loadDayData(date), repo.load(date)]);
+      const [loaded, listed] = await Promise.all([loadDayData(date), repo.load(date)]);
       setData(loaded);
-      setHead(heads[0] || null);
+      setHeads(listed);
       setLocal(null);
+      setDraft(null);
     } catch {
       setLoadError(true);
     }
   }, [date, repo]);
   useEffect(() => {
     setData(null);
-    setHead(undefined);
+    setHeads(undefined);
     setPrayerDay(null);
     setBounds(null);
     load();
@@ -110,7 +117,10 @@ export function useDay(user, date) {
   const proposal = variants ? variants[variant] || variants.balanced : null;
 
   const snapshot = local || head?.snapshot || null;
-  const schedule = snapshot?.schedule || proposal?.schedule || [];
+  // «تعديل المسار» after approval: the path being edited, saved only when
+  // it is approved again (the website's proposal in edit mode).
+  const [draft, setDraft] = useState(null);
+  const schedule = draft?.schedule || snapshot?.schedule || proposal?.schedule || [];
   const completedIds = useMemo(() => new Set(snapshot?.completed_ids || []), [snapshot]);
 
   // The week strip's dots for this day.
@@ -125,15 +135,19 @@ export function useDay(user, date) {
       setSaving(true);
       let base = null;
       try {
-        base = await repo.load(date).then((heads) => heads[0] || null);
+        const listed = await repo.load(date);
+        base = listed[0] || null;
+        // Two versions of the day: nothing is saved until one is chosen.
+        if (listed.length > 1) { setHeads(listed); setLocal(null); return null; }
         const next = build(base?.snapshot || null);
         const record = await repo.save(planRevision({ date, head: base, snapshot: next, event, operationId: newId(), recordedAt: new Date().toISOString() }));
         setHead(record);
         setLocal(null);
         syncDay(user, record.snapshot, date, data).catch(() => {});
         return record;
-      } catch {
+      } catch (error) {
         setLocal(null);
+        if (error?.heads?.length > 1) { setHeads(error.heads); return null; }
         if (base !== null) setHead(base);
         setMessage({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true });
         return null;
@@ -152,13 +166,15 @@ export function useDay(user, date) {
     dayStart: previous?.day_start || dayStart,
     dayEnd: previous?.day_end || dayEnd,
     variant: previous?.variant || variant,
-    energy: previous?.energy || "medium",
+    energy: changes.energy || previous?.energy || "medium",
     language: "ar",
     timezone: previous?.timezone || prayerDay?.timezone || "",
     tasks: data.tasks,
     previous,
     habitResults: changes.habitResults,
     taskOverrides: changes.taskOverrides,
+    // «تم تحديث المسار» stays with the day until another rescue replaces it.
+    rescueSummary: changes.rescueSummary || previous?.rescue_summary || null,
   });
 
   const approve = useCallback(async () => {
@@ -194,7 +210,8 @@ export function useDay(user, date) {
   }, [snapshot, schedule, completedIds, data, date, persist]);
 
   const toggle = useCallback((block, nowMinute) => {
-    if (!head) return;
+    // Two versions of the day: nothing changes until one is chosen.
+    if (!head || conflicts.length) return;
     if (completedIds.has(block.id)) {
       show(markBlock(snapshot, block, false, { logDate: date }));
       persist((previous) => snapshotFrom(previous, markBlock(previous, block, false, { logDate: date })), { type: "reopen", block_id: block.id });
@@ -209,7 +226,7 @@ export function useDay(user, date) {
     if (question === "habit") { openHabit(block); return; }
     if (question === "actual") { setCheckIn({ type: "actual", block }); return; }
     complete(block);
-  }, [head, completedIds, snapshot, data, date, today, persist, complete]);
+  }, [head, conflicts, completedIds, snapshot, data, date, today, persist, complete]);
 
   // A habit's result sheet, with what was already saved for the day.
   const openHabit = (block, defaultDuration) => {
@@ -251,7 +268,7 @@ export function useDay(user, date) {
   }, [snapshot, persist]);
 
   // «لم أستطع»: the block moves later today, or its task to tomorrow.
-  const openRecovery = useCallback((block) => setCheckIn({ type: "recover", block }), []);
+  const openRecovery = useCallback((block) => { if (!conflicts.length) setCheckIn({ type: "recover", block }); }, [conflicts]);
   const recover = useCallback(async (block, choice, start) => {
     setCheckIn(null);
     const reason = t("ar", "reasonRecovered");
@@ -314,10 +331,75 @@ export function useDay(user, date) {
 
   const changeBounds = useCallback((start, end) => setBounds({ start, end }), []);
 
+  // «أنقذ بقية يومي» (the website's rescueDay): the open tasks are placed
+  // again from now, by energy, in the minimum version when chosen; prayers,
+  // bookings and what is done stay where they are.
+  const rescue = useCallback(async ({ energy, useMinimum }) => {
+    if (!head) return null;
+    const start = timeToMinutes(snapshot.day_start || dayStart);
+    const end = dayEndMinutes(start, snapshot.day_end || dayEnd);
+    const onAxis = minuteOnPlanDate(date, new Date());
+    const result = rescueRemainingDay({
+      schedule: snapshot.schedule,
+      tasks: [...data.tasks, ...habitTasks],
+      completedIds,
+      currentMinute: Number.isFinite(onAxis) ? Math.max(0, Math.floor(onAxis)) : end,
+      dayStart: start,
+      dayEnd: end,
+      currentEnergy: energy,
+      useMinimum,
+      language: "ar",
+    });
+    const record = await persist((previous) => snapshotFrom(previous, { schedule: result.schedule, energy, rescueSummary: result }), { type: "rescue" });
+    if (record) setMessage({ text: t("ar", "rescueApplied", { count: result.changedCount, minimum: result.minimumCount }) });
+    return record;
+  }, [head, snapshot, dayStart, dayEnd, date, data, habitTasks, completedIds, persist]);
+
+  // Editing the approved path: moves change the draft only (with «تراجع»
+  // for the last one); «اعتماد المسار» saves it as a new revision.
+  const startEdit = useCallback(() => { if (head) setDraft({ schedule: snapshot.schedule, before: null }); }, [head, snapshot]);
+  const cancelEdit = useCallback(() => { setDraft(null); setMessage(null); }, []);
+  const moveInDraft = useCallback((plan, block) => {
+    setDraft((current) => ({ schedule: plan.schedule, before: current?.schedule || null }));
+    const { key, params } = moveMessage(plan, block);
+    setMessage({ text: t("ar", key, { ...params, time: minutesToTime(params.start % 1440) }), undo: () => {
+      setDraft((current) => (current?.before ? { schedule: current.before, before: null } : current));
+      setMessage({ text: t("ar", "moveUndone") });
+    } });
+  }, []);
+  const saveEdit = useCallback(async () => {
+    if (!draft) return null;
+    const edited = draft.schedule;
+    const record = await persist((previous) => snapshotFrom(previous, { schedule: edited }), { type: "approve" });
+    if (record) {
+      setDraft(null);
+      setMessage({ text: date === today ? t("ar", "approvedDone") : t("ar", "tomorrowApproved") });
+    }
+    return record;
+  }, [draft, persist, date, today]);
+
+  // «المتابعة بهذه النسخة»: one revision on top of every version.
+  const resolve = useCallback(async (record) => {
+    setSaving(true);
+    try {
+      const saved = await repo.save(resolveRevision({ date, heads: conflicts, record, operationId: newId(), recordedAt: new Date().toISOString() }));
+      setHead(saved);
+      setLocal(null);
+      setDraft(null);
+      syncDay(user, saved.snapshot, date, data).catch(() => {});
+    } catch (error) {
+      if (error?.heads?.length) setHeads(error.heads);
+      else setMessage({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true });
+    } finally {
+      setSaving(false);
+    }
+  }, [repo, date, conflicts, user, data]);
+
   return {
     date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
-    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
+    snapshot, conflicts, resolve, rescue, editing: Boolean(draft), startEdit, cancelEdit, moveInDraft, saveEdit,
+    saving, message, clearMessage: () => setMessage(null), showMessage: (text) => setMessage({ text, error: true }), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,
   };
 }
