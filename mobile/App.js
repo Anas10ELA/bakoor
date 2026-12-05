@@ -24,6 +24,8 @@ import { useFocus } from "./src/useFocus";
 import WeekStrip from "./src/WeekStrip";
 import HabitsScreen from "./src/HabitsScreen";
 import AccountScreen from "./src/AccountScreen";
+import { CrashNotice, ErrorBoundary } from "./src/CrashNotice";
+import { clearCrash, lastCrash } from "./modules/bakoor-crash";
 import SleepScreen from "./src/SleepScreen";
 import { colors } from "./src/theme";
 import { Txt } from "./src/ui";
@@ -44,6 +46,17 @@ function Root() {
   const insets = useSafeAreaInsets();
   const [user, setUser] = useState(undefined);
   useEffect(() => { currentUser().then(setUser); }, []);
+  // The last crash's text, shown once before anything else (modules/bakoor-crash).
+  const [crash, setCrash] = useState(lastCrash);
+
+  if (crash) {
+    return (
+      <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
+        <CrashNotice text={crash} onDone={() => { clearCrash(); setCrash(null); }} />
+        <StatusBar style="dark" />
+      </View>
+    );
+  }
 
   if (user === undefined) {
     // Launch: the icon centred on the dawn ink, like the website's first paint.
@@ -56,7 +69,9 @@ function Root() {
   }
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
+      <ErrorBoundary>
       {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
+      </ErrorBoundary>
       <StatusBar style="dark" />
     </View>
   );

@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Created before the app itself, so even a crash at start is written down. Not exported. -->
+    <provider
+      android:name="expo.modules.bakoorcrash.CrashNoteProvider"
+      android:authorities="${applicationId}.bakoorcrash"
+      android:exported="false"
+      android:initOrder="1000" />
+  </application>
+</manifest>

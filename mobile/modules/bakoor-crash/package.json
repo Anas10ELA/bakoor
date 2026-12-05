@@ -1,0 +1,7 @@
+{
+  "name": "bakoor-crash",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Bakoor's crash note: keeps the last crash's text on the phone so the next launch can show it."
+}
