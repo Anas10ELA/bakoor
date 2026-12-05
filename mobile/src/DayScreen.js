@@ -39,7 +39,7 @@ function useNow() {
 
 // «يومي»: before approval, the proposed path and «اعتماد المسار»; after,
 // the live day with its checks, free-time pills and the floating «+».
-export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null }) {
+export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null, onSleep = null }) {
   const now = useNow();
   // Before approval: step 1 «الاستعداد» (Setup), then step 2 «المسار».
   const [step, setStep] = useState("setup");
@@ -106,7 +106,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
           {header}
           <Stepper step={1} />
           <Txt weight={700} style={styles.pageTitle}>{t("ar", "prepareDayTitle")}</Txt>
-          <Setup day={day} onBuild={() => { scrolled.current = false; setStep("path"); }} />
+          <Setup day={day} onSleep={onSleep} onBuild={() => { scrolled.current = false; setStep("path"); }} />
         </ScrollView>
         {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
       </View>

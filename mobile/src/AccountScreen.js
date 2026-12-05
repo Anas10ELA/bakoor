@@ -8,7 +8,7 @@ import { clock12 } from "@/lib/timeWheel";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
-import { BellRing, Check, ChevronDown, LogOut, MapPin, Minus, MoonStar, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
+import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, LogOut, MapPin, Minus, MoonStar, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
@@ -21,7 +21,7 @@ import { Button, Field, Num, Row, Txt } from "./ui";
 // the day is built on, each saved to the account (UserPreference) the moment
 // it changes, like the website: place, calculation method, Asr school, the
 // high-latitude rule, the mosque's minutes, Friday and Ramadan.
-export default function AccountScreen({ user, preference, timings = null, onSaved, onSignOut, onLiveChange = () => {}, bottomInset }) {
+export default function AccountScreen({ user, preference, timings = null, onSaved, onSignOut, onLiveChange = () => {}, onSleep = null, bottomInset }) {
   const current = prayerRequest(preference);
   const rules = normalizeRules(preference?.prayer_rules);
   const [editingPlace, setEditingPlace] = useState(false);
@@ -150,6 +150,18 @@ export default function AccountScreen({ user, preference, timings = null, onSave
             </View>
           </Row>
         </View>
+
+        {onSleep && (
+          <Section Icon={CalendarDays} title={t("ar", "settingsYourDay")}>
+            <SettingRow
+              label={t("ar", "navSleep")}
+              hint={preference?.sleep_start_time && preference?.sleep_wake_time ? t("ar", "settingsSleepSaved", { bed: clock12(timeMinute(preference.sleep_start_time)), wake: clock12(timeMinute(preference.sleep_wake_time)) }) : t("ar", "settingsSleepHint")}
+              first
+            >
+              <Secondary label={t("ar", "settingsSleepOpen")} icon={<BedDouble size={16} color={colors.ink} />} onPress={onSleep} />
+            </SettingRow>
+          </Section>
+        )}
 
         <Section Icon={MapPin} title={t("ar", "settingsPrayer")}>
           <SettingRow label={t("ar", "settingsLocation")} hint={place} first>
@@ -294,6 +306,8 @@ export default function AccountScreen({ user, preference, timings = null, onSave
     </View>
   );
 }
+
+const timeMinute = (value) => { const [hours, minutes] = String(value).split(":").map(Number); return hours * 60 + minutes; };
 
 function Section({ Icon, title, children }) {
   return (

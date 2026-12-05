@@ -6,7 +6,7 @@ import { parseQuickTask } from "@/lib/quickAdd";
 import { LINK_OFFSETS, planningHelperMessage } from "@/lib/planOptions";
 import { suggestTaskSetup } from "@/lib/taskAssist";
 import { inferTaskCategory, inferTaskIcon } from "@/lib/taskIcons";
-import { ArrowLeft, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
+import { ArrowLeft, BedDouble, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
 import { taskLook } from "./Timeline";
 import TimeField from "../TimeField";
 import { CarryOverTasks, OverdueReview, TaskSuggestions } from "./TaskCarry";
@@ -24,7 +24,7 @@ const anchorLabel = (value) => t("ar", value === "flexible" ? "taskAnchorAny" : 
 // «إعداد يومك» (the website's step 1, TaskComposer + the day's bounds): what
 // the person wants done today, in one line or with details, and the times
 // they book themselves; then «ابنِ مسار اليوم».
-export default function Setup({ day, onBuild }) {
+export default function Setup({ day, onBuild, onSleep = null }) {
   const tasks = day.data.tasks.filter((task) => taskBelongsToDate(task, day.date, day.today));
   const fixed = day.data.blocks.filter((block) => block.start_time && block.end_time && block.generated_by !== "zayd" && !block.source_task_id && (!block.scheduled_date || block.scheduled_date === day.date));
   const count = tasks.length + fixed.length;
@@ -44,7 +44,7 @@ export default function Setup({ day, onBuild }) {
         {fixed.map((block) => <EnteredBlock key={block.id} block={block} />)}
       </View>
       <DayBounds day={day} />
-      <PlanningHelper day={day} taskCount={tasks.length} />
+      <PlanningHelper day={day} taskCount={tasks.length} onSleep={onSleep} />
       <CarryOverTasks day={day} />
       <TaskSuggestions day={day} />
       <View style={styles.buildBar}>
@@ -434,7 +434,7 @@ function DayBounds({ day }) {
 
 // «مساعد التخطيط»: one sentence on the day being prepared (the website's
 // planning helper).
-function PlanningHelper({ day, taskCount }) {
+function PlanningHelper({ day, taskCount, onSleep }) {
   const [open, setOpen] = useState(false);
   const message = planningHelperMessage({ taskCount, timesReady: Boolean(day.timings), full: day.variants?.full });
   return (
@@ -447,6 +447,12 @@ function PlanningHelper({ day, taskCount }) {
       {open && (
         <View style={styles.foldBody}>
           <Txt color={colors.muted} style={styles.small14}>{t("ar", message.key, message.params)}</Txt>
+          {onSleep && (
+            <Pressable onPress={onSleep} accessibilityRole="button" style={({ pressed }) => [styles.sleepButton, pressed && { opacity: 0.8 }]}>
+              <BedDouble size={17} color={colors.ink} />
+              <Txt weight={600} style={styles.small14}>{t("ar", "navSleep")}</Txt>
+            </Pressable>
+          )}
         </View>
       )}
     </View>
@@ -496,6 +502,7 @@ const styles = StyleSheet.create({
   enteredHead: { justifyContent: "space-between", marginBottom: 4 },
   item: { minHeight: 64, paddingVertical: 12, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   remove: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  sleepButton: { alignSelf: "flex-start", minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 16, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   fold: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline },
   foldSummary: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   foldBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },

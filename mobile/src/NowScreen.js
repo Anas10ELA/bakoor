@@ -6,7 +6,7 @@ import { freeDurationText } from "@/lib/dayGaps";
 import { freeUntilNextPrayer, getNowState, harvestTime } from "@/lib/nowView";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
 import { routineOffer } from "@/lib/routine";
-import { ArrowLeft, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { ArrowLeft, BedDouble, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
 import CheckInSheets from "./day/CheckInSheets";
@@ -32,7 +32,7 @@ function useClock(fast) {
 // «الآن» (the website's NowView): where the day stands between two prayers,
 // the block of this moment with its time running out, and what comes next.
 // Before the day is approved it invites «إعداد يومي».
-export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOpenDay, onPlanTomorrow = null }) {
+export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOpenDay, onPlanTomorrow = null, onSleep = null }) {
   const approved = Boolean(day.head);
   const [fast, setFast] = useState(false);
   // Tasks left from earlier days: one line, opened into «مرحبًا بعودتك».
@@ -80,6 +80,10 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
             {windingDown && day.timings?.Fajr && (
               <Txt size="meta" align="center" color={colors.muted}>{t("ar", "nowNightTimes", { fajr: "" })}<Num size="meta" weight={700}>{day.timings.Fajr}</Num></Txt>
             )}
+            {windingDown && /^\d{2}:\d{2}$/.test(day.data?.preference?.sleep_start_time || "") && (
+              <Txt size="meta" align="center" color={colors.muted}>{t("ar", "nowNightBedtime", { time: "" })}<Num size="meta" weight={700}>{day.data.preference.sleep_start_time}</Num></Txt>
+            )}
+            {windingDown && onSleep && <NowPrimary label={t("ar", "nowSleep")} icon={<BedDouble size={19} color={colors.dawnInk} />} onPress={onSleep} style={styles.planButton} />}
             {state.mode === "unplanned" && <NowPrimary label={t("ar", "nowPlan")} icon={<Plus size={19} color={colors.dawnInk} />} onPress={onPlan} style={styles.planButton} />}
           </View>
         )}

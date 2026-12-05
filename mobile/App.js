@@ -10,7 +10,7 @@ import { prayerRequest } from "@/lib/liveDay";
 import { normalizeRules } from "@/lib/prayerRules";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
-import { currentUser, signOut } from "./src/backend";
+import { createRecord, currentUser, savePreference, signOut } from "./src/backend";
 import { notify, rememberInputs, stopReminders, syncReminders } from "./src/reminders";
 // Defines the daily renewal of the reminders; it must run at start-up.
 import { keepRenewing, stopRenewing } from "./src/reminderTask";
@@ -23,6 +23,7 @@ import FocusScreen from "./src/FocusScreen";
 import { useFocus } from "./src/useFocus";
 import WeekStrip from "./src/WeekStrip";
 import AccountScreen from "./src/AccountScreen";
+import SleepScreen from "./src/SleepScreen";
 import { colors } from "./src/theme";
 import { Txt } from "./src/ui";
 
@@ -82,6 +83,24 @@ function Signed({ user, insets, onSignOut }) {
   const openToday = () => { setSelected(today); setTab("day"); };
   // After «راجع يومي»: tomorrow's setup (the website's planTomorrow).
   const openTomorrow = (text) => { setSelected(tomorrow); setTab("day"); if (text) otherDay.notify(text); };
+
+  // «مساعد النوم» (letter K), from «الآن» at the day's end, the planning
+  // helper and «حسابي». Saving updates the account and rebuilds both days;
+  // the nap after a short night goes into that day's path.
+  const [sleepOpen, setSleepOpen] = useState(false);
+  const openSleep = () => setSleepOpen(true);
+  const saveSleep = async (changes) => {
+    const current = todayDay.data?.preference || null;
+    await savePreference(user, current, current ? changes : { ...changes, display_name: user.name || "صديق بكور", language: "ar" });
+    todayDay.reload();
+    if (date !== today) otherDay.reload();
+  };
+  const addNap = async ({ date: napDate, start, end, title }) => {
+    if (napDate === today) return todayDay.fillGap({ title, start, end });
+    if (otherDay.date === napDate) return otherDay.fillGap({ title, start, end });
+    const pad = (value) => String(Math.floor(value / 60) % 24).padStart(2, "0") + ":" + String(value % 60).padStart(2, "0");
+    return createRecord("TimeBlock", user, { title, block_type: "fixed", scheduled_date: napDate, start_time: pad(start), end_time: pad(end), duration_minutes: end - start, is_locked: true, generated_by: "user", color_key: "amber", linked_task_id: "", linked_task_title: "", relative_offset_minutes: 0 });
+  };
 
   // The week of reminders (letter I): scheduled again when the account's
   // settings or the kept prayer times change, and when Bakoor comes back
@@ -149,7 +168,7 @@ function Signed({ user, insets, onSignOut }) {
         <Txt weight={700} color={colors.ink} style={styles.brand}>بكور</Txt>
       </Pressable>
       <View style={styles.flex}>
-        {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} onPlanTomorrow={openTomorrow} />}
+        {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} onPlanTomorrow={openTomorrow} onSleep={openSleep} />}
         {tab === "day" && (
           <DayScreen
             key={date}
@@ -157,10 +176,11 @@ function Signed({ user, insets, onSignOut }) {
             focus={date === today ? focus : null}
             bottomInset={barHeight}
             onPlanTomorrow={openTomorrow}
+            onSleep={openSleep}
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}
-        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onLiveChange={() => setLiveTick((value) => value + 1)} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
+        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
         {TABS.map(({ key, label, Icon }) => {
@@ -175,6 +195,7 @@ function Signed({ user, insets, onSignOut }) {
           );
         })}
       </View>
+      {sleepOpen && <SleepScreen preference={todayDay.data?.preference || null} onSave={saveSleep} onAddNap={addNap} onOpenDay={() => { setSleepOpen(false); openToday(); }} onClose={() => setSleepOpen(false)} />}
       {focus.active && <FocusScreen key={focus.active.run_id} focus={focus} onFinish={todayDay.finishFocus} />}
     </View>
   );
