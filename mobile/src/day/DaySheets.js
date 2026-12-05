@@ -2,11 +2,12 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { minutesToTime } from "@/lib/dayPath";
 import { conflictVersions, estimateAccuracy, rescueStats } from "@/lib/dayEdit";
+import { DEFERRED_REASONS, reviewAnswers, reviewSummary } from "@/lib/dayReview";
 import { t } from "@/lib/i18n";
-import { BriefcaseBusiness, Check, ChevronDown, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, ShieldCheck, TriangleAlert } from "../icons";
+import { BriefcaseBusiness, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, ShieldCheck, Star, TriangleAlert } from "../icons";
 import Sheet from "../Sheet";
 import { colors, radius } from "../theme";
-import { Button, Num, Row, Txt } from "../ui";
+import { Button, Field, Num, Row, Txt } from "../ui";
 import { formatDuration } from "./format";
 import { Bolts } from "./Setup";
 
@@ -22,13 +23,13 @@ export function DayMenuButton({ onPress }) {
 }
 
 // «خيارات اليوم» (the website's DayActionsMenu): edit the path, rescue the
-// rest of the day, and how close the recorded times came to the plan.
-// «مراجعة يومي» joins with the day's review (G).
-export function DayMenu({ day, onClose, onEdit, onRescue }) {
+// rest of the day, review it, and how close the recorded times came to the plan.
+export function DayMenu({ day, onClose, onEdit, onRescue, onReview }) {
   const estimate = estimateAccuracy(day.schedule, day.snapshot?.actual_by_block || {});
   const items = [
     { key: "edit", Icon: GripVertical, label: t("ar", "editDayPath"), onPress: onEdit },
     { key: "rescue", Icon: LifeBuoy, label: t("ar", "rescueDay"), onPress: onRescue },
+    { key: "review", Icon: day.review ? CheckCircle2 : ClipboardCheck, label: t("ar", day.review ? "reviewCompleted" : "reviewMyDay"), onPress: onReview },
   ];
   return (
     <Sheet title={t("ar", "dayActions")} onClose={onClose}>
@@ -122,6 +123,102 @@ export function RescueSheet({ day, onClose }) {
   );
 }
 
+// «راجع يومي» (the website's DailyReviewDialog): the day's numbers, then a
+// few short answers Bakoor plans from; saving may open tomorrow's setup.
+export function ReviewSheet({ day, onClose, onPlanTomorrow }) {
+  const summary = reviewSummary(day.schedule, day.completedIds, day.snapshot?.actual_by_block || {});
+  const [answers, setAnswers] = useState(() => reviewAnswers(day.review));
+  const [planTomorrow, setPlanTomorrow] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const set = (field) => (value) => setAnswers((current) => ({ ...current, [field]: value }));
+  const save = async () => {
+    setBusy(true);
+    // Going on to tomorrow: the «saved» line shows there, not later here.
+    const next = planTomorrow && onPlanTomorrow;
+    const saved = await day.saveReview(summary, answers, Boolean(next));
+    setBusy(false);
+    if (!saved) return;
+    onClose();
+    if (next) onPlanTomorrow(t("ar", "reviewSaved"));
+  };
+  const stats = [
+    [`${summary.completionRate}%`, "completionRate"],
+    [`${summary.completedTasks}/${summary.plannedTasks}`, "completedTasks"],
+    [formatDuration(summary.deepWorkMinutes), "deepWorkDone"],
+  ];
+  return (
+    <Sheet kicker={t("ar", "dayReviewKicker")} title={t("ar", "dayReviewTitle")} lead={t("ar", "dayReviewDescription")} onClose={onClose}>
+      <Row style={{ gap: 8 }}>
+        {stats.map(([value, key]) => (
+          <View key={key} style={[styles.result, styles.flex]} accessible accessibilityLabel={`${t("ar", key)}: ${value}`}>
+            {key === "deepWorkDone" ? <Txt weight={700}>{value}</Txt> : <Num weight={700}>{value}</Num>}
+            <Txt size="meta" color={colors.muted} align="center">{t("ar", key)}</Txt>
+          </View>
+        ))}
+      </Row>
+
+      <Txt weight={600} style={styles.small14}>{t("ar", "dayEnergyQuestion")}</Txt>
+      <Row style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "dayEnergyQuestion")}>
+        {ENERGY.map((value) => {
+          const on = answers.energy === value;
+          return (
+            <Pressable key={value} onPress={() => set("energy")(value)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.segmentItem, on && styles.segmentOn]}>
+              <Bolts value={value} />
+              <Txt size="meta" weight={600} color={on ? colors.ink : colors.muted}>{t("ar", value)}</Txt>
+            </Pressable>
+          );
+        })}
+      </Row>
+
+      <Txt weight={600} style={styles.small14}>{t("ar", "focusQuality")}</Txt>
+      <Row style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "focusQuality")}>
+        {[1, 2, 3, 4, 5].map((value) => {
+          const on = value <= answers.focusQuality;
+          return (
+            <Pressable key={value} onPress={() => set("focusQuality")(value)} accessibilityRole="radio" accessibilityState={{ selected: answers.focusQuality === value }} accessibilityLabel={`${value}/5`} style={styles.star}>
+              <Star size={24} color={on ? colors.gold : colors.hairline} fill={on ? colors.gold : "transparent"} />
+            </Pressable>
+          );
+        })}
+      </Row>
+
+      {summary.completedTasks < summary.plannedTasks && (
+        <>
+          <Txt weight={600} style={styles.small14}>{t("ar", "mainDeferredReason")}</Txt>
+          <Row style={styles.reasons} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "mainDeferredReason")}>
+            {DEFERRED_REASONS.map((key) => {
+              const on = answers.deferredReason === key;
+              return (
+                <Pressable key={key} onPress={() => set("deferredReason")(key)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.reason, on && styles.reasonOn]}>
+                  <Txt size="meta" weight={on ? 700 : 500} color={on ? colors.ink : colors.muted}>{t("ar", `deferred_${key}`)}</Txt>
+                </Pressable>
+              );
+            })}
+          </Row>
+        </>
+      )}
+
+      <Txt weight={600} style={styles.small14}>{t("ar", "tomorrowAdjustment")}</Txt>
+      <Field value={answers.tomorrowAdjustment} onChangeText={set("tomorrowAdjustment")} placeholder={t("ar", "tomorrowAdjustmentPlaceholder")} accessibilityLabel={t("ar", "tomorrowAdjustment")} maxLength={200} />
+
+      <Pressable onPress={() => setPlanTomorrow((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: planTomorrow }} style={[styles.toggleRow, planTomorrow && styles.toggleRowOn]}>
+        <View style={[styles.flex, { gap: 2 }]}>
+          <Row style={{ gap: 6 }}>
+            <CalendarClock size={16} color={colors.indigo} />
+            <Txt weight={600} style={styles.small14}>{t("ar", "planTomorrowAfterReview")}</Txt>
+          </Row>
+          <Txt size="meta" color={colors.muted}>{t("ar", "planTomorrowAfterReviewHint")}</Txt>
+        </View>
+        <View style={[styles.track, planTomorrow && styles.trackOn]}>
+          <View style={styles.knob} />
+        </View>
+      </Pressable>
+
+      <Button label={t("ar", day.review ? "updateReview" : "saveReview")} onPress={save} busy={busy} icon={<ClipboardCheck size={18} color={colors.dawnInk} />} />
+    </Sheet>
+  );
+}
+
 // «تم تحديث المسار» after a rescue: the time it saved, and what did not fit.
 export function RescueSummary({ summary }) {
   if (!summary) return null;
@@ -197,6 +294,12 @@ const styles = StyleSheet.create({
   trackOn: { backgroundColor: colors.indigo, flexDirection: "row" },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surface },
   knobOn: {},
+  result: { minHeight: 64, gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius.control, backgroundColor: colors.canvas, alignItems: "center", justifyContent: "center" },
+  stars: { gap: 4, justifyContent: "flex-start" },
+  star: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  reasons: { gap: 8, flexWrap: "wrap" },
+  reason: { minHeight: 48, paddingHorizontal: 14, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
+  reasonOn: { borderColor: colors.indigo, backgroundColor: colors.indigoSoft },
   stat: { gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: radius.control, backgroundColor: colors.canvas },
   summary: { gap: 12, padding: 12, borderRadius: radius.card, backgroundColor: colors.indigoSoft, alignItems: "flex-start" },
   conflict: { gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.coral },

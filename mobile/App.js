@@ -72,6 +72,8 @@ function Signed({ user, insets, onSignOut }) {
   const [tab, setTab] = useState("now");
   const barHeight = 82 + Math.max(insets.bottom, 8) + 8;
   const openToday = () => { setSelected(today); setTab("day"); };
+  // After «راجع يومي»: tomorrow's setup (the website's planTomorrow).
+  const openTomorrow = (text) => { setSelected(tomorrow); setTab("day"); if (text) otherDay.notify(text); };
   return (
     <View style={styles.flex}>
       <Pressable style={styles.header} onPress={() => setTab("now")} accessibilityRole="button" accessibilityLabel="بكور، إلى الآن">
@@ -79,13 +81,14 @@ function Signed({ user, insets, onSignOut }) {
         <Txt weight={700} color={colors.ink} style={styles.brand}>بكور</Txt>
       </Pressable>
       <View style={styles.flex}>
-        {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} />}
+        {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} onPlanTomorrow={openTomorrow} />}
         {tab === "day" && (
           <DayScreen
             key={date}
             day={day}
             focus={date === today ? focus : null}
             bottomInset={barHeight}
+            onPlanTomorrow={openTomorrow}
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}

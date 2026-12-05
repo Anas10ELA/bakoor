@@ -11,7 +11,7 @@ import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
 import PlanOptions from "./day/PlanOptions";
 import CheckInSheets from "./day/CheckInSheets";
-import { ConflictCard, DayMenu, DayMenuButton, RescueSheet, RescueSummary } from "./day/DaySheets";
+import { ConflictCard, DayMenu, DayMenuButton, RescueSheet, RescueSummary, ReviewSheet } from "./day/DaySheets";
 import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
@@ -36,7 +36,7 @@ function useNow() {
 
 // «يومي»: before approval, the proposed path and «اعتماد المسار»; after,
 // the live day with its checks, free-time pills and the floating «+».
-export default function DayScreen({ day, focus = null, bottomInset, header = null }) {
+export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null }) {
   const now = useNow();
   // Before approval: step 1 «الاستعداد» (Setup), then step 2 «المسار».
   const [step, setStep] = useState("setup");
@@ -233,8 +233,9 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
       {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
       <CheckInSheets day={day} />
-      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} />}
+      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} />}
       {sheet === "rescue" && <RescueSheet day={day} onClose={() => setSheet(null)} />}
+      {sheet === "review" && <ReviewSheet day={day} onClose={() => setSheet(null)} onPlanTomorrow={day.date === day.today ? onPlanTomorrow : null} />}
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved && !editing ? 88 : 136)} />}
     </View>
   );

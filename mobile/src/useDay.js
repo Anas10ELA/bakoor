@@ -5,7 +5,9 @@ import { buildPlanSnapshot } from "@/lib/dayMemory";
 import { linkedBookingFields } from "@/lib/planOptions";
 import { moveMessage, resolveRevision } from "@/lib/dayEdit";
 import { carryChanges, keepEssentialDecisions, openTaskForSuggestion, overdueChanges, suggestionRecord } from "@/lib/taskCarry";
-import { donePrayers, recordPrayerDay } from "@/lib/weekStrip";
+import { donePrayers, fivePrayerStreak, recordPrayerDay } from "@/lib/weekStrip";
+import { dayHarvest } from "@/lib/nowView";
+import { reviewRecord } from "@/lib/dayReview";
 import { applyHabitResult, completionQuestion, timelineGaps, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
 import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
@@ -135,10 +137,13 @@ export function useDay(user, date) {
   const schedule = draft?.schedule || snapshot?.schedule || proposal?.schedule || [];
   const completedIds = useMemo(() => new Set(snapshot?.completed_ids || []), [snapshot]);
 
-  // The week strip's dots for this day.
+  // The week strip's dots for this day, and (today) the days in a row with
+  // all five prayers, read after today's dots are written.
+  const [streak, setStreak] = useState(0);
   useEffect(() => {
     if (head && date) recordPrayerDay(weekStore, user.$id, date, donePrayers(completedIds));
-  }, [head, date, completedIds, user.$id]);
+    if (date && date === today) setStreak(fivePrayerStreak(weekStore, user.$id, today));
+  }, [head, date, today, completedIds, user.$id]);
 
   // Saves one revision on top of the current head; the screen already shows
   // the change, and goes back to the saved day if the save fails.
@@ -433,6 +438,33 @@ export function useDay(user, date) {
     }
   };
 
+  // «احصد يومك» (today's approved path): what was done, and the open tasks
+  // that can move to tomorrow, the same records (the website's harvest).
+  const harvest = useMemo(() => (data && head && date === today ? dayHarvest(snapshot?.schedule || [], completedIds, allTasks, date) : null), [data, head, date, today, snapshot, completedIds]);
+  const moveToTomorrow = async (items) => {
+    if (!items.length) return;
+    setTaskBusy(true);
+    const saved = await changeTasks(items.map((task) => ({ task, changes: carryChanges(task, tomorrow) })));
+    setTaskBusy(false);
+    setMessage(saved ? { text: t("ar", "carryMoved", { count: items.length }) } : { text: t("ar", "carryError"), error: true });
+  };
+
+  // «راجع يومي»: one review per day, updated when saved again.
+  const review = data?.reviews?.find((item) => item.review_date === date) || null;
+  const saveReview = async (summary, answers, quiet = false) => {
+    const record = reviewRecord(summary, answers, date);
+    try {
+      const saved = review?.id ? await updateRecord("DailyReview", review.id, record) : await createRecord("DailyReview", user, record);
+      const stored = { ...review, ...record, ...saved };
+      setData((current) => ({ ...current, reviews: [stored, ...(current.reviews || []).filter((item) => item.id !== stored.id)] }));
+      if (!quiet) setMessage({ text: t("ar", "reviewSaved") });
+      return true;
+    } catch {
+      setMessage({ text: "لم تُحفظ المراجعة. تحقق من الاتصال وأعد المحاولة.", error: true });
+      return false;
+    }
+  };
+
   // «أنقذ بقية يومي» (the website's rescueDay): the open tasks are placed
   // again from now, by energy, in the minimum version when chosen; prayers,
   // bookings and what is done stay where they are.
@@ -501,8 +533,9 @@ export function useDay(user, date) {
     date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
     overdue, carryTasks, suggestions, taskBusy, accepting, resolveOverdue, keepEssential, carryOver, acceptSuggestion,
+    harvest, moveToTomorrow, streak, review, saveReview,
     snapshot, conflicts, resolve, rescue, editing: Boolean(draft), startEdit, cancelEdit, moveInDraft, saveEdit,
-    saving, message, clearMessage: () => setMessage(null), showMessage: (text) => setMessage({ text, error: true }), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
+    saving, message, clearMessage: () => setMessage(null), notify: (text) => setMessage({ text }), showMessage: (text) => setMessage({ text, error: true }), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,
   };
 }

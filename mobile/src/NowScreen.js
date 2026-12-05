@@ -3,13 +3,13 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 import { t } from "@/lib/i18n";
 import { activeDay, minutesToTime } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
-import { freeUntilNextPrayer, getNowState } from "@/lib/nowView";
+import { freeUntilNextPrayer, getNowState, harvestTime } from "@/lib/nowView";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
-import { ArrowLeft, CalendarDays, Check, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { ArrowLeft, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
 import CheckInSheets from "./day/CheckInSheets";
-import { ConflictCard } from "./day/DaySheets";
+import { ConflictCard, ReviewSheet } from "./day/DaySheets";
 import { NowWaiting, OverdueReview } from "./day/TaskCarry";
 import { FocusRecovery } from "./FocusScreen";
 import Reservoir from "./Reservoir";
@@ -30,11 +30,12 @@ function useClock(fast) {
 // «الآن» (the website's NowView): where the day stands between two prayers,
 // the block of this moment with its time running out, and what comes next.
 // Before the day is approved it invites «إعداد يومي».
-export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOpenDay }) {
+export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOpenDay, onPlanTomorrow = null }) {
   const approved = Boolean(day.head);
   const [fast, setFast] = useState(false);
   // Tasks left from earlier days: one line, opened into «مرحبًا بعودتك».
   const [waitingOpen, setWaitingOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const now = useClock(fast);
   const active = activeDay(now, day.dayStart, day.dayEnd);
   const isCurrentPlan = approved && day.date === active.date;
@@ -64,6 +65,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
         {focus && <FocusRecovery focus={focus} />}
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
+        {isCurrentPlan && day.streak >= 2 && <Txt size="meta" weight={600} align="center" color={colors.goldText} style={styles.streak}>{t("ar", "streakLine", { count: day.streak })}</Txt>}
         {state.current ? (
           <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} onFocus={focus?.canStart ? () => focus.start(state.current) : null} />
         ) : (
@@ -78,6 +80,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
           </View>
         )}
         {state.next && <NextRow block={state.next} />}
+        {isCurrentPlan && harvestTime(state) && <HarvestCard harvest={day.harvest} busy={day.taskBusy} onMove={day.moveToTomorrow} />}
         {day.overdue.count > 0 && (waitingOpen ? <OverdueReview day={day} onDismiss={() => setWaitingOpen(false)} /> : <NowWaiting count={day.overdue.count} onOpen={() => setWaitingOpen(true)} />)}
         {isCurrentPlan && (
           <View style={styles.footer}>
@@ -86,12 +89,44 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
               <Txt weight={600} color={colors.green}>{t("ar", "nowViewDay")}</Txt>
               <ArrowLeft size={16} color={colors.green} />
             </Pressable>
+            {windingDown && (
+              <Pressable onPress={() => setReviewOpen(true)} accessibilityRole="button" style={styles.openDay}>
+                {day.review ? <CheckCircle2 size={18} color={colors.green} /> : <ClipboardCheck size={18} color={colors.green} />}
+                <Txt weight={600} color={colors.green}>{t("ar", day.review ? "reviewCompleted" : "reviewMyDay")}</Txt>
+              </Pressable>
+            )}
             {state.pendingCount > 0 && <Txt size="meta" color={colors.muted}>{t("ar", "nowPending", { count: state.pendingCount })}</Txt>}
           </View>
         )}
       </ScrollView>
       <CheckInSheets day={day} />
+      {reviewOpen && <ReviewSheet day={day} onClose={() => setReviewOpen(false)} onPlanTomorrow={onPlanTomorrow} />}
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
+    </View>
+  );
+}
+
+// «احصد يومك» after Isha or at the day's end: what was done, what is
+// still open, and one secondary button to move those to tomorrow.
+function HarvestCard({ harvest, busy, onMove }) {
+  if (!harvest?.total) return null;
+  const open = harvest.open;
+  return (
+    <View style={styles.harvest}>
+      <Row style={{ gap: 8 }}>
+        <Moon size={18} color={colors.goldText} />
+        <Txt weight={700} style={styles.harvestTitle} accessibilityRole="header">{t("ar", "harvestTitle")}</Txt>
+      </Row>
+      <Txt style={styles.small14}>{t("ar", open.length ? "harvestScore" : "harvestAllDone", { done: harvest.done, total: harvest.total })}</Txt>
+      {open.length > 0 && (
+        <>
+          <View style={{ gap: 4 }}>
+            {open.slice(0, 3).map((task) => <Txt key={task.id} style={styles.small14} numberOfLines={2}>{`• ${task.title}`}</Txt>)}
+            {open.length > 3 && <Txt style={styles.small14} color={colors.muted}>{t("ar", "demoCarryMore", { count: open.length - 3 })}</Txt>}
+          </View>
+          <Button kind="secondary" label={t("ar", "harvestMove", { count: open.length })} onPress={() => onMove(open)} busy={busy} icon={<CalendarDays size={18} color={colors.indigo} />} />
+        </>
+      )}
     </View>
   );
 }
@@ -260,6 +295,10 @@ const styles = StyleSheet.create({
   next: { borderTopWidth: 1, borderTopColor: colors.hairline, paddingVertical: 22, gap: 12, alignItems: "center" },
   nextCopy: { flex: 1, gap: 4 },
   nextTitle: { fontSize: 15, lineHeight: 24 },
+  streak: { marginTop: 8 },
+  harvest: { gap: 12, padding: 16, marginTop: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
+  harvestTitle: { flex: 1, fontSize: 17, lineHeight: 24 },
+  small14: { fontSize: 14, lineHeight: 22 },
   footer: { paddingTop: 12, gap: 8, alignItems: "flex-end" },
-  openDay: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 44 },
+  openDay: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 48 },
 });
