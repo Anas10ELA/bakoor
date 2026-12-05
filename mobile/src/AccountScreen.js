@@ -4,7 +4,8 @@ import { t } from "@/lib/i18n";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
-import { Check, ChevronDown, LogOut, MapPin, Minus, Plus, RotateCcw, UserRound } from "./icons";
+import { BellRing, Check, ChevronDown, LogOut, MapPin, Minus, Plus, RotateCcw, UserRound } from "./icons";
+import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { savePreference } from "./backend";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
@@ -23,6 +24,14 @@ export default function AccountScreen({ user, preference, onSaved, onSignOut, bo
   const [sheet, setSheet] = useState(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState(null);
+  // «الاهتزاز عند الإنجاز»: on this phone only, on by default (the website's setting).
+  const [haptics, setHaptics] = useState(() => feedbackSettings().haptics);
+  const toggleHaptics = () => {
+    const next = !haptics;
+    saveFeedbackSettings({ ...feedbackSettings(), haptics: next });
+    setHaptics(next);
+    if (next) feedback("success");
+  };
   const method = prayerMethods.find(([id]) => id === current.method);
   const place = [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join("، ") || t("ar", "settingsLocationMissing");
   const name = user.name || preference?.display_name || "صديق بكور";
@@ -123,6 +132,12 @@ export default function AccountScreen({ user, preference, onSaved, onSignOut, bo
             <Select value={t("ar", rules.ramadan === "off" ? "ramadanOff" : "ramadanAuto")} label={t("ar", "ramadanLabel")} onPress={() => setSheet("ramadan")} />
           </SettingRow>
           {note && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
+        </Section>
+
+        <Section Icon={BellRing} title={t("ar", "settingsReminders")}>
+          <SettingRow label={t("ar", "feedbackHaptics")} hint={t("ar", "feedbackHapticsHint")} first inline>
+            <Switch checked={haptics} label={t("ar", "feedbackHaptics")} onChange={toggleHaptics} />
+          </SettingRow>
         </Section>
 
         <Section Icon={UserRound} title={t("ar", "settingsAccount")}>

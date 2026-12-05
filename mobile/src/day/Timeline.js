@@ -15,6 +15,7 @@ import { offerGap, visibleHourMarkers } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
 import { colors, radius, shadow } from "../theme";
 import { Num, Txt } from "../ui";
+import { feedback } from "../feedback";
 
 // The website's icons for task kinds (TaskIcon.jsx).
 const icons = {
@@ -73,7 +74,7 @@ export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedId
   const roomFor = (block) => Math.max(isCompactBlock(block) ? 16 : 40, layout.yForMinute(block.end) - layout.yForMinute(block.start) - ROW_GUTTER);
   const wishedAt = (block, dy) => layout.minuteAtY(layout.yForMinute(block.start) + dy);
   const dragHandlers = edit ? {
-    lift: (block) => { setDrag({ id: block.id, dy: 0, wished: block.start }); edit.onDragging(true); },
+    lift: (block) => { feedback("lift"); setDrag({ id: block.id, dy: 0, wished: block.start }); edit.onDragging(true); },
     move: (block, dy) => setDrag((current) => (current ? { ...current, dy, wished: Math.round(wishedAt(block, dy) / 5) * 5 } : current)),
     drop: (block, dy) => {
       setDrag(null);

@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
+import { useKeepAwake } from "expo-keep-awake";
 import { habitQuickAmounts } from "@/lib/habitOutcome";
 import { t } from "@/lib/i18n";
 import { formatClock, routineStepKind, stepSecondsLeft } from "@/lib/routine";
 import { Check, Minimize2, Pause, Play, SkipForward, X } from "./icons";
 import { taskLook } from "./day/Timeline";
+import { feedback } from "./feedback";
 import { colors, radius } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
 
@@ -50,6 +52,9 @@ export default function RoutinePlayer({ day, offer, onClose }) {
   const [note, setNote] = useState("");
   const done = index >= steps.length;
   const step = steps[index];
+  // The screen stays on while the routine runs (DESIGN.md, Routine mode).
+  useKeepAwake("bakoor-routine");
+  const warned = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 500);
@@ -63,6 +68,10 @@ export default function RoutinePlayer({ day, offer, onClose }) {
   const totalSeconds = step ? Math.max(1, (step.end - step.start) * 60) : 1;
   const fraction = Math.min(1, Math.max(0, 1 - secondsLeft / totalSeconds));
   const timeUp = secondsLeft <= 0;
+  // Time running out taps once per step; it never marks anything done.
+  useEffect(() => {
+    if (timeUp && step && warned.current !== step.id) { warned.current = step.id; feedback("tap"); }
+  }, [timeUp, step?.id]);
   const elapsedMinutes = () => Math.max(1, Math.round((effectiveNow - startedAt - pausedMs) / 60000));
 
   const next = (wasDone) => {

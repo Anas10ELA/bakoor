@@ -12,6 +12,8 @@ import { routineStepKind } from "@/lib/routine";
 import { buildHabitResultPayload, habitQuickAmounts } from "@/lib/habitOutcome";
 import { applyHabitResult, completionQuestion, timelineGaps, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
+import { completionMoment } from "@/lib/feedback";
+import { feedback } from "./feedback";
 import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 
@@ -216,6 +218,7 @@ export function useDay(user, date) {
   const complete = useCallback((block, options = {}) => {
     const habit = block.sourceHabitId ? data.habits.find((item) => item.id === block.sourceHabitId) : null;
     show(markBlock(snapshot, block, true, { habit, logDate: date, ...options }));
+    feedback(completionMoment(block.id, new Set([...completedIds, block.id]), schedule.filter((item) => item.kind === "prayer").map((item) => item.id)));
     if (block.kind === "prayer") {
       const prayers = schedule.filter((item) => item.kind === "prayer");
       const all = prayers.every((item) => item.id === block.id || completedIds.has(item.id));
@@ -238,6 +241,7 @@ export function useDay(user, date) {
     }
     // A prayer is marked prayed only once its time has come (AUDIT.md A-22).
     if (block.kind === "prayer" && (date > today || (date === today && nowMinute < block.start))) {
+      feedback("reject");
       setMessage({ text: t("ar", "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }), error: true });
       return;
     }
@@ -283,6 +287,7 @@ export function useDay(user, date) {
     show(applyHabitResult(snapshot, payload, habit));
     const record = await persist((previous) => snapshotFrom(previous, applyHabitResult(previous, payload, habit)), { type: "habit_result", block_id: snapshot.schedule.find((item) => item.sourceHabitId === payload.habit_id)?.id });
     if (!record) throw new Error("PLAN_NOT_SAVED");
+    feedback("success");
     setMessage({ text: t("ar", "habitResultSaved") });
   }, [snapshot, persist]);
 
@@ -522,6 +527,7 @@ export function useDay(user, date) {
   const cancelEdit = useCallback(() => { setDraft(null); setMessage(null); }, []);
   const moveInDraft = useCallback((plan, block) => {
     setDraft((current) => ({ schedule: plan.schedule, before: current?.schedule || null }));
+    feedback("success");
     const { key, params } = moveMessage(plan, block);
     setMessage({ text: t("ar", key, { ...params, time: minutesToTime(params.start % 1440) }), undo: () => {
       setDraft((current) => (current?.before ? { schedule: current.before, before: null } : current));

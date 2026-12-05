@@ -5,6 +5,7 @@ export { default as ArrowDownToLine } from "lucide-react-native/icons/arrow-down
 export { default as ArrowLeft } from "lucide-react-native/icons/arrow-left";
 export { default as ArrowRight } from "lucide-react-native/icons/arrow-right";
 export { default as BedDouble } from "lucide-react-native/icons/bed-double";
+export { default as BellRing } from "lucide-react-native/icons/bell-ring";
 export { default as BookOpen } from "lucide-react-native/icons/book-open";
 export { default as BrainCircuit } from "lucide-react-native/icons/brain-circuit";
 export { default as BriefcaseBusiness } from "lucide-react-native/icons/briefcase-business";

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useKeepAwake } from "expo-keep-awake";
 import { formatCountdown, sessionElapsedSeconds, toggleSession } from "@/lib/countdown";
 import { minutesToTime } from "@/lib/dayPath";
 import { focusProgress, recoveredTimer } from "@/lib/focusMemory";
@@ -50,6 +51,8 @@ function useFocusTimer({ initialSession, onCheckpoint }) {
 // «وضع التركيز» (the website's FocusSession): one task on the whole screen,
 // its time draining, pause / resume, and «إنهاء المهمة» with the real minutes.
 export default function FocusScreen({ focus, onFinish }) {
+  // The screen stays on while a focus session is open.
+  useKeepAwake("bakoor-focus");
   const record = focus.active;
   const block = record.block;
   const insets = useSafeAreaInsets();

@@ -19,6 +19,7 @@ import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
+import { feedback } from "./feedback";
 
 const STATUS = {
   balanced: ["المسار مريح", colors.green, "#e4f0ea"],
@@ -64,7 +65,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
     // On today a task is not moved before now (the website's planFrom).
     boundsFor: (block) => moveBounds(block, { dayStart: startMinutes, dayEnd: endMinutes, planFrom: day.date === day.today ? nowMinute : null }),
     onMove: day.moveInDraft,
-    onReject: (key) => day.showMessage(t("ar", key)),
+    onReject: (key) => { feedback("reject"); day.showMessage(t("ar", key)); },
     onDragging: setDragging,
   } : null), [editing, startMinutes, endMinutes, day.date, day.today, Math.floor(nowMinute / 5), day.moveInDraft]);
 
