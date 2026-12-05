@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPlanOutbox, memoryScope } from "../src/lib/planOutbox.js";
 import { buildPlanSnapshot, createDayPlanRepository } from "../src/lib/dayMemory.js";
-import { createFocusMemory, recoveredTimer, canResumeFocus } from "../src/lib/focusMemory.js";
+import { createFocusMemory, recoveredTimer, canResumeFocus, focusProgress } from "../src/lib/focusMemory.js";
 import { toggleSession } from "../src/lib/countdown.js";
 
 function storage() {
@@ -156,4 +156,29 @@ test("focus storage failure does not claim a session was saved or replace existi
   local.setItem = () => { throw new Error("QUOTA"); };
   assert.throws(() => focus.start(block, "2026-11-14", "plan"), /LOCAL_STORAGE_FAILED/);
   assert.equal(focus.read(), null);
+});
+
+test("focus memory uses the id maker it is given (the phone has no crypto.randomUUID)", () => {
+  let next = 0;
+  const focus = createFocusMemory(storage(), scopeA, () => `id-${++next}`);
+  const record = focus.start(block, "2026-11-14", "plan", 10000);
+  assert.equal(record.id, "id-1");
+  assert.equal(record.run_id, "id-2");
+  assert.equal(focus.resume(record, 20000).run_id, "id-3");
+});
+
+test("focus progress counts down, then shows overtime, and records at least one minute", () => {
+  const start = focusProgress(30, 0);
+  assert.equal(start.remainingSeconds, 1800);
+  assert.equal(start.countdown.fraction, 1);
+  assert.equal(start.overtime, false);
+  assert.equal(start.minutes, 1);
+  const half = focusProgress(30, 900);
+  assert.equal(half.countdown.fraction, 0.5);
+  assert.equal(half.minutes, 15);
+  const over = focusProgress(30, 1830);
+  assert.equal(over.overtime, true);
+  assert.equal(over.remainingSeconds, -30);
+  assert.equal(over.countdown.fraction, 0);
+  assert.equal(over.minutes, 31);
 });

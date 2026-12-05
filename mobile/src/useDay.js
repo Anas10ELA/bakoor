@@ -196,14 +196,29 @@ export function useDay(user, date) {
       return;
     }
     const question = completionQuestion(block, data.habits, snapshot.actual_by_block);
-    if (question === "habit") {
-      const habit = data.habits.find((item) => item.id === block.sourceHabitId);
-      setCheckIn({ type: "habit", block, habit, existing: snapshot.habit_results?.[habit.id]?.actual_amount > 0 ? snapshot.habit_results[habit.id] : data.habitLogs.find((log) => log.habit_id === habit.id && log.log_date === date) || null });
-      return;
-    }
+    if (question === "habit") { openHabit(block); return; }
     if (question === "actual") { setCheckIn({ type: "actual", block }); return; }
     complete(block);
   }, [head, completedIds, snapshot, data, date, today, persist, complete]);
+
+  // A habit's result sheet, with what was already saved for the day.
+  const openHabit = (block, defaultDuration) => {
+    const habit = data.habits.find((item) => item.id === block.sourceHabitId);
+    if (!habit) return false;
+    const existing = snapshot.habit_results?.[habit.id]?.actual_amount > 0 ? snapshot.habit_results[habit.id] : data.habitLogs.find((log) => log.habit_id === habit.id && log.log_date === date) || null;
+    setCheckIn({ type: "habit", block, habit, existing, defaultDuration });
+    return true;
+  };
+
+  // «إنهاء المهمة» in focus mode (the website's completeFocusSession): a
+  // task is completed with the focused minutes; a habit opens its result
+  // with that time.
+  const finishFocus = (blockId, minutes) => {
+    const block = snapshot?.schedule.find((item) => item.id === blockId);
+    if (!block || completedIds.has(block.id)) return null;
+    if (block.sourceHabitId) { openHabit(block, minutes); return null; }
+    return complete(block, { minutes });
+  };
 
   const toggleBack = (block) => {
     persist((previous) => snapshotFrom(previous, markBlock(previous, block, false, { logDate: date })), { type: "reopen", block_id: block.id });
@@ -294,7 +309,7 @@ export function useDay(user, date) {
   return {
     date, today, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
-    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
+    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,
   };
 }

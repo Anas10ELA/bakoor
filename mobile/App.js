@@ -11,6 +11,8 @@ import { useDay } from "./src/useDay";
 import SignIn from "./src/SignIn";
 import DayScreen from "./src/DayScreen";
 import NowScreen from "./src/NowScreen";
+import FocusScreen from "./src/FocusScreen";
+import { useFocus } from "./src/useFocus";
 import WeekStrip from "./src/WeekStrip";
 import AccountScreen from "./src/AccountScreen";
 import { colors } from "./src/theme";
@@ -65,6 +67,8 @@ function Signed({ user, insets, onSignOut }) {
   const todayDay = useDay(user, today);
   const otherDay = useDay(user, date === today ? null : date);
   const day = date === today ? todayDay : otherDay;
+  // Focus mode belongs to today, whichever tab it was started from.
+  const focus = useFocus(user, todayDay);
   const [tab, setTab] = useState("now");
   const barHeight = 82 + Math.max(insets.bottom, 8) + 8;
   const openToday = () => { setSelected(today); setTab("day"); };
@@ -75,11 +79,12 @@ function Signed({ user, insets, onSignOut }) {
         <Txt weight={700} color={colors.ink} style={styles.brand}>بكور</Txt>
       </Pressable>
       <View style={styles.flex}>
-        {tab === "now" && <NowScreen day={todayDay} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} />}
+        {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} />}
         {tab === "day" && (
           <DayScreen
             key={date}
             day={day}
+            focus={date === today ? focus : null}
             bottomInset={barHeight}
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
@@ -99,6 +104,7 @@ function Signed({ user, insets, onSignOut }) {
           );
         })}
       </View>
+      {focus.active && <FocusScreen key={focus.active.run_id} focus={focus} onFinish={todayDay.finishFocus} />}
     </View>
   );
 }

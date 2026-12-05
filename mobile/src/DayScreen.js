@@ -9,6 +9,7 @@ import { activeBlock, dayRisk, offerGap, shrinkSpentGaps, timelineGaps } from "@
 import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
 import CheckInSheets from "./day/CheckInSheets";
+import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
@@ -32,7 +33,7 @@ function useNow() {
 
 // «يومي»: before approval, the proposed path and «اعتماد المسار»; after,
 // the live day with its checks, free-time pills and the floating «+».
-export default function DayScreen({ day, bottomInset, header = null }) {
+export default function DayScreen({ day, focus = null, bottomInset, header = null }) {
   const now = useNow();
   // Before approval: step 1 «الاستعداد» (Setup), then step 2 «المسار».
   const [step, setStep] = useState("setup");
@@ -153,6 +154,8 @@ export default function DayScreen({ day, bottomInset, header = null }) {
           </View>
         </View>
 
+        {approved && focus && <FocusRecovery focus={focus} />}
+
         {unscheduled > 0 && (
           <Txt size="meta" color={colors.coral}>{`لم يتسع اليوم لـ ${unscheduled} من المهام؛ تبقى في قائمتك ليوم آخر.`}</Txt>
         )}
@@ -168,6 +171,7 @@ export default function DayScreen({ day, bottomInset, header = null }) {
           interactive={approved}
           onToggle={(block) => day.toggle(block, nowMinute)}
           onRecover={day.openRecovery}
+          onFocus={focus?.canStart ? focus.start : null}
           onOpenGap={setOpenGap}
           onLayoutActive={(top) => {
             if (scrolled.current) return;

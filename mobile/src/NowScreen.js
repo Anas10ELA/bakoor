@@ -5,10 +5,12 @@ import { activeDay, minutesToTime } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
 import { freeUntilNextPrayer, getNowState } from "@/lib/nowView";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
-import { ArrowLeft, CalendarDays, Check, Moon, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { ArrowLeft, CalendarDays, Check, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
 import CheckInSheets from "./day/CheckInSheets";
+import { FocusRecovery } from "./FocusScreen";
+import Reservoir from "./Reservoir";
 import { colors } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
 
@@ -26,7 +28,7 @@ function useClock(fast) {
 // «الآن» (the website's NowView): where the day stands between two prayers,
 // the block of this moment with its time running out, and what comes next.
 // Before the day is approved it invites «إعداد يومي».
-export default function NowScreen({ day, bottomInset, onPlan, onOpenDay }) {
+export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOpenDay }) {
   const approved = Boolean(day.head);
   const [fast, setFast] = useState(false);
   const now = useClock(fast);
@@ -54,10 +56,11 @@ export default function NowScreen({ day, bottomInset, onPlan, onOpenDay }) {
   return (
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
+        {focus && <FocusRecovery focus={focus} />}
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
         {state.current ? (
-          <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} />
+          <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} onFocus={focus?.canStart ? () => focus.start(state.current) : null} />
         ) : (
           <View style={styles.empty}>
             {windingDown ? <Moon size={30} color={colors.blue} /> : state.mode === "unplanned" ? <CalendarDays size={30} color={colors.blue} /> : <Sun size={30} color={colors.blue} />}
@@ -146,19 +149,12 @@ function PrayerDots({ schedule, completedIds }) {
 }
 
 // The block of this moment: the time reservoir drains as it runs.
-function CurrentAction({ block, now, planDate, complete, onToggle, onRecover }) {
+function CurrentAction({ block, now, planDate, complete, onToggle, onRecover, onFocus }) {
   const countdown = blockCountdown(block, now, complete, planDate);
-  const { Icon, color } = taskLook(block.icon, block.kind);
-  const fraction = countdown.fraction;
+  const canFocus = Boolean(onFocus) && ["task", "fixed"].includes(block.kind) && !complete;
   return (
     <View style={styles.action}>
-      <View style={styles.reservoir} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }} accessibilityLabel={`${block.title}: ${t("ar", "blockTimeRemaining")}`}>
-        <View style={styles.reservoirTrack}>
-          <View style={[styles.reservoirFill, { height: `${fraction * 100}%`, backgroundColor: color }]} />
-          {countdown.phase === "active" && !complete && <View style={[styles.reservoirEdge, { top: `${(1 - fraction) * 100}%` }]} />}
-        </View>
-        <View style={styles.reservoirIcon}><Icon size={23} color={complete ? colors.muted : color} /></View>
-      </View>
+      <Reservoir block={block} fraction={countdown.fraction} moving={countdown.phase === "active" && !complete} done={complete} label={t("ar", "blockTimeRemaining")} />
       <View style={styles.actionCopy}>
         <Txt size="meta" color={colors.muted}>{t("ar", block.kind === "prayer" ? "nowPrayerTime" : "currentTask")}</Txt>
         <Row style={{ gap: 12, flexWrap: "wrap" }}>
@@ -179,14 +175,22 @@ function CurrentAction({ block, now, planDate, complete, onToggle, onRecover }) 
             <Txt weight={600} style={styles.buttonText}>{t("ar", "nowUndoCompletion")}</Txt>
           </Pressable>
         ) : (
+          <View style={{ gap: 8 }}>
+          {canFocus && <NowPrimary label={t("ar", "focusNow")} icon={<Play size={19} color={colors.dawnInk} />} onPress={onFocus} />}
           <Row style={{ gap: 8 }}>
-            <NowPrimary label={t("ar", "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} style={styles.flex} />
+            {canFocus ? (
+              <Pressable onPress={onToggle} accessibilityRole="button" style={[styles.secondary, styles.flex]}>
+                <Check size={18} color={colors.ink} />
+                <Txt weight={600} style={styles.buttonText}>{t("ar", "markComplete")}</Txt>
+              </Pressable>
+            ) : <NowPrimary label={t("ar", "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} style={styles.flex} />}
             {block.kind === "task" && !block.sourceHabitId && (
               <Pressable onPress={onRecover} accessibilityRole="button" accessibilityLabel={t("ar", "couldNotDo")} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}>
                 <RotateCcw size={19} color={colors.ink} />
               </Pressable>
             )}
           </Row>
+          </View>
         )}
       </View>
     </View>
@@ -243,11 +247,6 @@ const styles = StyleSheet.create({
   secondary: { minHeight: 48, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
   buttonText: { fontSize: 15, lineHeight: 24 },
   action: { flexDirection: "row-reverse", gap: 12, paddingTop: 28, paddingBottom: 30 },
-  reservoir: { width: 28, minHeight: 280 },
-  reservoirTrack: { position: "absolute", top: 0, bottom: 40, left: 2, width: 24, borderRadius: 3, backgroundColor: "#e4e8ed", overflow: "visible" },
-  reservoirFill: { position: "absolute", bottom: 0, left: 0, right: 0, borderRadius: 3 },
-  reservoirEdge: { position: "absolute", left: -2, right: -2, height: 2, marginTop: -1, backgroundColor: colors.ink },
-  reservoirIcon: { position: "absolute", bottom: 0, width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   actionCopy: { flex: 1, gap: 6 },
   actionTitle: { fontSize: 22, lineHeight: 33, marginTop: 6 },
   countdown: { marginTop: 14, marginBottom: 16, gap: 6, minHeight: 82, alignItems: "flex-end" },

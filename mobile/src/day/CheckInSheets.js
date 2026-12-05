@@ -17,7 +17,7 @@ export default function CheckInSheets({ day }) {
   const open = day.checkIn;
   if (!open) return null;
   if (open.type === "actual") return <ActualTimeSheet key={open.block.id} day={day} block={open.block} />;
-  if (open.type === "habit") return <HabitCheckInSheet key={open.block.id} day={day} block={open.block} habit={open.habit} existing={open.existing} />;
+  if (open.type === "habit") return <HabitCheckInSheet key={open.block.id} day={day} block={open.block} habit={open.habit} existing={open.existing} defaultDuration={open.defaultDuration} />;
   if (open.type === "recover") return <RecoverySheet key={open.block.id} day={day} block={open.block} />;
   return null;
 }
@@ -108,9 +108,9 @@ function StepButton({ label, onPress, children }) {
 
 // The habit's real result: one-tap full / minimum / some, the amount and the
 // time as they happened, a note; a saved result can be updated or cleared.
-function HabitCheckInSheet({ day, block, habit, existing }) {
+function HabitCheckInSheet({ day, block, habit, existing, defaultDuration }) {
   const [amount, setAmount] = useState(() => String(initialCheckInAmount(existing)));
-  const [duration, setDuration] = useState(String(existing?.actual_duration_minutes ?? block.duration ?? habit.duration_minutes ?? 20));
+  const [duration, setDuration] = useState(String(existing?.actual_duration_minutes ?? defaultDuration ?? block.duration ?? habit.duration_minutes ?? 20));
   const [note, setNote] = useState(existing?.note || "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
