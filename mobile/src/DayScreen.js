@@ -12,6 +12,8 @@ import GapSheet from "./day/GapSheet";
 import PlanOptions from "./day/PlanOptions";
 import CheckInSheets from "./day/CheckInSheets";
 import { ConflictCard, DayMenu, DayMenuButton, RescueSheet, RescueSummary, ReviewSheet } from "./day/DaySheets";
+import { routineOffer } from "@/lib/routine";
+import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
 import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
@@ -45,6 +47,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
   const [openGap, setOpenGap] = useState(null);
   // The «…» menu and «أنقذ بقية يومي»; while a task is lifted the day does not scroll.
   const [sheet, setSheet] = useState(null);
+  const [routine, setRoutine] = useState(null);
   const [dragging, setDragging] = useState(false);
   const { schedule, completedIds, head, proposal, editing } = day;
   const approved = Boolean(head);
@@ -162,6 +165,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
         {!approved && <PlanOptions day={day} />}
         {approved && !editing && <RescueSummary summary={day.snapshot?.rescue_summary} />}
+        {approved && !editing && !locked && day.date === day.today && <RoutineStart offer={routineOffer(schedule, completedIds, nowMinute)} onStart={setRoutine} />}
 
         <View style={styles.ribbon}>
           {approved && (
@@ -234,6 +238,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
       {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
       <CheckInSheets day={day} />
       {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} />}
+      {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
       {sheet === "rescue" && <RescueSheet day={day} onClose={() => setSheet(null)} />}
       {sheet === "review" && <ReviewSheet day={day} onClose={() => setSheet(null)} onPlanTomorrow={day.date === day.today ? onPlanTomorrow : null} />}
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved && !editing ? 88 : 136)} />}

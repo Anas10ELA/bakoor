@@ -5,6 +5,7 @@ import { activeDay, minutesToTime } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
 import { freeUntilNextPrayer, getNowState, harvestTime } from "@/lib/nowView";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
+import { routineOffer } from "@/lib/routine";
 import { ArrowLeft, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
@@ -13,6 +14,7 @@ import { ConflictCard, ReviewSheet } from "./day/DaySheets";
 import { NowWaiting, OverdueReview } from "./day/TaskCarry";
 import { FocusRecovery } from "./FocusScreen";
 import Reservoir from "./Reservoir";
+import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
 import { colors } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
 
@@ -36,6 +38,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
   // Tasks left from earlier days: one line, opened into «مرحبًا بعودتك».
   const [waitingOpen, setWaitingOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [routine, setRoutine] = useState(null);
   const now = useClock(fast);
   const active = activeDay(now, day.dayStart, day.dayEnd);
   const isCurrentPlan = approved && day.date === active.date;
@@ -66,6 +69,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
         {isCurrentPlan && day.streak >= 2 && <Txt size="meta" weight={600} align="center" color={colors.goldText} style={styles.streak}>{t("ar", "streakLine", { count: day.streak })}</Txt>}
+        {isCurrentPlan && !day.conflicts.length && <RoutineStart offer={routineOffer(day.schedule, day.completedIds, minute)} onStart={setRoutine} />}
         {state.current ? (
           <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} onFocus={focus?.canStart ? () => focus.start(state.current) : null} />
         ) : (
@@ -100,6 +104,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
         )}
       </ScrollView>
       <CheckInSheets day={day} />
+      {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
       {reviewOpen && <ReviewSheet day={day} onClose={() => setReviewOpen(false)} onPlanTomorrow={onPlanTomorrow} />}
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
     </View>

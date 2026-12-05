@@ -8,6 +8,8 @@ import { carryChanges, keepEssentialDecisions, openTaskForSuggestion, overdueCha
 import { donePrayers, fivePrayerStreak, recordPrayerDay } from "@/lib/weekStrip";
 import { dayHarvest } from "@/lib/nowView";
 import { reviewRecord } from "@/lib/dayReview";
+import { routineStepKind } from "@/lib/routine";
+import { buildHabitResultPayload, habitQuickAmounts } from "@/lib/habitOutcome";
 import { applyHabitResult, completionQuestion, timelineGaps, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
 import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
@@ -284,6 +286,31 @@ export function useDay(user, date) {
     setMessage({ text: t("ar", "habitResultSaved") });
   }, [snapshot, persist]);
 
+  // One step of a routine (the website's completeRoutineStep): a habit saves
+  // its full or minimum amount, a task the minutes it took (and the whole
+  // task done), anything else is simply done. A prayer before its time is
+  // refused with the reason; the player stays on that step.
+  const completeRoutineStep = useCallback(async (block, { minutes, how }) => {
+    if (!head || conflicts.length) return { ok: false };
+    if (completedIds.has(block.id)) return { ok: true };
+    const kind = routineStepKind(block);
+    const habit = kind === "habit" ? data.habits.find((item) => item.id === block.sourceHabitId) : null;
+    if (habit) {
+      const quick = habitQuickAmounts(habit);
+      try {
+        await submitHabit(buildHabitResultPayload({ habit, logDate: date, actualAmount: how === "minimum" ? quick.minimum : quick.full, durationMinutes: minutes }), habit);
+        return { ok: true };
+      } catch {
+        return { ok: false, text: t("ar", "habitResultSaveError") };
+      }
+    }
+    if (block.kind === "prayer" && (date > today || (date === today && minuteOnPlanDate(date, new Date()) < block.start))) {
+      return { ok: false, text: t("ar", "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }) };
+    }
+    const record = await (kind === "task" ? complete(block, { minutes, taskFinished: true }) : complete(block));
+    return record ? { ok: true } : { ok: false, text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة." };
+  }, [head, conflicts, completedIds, data, date, today, submitHabit, complete]);
+
   // «لم أستطع»: the block moves later today, or its task to tomorrow.
   const openRecovery = useCallback((block) => { if (!conflicts.length) setCheckIn({ type: "recover", block }); }, [conflicts]);
   const recover = useCallback(async (block, choice, start) => {
@@ -533,7 +560,7 @@ export function useDay(user, date) {
     date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
     overdue, carryTasks, suggestions, taskBusy, accepting, resolveOverdue, keepEssential, carryOver, acceptSuggestion,
-    harvest, moveToTomorrow, streak, review, saveReview,
+    harvest, moveToTomorrow, streak, review, saveReview, completeRoutineStep,
     snapshot, conflicts, resolve, rescue, editing: Boolean(draft), startEdit, cancelEdit, moveInDraft, saveEdit,
     saving, message, clearMessage: () => setMessage(null), notify: (text) => setMessage({ text }), showMessage: (text) => setMessage({ text, error: true }), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,

@@ -8,6 +8,7 @@ import { suggestTaskSetup } from "@/lib/taskAssist";
 import { inferTaskCategory, inferTaskIcon } from "@/lib/taskIcons";
 import { ArrowLeft, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
 import { taskLook } from "./Timeline";
+import TimeField from "../TimeField";
 import { CarryOverTasks, OverdueReview, TaskSuggestions } from "./TaskCarry";
 import { formatDuration } from "./format";
 import { colors, fonts, radius, shadow } from "../theme";
@@ -354,19 +355,13 @@ function StepButton({ icon, label, disabled, onPress }) {
   );
 }
 
-function ClockField({ label, value, onChange, onDone }) {
+// A time in setup: the wheel picker (DESIGN.md, Time fields), never typed
+// digits in a box.
+function ClockField({ label, value, onChange }) {
   return (
     <View style={[styles.flex, { gap: 6 }]}>
       <Txt weight={600} style={styles.label}>{label}</Txt>
-      <TextInput
-        value={value}
-        onChangeText={(text) => onChange(text.replace(/[^\d:]/g, "").slice(0, 5))}
-        onEndEditing={onDone}
-        keyboardType="numbers-and-punctuation"
-        maxLength={5}
-        accessibilityLabel={label}
-        style={[styles.inputShell, styles.clockInput, !CLOCK.test(value) && { borderColor: colors.coral }]}
-      />
+      <TimeField label={label} value={value} onChange={onChange} invalid={!CLOCK.test(value)} />
     </View>
   );
 }
@@ -494,7 +489,6 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: colors.gold, alignItems: "flex-start" },
   knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surface },
   knobOn: {},
-  clockInput: { fontFamily: fonts[700], fontSize: 18, color: colors.ink, textAlign: "center", fontVariant: ["tabular-nums"] },
   add: { minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, shadowColor: colors.dawnAction, shadowOpacity: 0.38, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.45 },

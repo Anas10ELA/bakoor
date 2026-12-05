@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatTime, from12, minuteOptions, parseTime, to12 } from "../src/lib/timeWheel.js";
+import { clock12, formatTime, from12, minuteOptions, parseTime, snapIndex, to12 } from "../src/lib/timeWheel.js";
 
 test("values stay HH:MM in 24 hours, like the system field", () => {
   assert.deepEqual(parseTime("22:30"), { hours: 22, minutes: 30 });
@@ -23,4 +23,14 @@ test("minutes in steps of 5, keeping an existing odd value", () => {
   assert.equal(minuteOptions(5, 0).length, 12);
   assert.deepEqual(minuteOptions(15, 0), [0, 15, 30, 45]);
   assert.ok(minuteOptions(5, 17).includes(17));
+});
+
+test("a wheel settles on the nearest row and never leaves its list", () => {
+  assert.equal(snapIndex(0, 48, 12), 0);
+  assert.equal(snapIndex(70, 48, 12), 1);
+  assert.equal(snapIndex(73, 48, 12), 2);
+  assert.equal(snapIndex(-30, 48, 12), 0);
+  assert.equal(snapIndex(9999, 48, 12), 11);
+  assert.equal(snapIndex(100, 48, 0), 0);
+  assert.equal(clock12(22 * 60 + 30), "10:30 م");
 });

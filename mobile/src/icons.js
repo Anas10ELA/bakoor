@@ -31,6 +31,7 @@ export { default as GripVertical } from "lucide-react-native/icons/grip-vertical
 export { default as HeartHandshake } from "lucide-react-native/icons/heart-handshake";
 export { default as HeartPulse } from "lucide-react-native/icons/heart-pulse";
 export { default as Home } from "lucide-react-native/icons/house";
+export { default as Keyboard } from "lucide-react-native/icons/keyboard";
 export { default as Laptop } from "lucide-react-native/icons/laptop";
 export { default as LifeBuoy } from "lucide-react-native/icons/life-buoy";
 export { default as Lightbulb } from "lucide-react-native/icons/lightbulb";
@@ -56,6 +57,7 @@ export { default as RotateCcw } from "lucide-react-native/icons/rotate-ccw";
 export { default as ShieldCheck } from "lucide-react-native/icons/shield-check";
 export { default as ShoppingCart } from "lucide-react-native/icons/shopping-cart";
 export { default as ShowerHead } from "lucide-react-native/icons/shower-head";
+export { default as SkipForward } from "lucide-react-native/icons/skip-forward";
 export { default as SlidersHorizontal } from "lucide-react-native/icons/sliders-horizontal";
 export { default as Sparkles } from "lucide-react-native/icons/sparkles";
 export { default as Square } from "lucide-react-native/icons/square";

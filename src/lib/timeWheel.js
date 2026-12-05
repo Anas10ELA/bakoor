@@ -35,3 +35,10 @@ export function minuteOptions(step, current) {
   return list.sort((a, b) => a - b);
 }
 
+
+// The row a wheel settles on after a scroll of `offset` pixels (rows of
+// `item` pixels), kept inside the list.
+export function snapIndex(offset, item, length) {
+  if (!length) return 0;
+  return Math.min(length - 1, Math.max(0, Math.round(Number(offset || 0) / item)));
+}
