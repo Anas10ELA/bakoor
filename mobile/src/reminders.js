@@ -2,6 +2,7 @@ import { getLocalDate } from "@/lib/dayPath";
 import { readPrayerLead, readPrayerRemindersSetting, writePrayerLead, writePrayerRemindersSetting } from "@/lib/reminders";
 import { phoneReminders, reminderDates, reminderSignature } from "@/lib/reminderPlan";
 import * as os from "./notify";
+import { stopFajrAlarm, syncFajrAlarm } from "./alarm";
 import { storage, todayTimes } from "./prayerTimes";
 
 // The week of reminders on this phone (letter I). The adhan switch and its
@@ -39,6 +40,8 @@ export function syncReminders({ force = false } = {}) {
     const settings = reminderSettings();
     const allowed = (await os.permission()) === "granted";
     const days = reminderDates(getLocalDate()).map((date) => ({ date, ...(todayTimes(inputs.request, date) || {}) }));
+    // The Fajr alarm (letter L) is set with the week, before the check below.
+    syncFajrAlarm(inputs, allowed);
     const items = allowed ? phoneReminders({ days, rules: inputs.rules, now: new Date(), prayers: settings.prayers, lead: settings.lead, evening: inputs.evening }) : [];
     const signature = reminderSignature(items);
     if (!force && storage.getString(SIGNATURE_KEY) === signature) return items.length;
@@ -52,6 +55,7 @@ export function syncReminders({ force = false } = {}) {
 // Signing out: nothing more arrives for that account's place and settings.
 export async function stopReminders() {
   try { storage.remove(INPUTS_KEY); storage.remove(SIGNATURE_KEY); } catch { /* cleared below */ }
+  stopFajrAlarm();
   await os.cancelAll();
 }
 

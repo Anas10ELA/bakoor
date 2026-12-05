@@ -1,0 +1,7 @@
+{
+  "name": "bakoor-alarm",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Bakoor's Fajr alarm: rings on Android's alarm sound (also on silent) until «استيقظت», with a 5-minute snooze."
+}

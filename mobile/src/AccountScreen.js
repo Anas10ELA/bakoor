@@ -3,6 +3,7 @@ import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { t } from "@/lib/i18n";
 import { prayerMinutes } from "@/lib/dayClock";
 import { PRAYER_LEADS } from "@/lib/reminders";
+import { FAJR_ALARM_LEADS } from "@/lib/fajrAlarm";
 import { eveningSetting } from "@/lib/reminderPlan";
 import { clock12 } from "@/lib/timeWheel";
 import { prayerMethods } from "@/lib/prayerMethods";
@@ -10,7 +11,8 @@ import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
 import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, LogOut, MapPin, Minus, MoonStar, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
-import { notify, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
+import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
+import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
 import { savePreference } from "./backend";
 import Sheet from "./Sheet";
@@ -92,6 +94,26 @@ export default function AccountScreen({ user, preference, timings = null, onSave
     setLive(next);
     onLiveChange();
   };
+  // «منبّه الفجر» (letter L): this phone's setting, off until turned on.
+  const [alarm, setAlarm] = useState(fajrAlarmSetting);
+  const alarmOn = alarm.on && permission === "granted";
+  const changeAlarm = (changes) => {
+    saveFajrAlarmSetting(changes);
+    setAlarm(fajrAlarmSetting());
+    syncReminders().catch(() => {});
+  };
+  const toggleAlarm = async () => {
+    if (alarmOn) {
+      changeAlarm({ on: false });
+      setNote({ text: t("ar", "fajrAlarmDisabled"), section: "reminders" });
+      return;
+    }
+    if (!(await askPermission())) { setNote({ text: t("ar", "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
+    changeAlarm({ on: true });
+    feedback("success");
+    setNote({ text: t("ar", "fajrAlarmEnabled"), section: "reminders" });
+  };
+  const nextAlarm = alarmOn ? nextFajrAlarmText(readInputs()) : null;
   const allowExact = async () => {
     const granted = await notify.requestExactAlarm();
     setExact(granted);
@@ -230,7 +252,17 @@ export default function AccountScreen({ user, preference, timings = null, onSave
               <Select value={reminders.lead ? t("ar", "prayerLeadMinutes", { minutes: reminders.lead }) : t("ar", "prayerLeadAtAdhan")} label={t("ar", "prayerLeadLabel")} onPress={() => setSheet("lead")} />
             </SettingRow>
           )}
-          {reminders.prayers && permission === "granted" && !exact && (
+          {alarmSupported && (
+            <SettingRow label={t("ar", "fajrAlarmLabel")} hint={t("ar", "fajrAlarmHint")} inline>
+              <Switch checked={alarmOn} label={t("ar", "fajrAlarmLabel")} onChange={toggleAlarm} />
+            </SettingRow>
+          )}
+          {alarmSupported && alarmOn && (
+            <SettingRow label={t("ar", "fajrAlarmLeadLabel")} hint={nextAlarm}>
+              <Select value={alarm.lead ? t("ar", "fajrAlarmBefore", { minutes: alarm.lead }) : t("ar", "fajrAlarmAtAdhan")} label={t("ar", "fajrAlarmLeadLabel")} onPress={() => setSheet("alarmLead")} />
+            </SettingRow>
+          )}
+          {(prayersOn || alarmOn) && !exact && (
             <SettingRow label={t("ar", "exactAlarmLabel")} hint={t("ar", "exactAlarmHint")}>
               <Secondary label={t("ar", "exactAlarmAllow")} icon={<Timer size={16} color={colors.ink} />} onPress={allowExact} />
             </SettingRow>
@@ -299,6 +331,15 @@ export default function AccountScreen({ user, preference, timings = null, onSave
           options={PRAYER_LEADS.map((minutes) => [minutes, minutes ? t("ar", "prayerLeadMinutes", { minutes }) : t("ar", "prayerLeadAtAdhan")])}
           value={reminders.lead}
           onPick={(lead) => changeReminders({ lead })}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet === "alarmLead" && (
+        <ChoiceSheet
+          title={t("ar", "fajrAlarmLeadLabel")}
+          options={FAJR_ALARM_LEADS.map((minutes) => [minutes, minutes ? t("ar", "fajrAlarmBefore", { minutes }) : t("ar", "fajrAlarmAtAdhan")])}
+          value={alarm.lead}
+          onPick={(lead) => changeAlarm({ lead })}
           onClose={() => setSheet(null)}
         />
       )}
