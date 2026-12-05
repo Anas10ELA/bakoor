@@ -1,6 +1,7 @@
 // Only the icons the app uses, one file each: Metro does not drop unused
 // exports, so importing from "lucide-react-native" itself would bundle all
 // of them (about 2.5 MB; docs/native-app-plan.md §3.2).
+export { default as ArrowDownToLine } from "lucide-react-native/icons/arrow-down-to-line";
 export { default as ArrowLeft } from "lucide-react-native/icons/arrow-left";
 export { default as ArrowRight } from "lucide-react-native/icons/arrow-right";
 export { default as BedDouble } from "lucide-react-native/icons/bed-double";

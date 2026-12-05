@@ -8,6 +8,7 @@ import { suggestTaskSetup } from "@/lib/taskAssist";
 import { inferTaskCategory, inferTaskIcon } from "@/lib/taskIcons";
 import { ArrowLeft, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
 import { taskLook } from "./Timeline";
+import { CarryOverTasks, OverdueReview, TaskSuggestions } from "./TaskCarry";
 import { formatDuration } from "./format";
 import { colors, fonts, radius, shadow } from "../theme";
 import { Num, Row, Txt } from "../ui";
@@ -27,8 +28,11 @@ export default function Setup({ day, onBuild }) {
   const fixed = day.data.blocks.filter((block) => block.start_time && block.end_time && block.generated_by !== "zayd" && !block.source_task_id && (!block.scheduled_date || block.scheduled_date === day.date));
   const count = tasks.length + fixed.length;
   const boundsValid = validDayBounds(day.dayStart, day.dayEnd);
+  // «مرحبًا بعودتك» can be closed for this visit (the website's overdueDismissed).
+  const [overdueClosed, setOverdueClosed] = useState(false);
   return (
     <View style={styles.page}>
+      {!overdueClosed && <OverdueReview day={day} onDismiss={() => setOverdueClosed(true)} />}
       <Composer day={day} tasks={tasks} />
       <View style={styles.entered}>
         <Row style={styles.enteredHead}>
@@ -40,6 +44,8 @@ export default function Setup({ day, onBuild }) {
       </View>
       <DayBounds day={day} />
       <PlanningHelper day={day} taskCount={tasks.length} />
+      <CarryOverTasks day={day} />
+      <TaskSuggestions day={day} />
       <View style={styles.buildBar}>
         <Pressable
           onPress={onBuild}

@@ -10,6 +10,7 @@ import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
 import CheckInSheets from "./day/CheckInSheets";
 import { ConflictCard } from "./day/DaySheets";
+import { NowWaiting, OverdueReview } from "./day/TaskCarry";
 import { FocusRecovery } from "./FocusScreen";
 import Reservoir from "./Reservoir";
 import { colors } from "./theme";
@@ -32,6 +33,8 @@ function useClock(fast) {
 export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOpenDay }) {
   const approved = Boolean(day.head);
   const [fast, setFast] = useState(false);
+  // Tasks left from earlier days: one line, opened into «مرحبًا بعودتك».
+  const [waitingOpen, setWaitingOpen] = useState(false);
   const now = useClock(fast);
   const active = activeDay(now, day.dayStart, day.dayEnd);
   const isCurrentPlan = approved && day.date === active.date;
@@ -75,6 +78,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
           </View>
         )}
         {state.next && <NextRow block={state.next} />}
+        {day.overdue.count > 0 && (waitingOpen ? <OverdueReview day={day} onDismiss={() => setWaitingOpen(false)} /> : <NowWaiting count={day.overdue.count} onOpen={() => setWaitingOpen(true)} />)}
         {isCurrentPlan && (
           <View style={styles.footer}>
             <Pressable onPress={onOpenDay} accessibilityRole="button" style={styles.openDay}>

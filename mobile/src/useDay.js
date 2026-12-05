@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildDayPathVariants, buildHabitTasks, recommendPlanVariant, buildProfileTimeBlocks, dayEndMinutes, getLocalDate, minuteOnPlanDate, minutesToTime, planningNotBefore, rescueRemainingDay, reservationBlock, timeToMinutes } from "@/lib/dayPath";
+import { buildDayPathVariants, buildHabitTasks, buildTaskSuggestions, recommendPlanVariant, buildProfileTimeBlocks, dayEndMinutes, getLocalDate, getTomorrowDate, summarizeOverdue, unfinishedBefore, minuteOnPlanDate, minutesToTime, planningNotBefore, rescueRemainingDay, reservationBlock, timeToMinutes } from "@/lib/dayPath";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { buildPlanSnapshot } from "@/lib/dayMemory";
 import { linkedBookingFields } from "@/lib/planOptions";
 import { moveMessage, resolveRevision } from "@/lib/dayEdit";
+import { carryChanges, keepEssentialDecisions, openTaskForSuggestion, overdueChanges, suggestionRecord } from "@/lib/taskCarry";
 import { donePrayers, recordPrayerDay } from "@/lib/weekStrip";
-import { applyHabitResult, completionQuestion, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
+import { applyHabitResult, completionQuestion, timelineGaps, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
 import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
@@ -16,6 +17,10 @@ export const weekStore = {
   getItem: (key) => storage.getString(key) ?? null,
   setItem: (key, value) => storage.set(key, value),
 };
+
+// Today and tomorrow are two hooks with their own copy of the tasks: when
+// one moves, adds or drops a task, the other reads its tasks again.
+const taskListeners = new Set();
 
 // One day in the app (today or tomorrow): the person's data from Appwrite,
 // the prayer times kept on the phone, and the day's plan (DayPlan
@@ -66,6 +71,13 @@ export function useDay(user, date) {
       setLoadError(true);
     }
   }, [date, repo]);
+  useEffect(() => {
+    if (!date) return undefined;
+    const listener = (from) => { if (from !== date) loadDayData(date).then(setData).catch(() => {}); };
+    taskListeners.add(listener);
+    return () => taskListeners.delete(listener);
+  }, [date]);
+  const tasksChanged = () => taskListeners.forEach((listener) => listener(date));
   useEffect(() => {
     setData(null);
     setHeads(undefined);
@@ -331,6 +343,96 @@ export function useDay(user, date) {
 
   const changeBounds = useCallback((start, end) => setBounds({ start, end }), []);
 
+  // Tasks from other days (the website's OverdueReview, CarryOverTasks and
+  // TaskSuggestions): today shows what earlier days left; tomorrow offers
+  // today's unfinished tasks and the ones that keep coming back.
+  const tomorrow = getTomorrowDate();
+  const allTasks = data ? [...data.tasks, ...(data.doneTasks || [])] : [];
+  const overdue = useMemo(() => (data && date === today ? summarizeOverdue(data.tasks, today) : { tasks: [], count: 0, minutes: 0 }), [data, date, today]);
+  const carryTasks = useMemo(() => (data && date > today ? unfinishedBefore(data.tasks, date) : []), [data, date, today]);
+  const suggestions = useMemo(() => (data && date > today ? buildTaskSuggestions(allTasks, date) : []), [data, date, today]);
+  const [taskBusy, setTaskBusy] = useState(false);
+  const [accepting, setAccepting] = useState("");
+
+  // Shown at once; the tasks go back if a save fails.
+  const changeTasks = async (entries) => {
+    const changes = new Map(entries.map((entry) => [entry.task.id, entry.changes]));
+    const before = new Map(entries.map((entry) => [entry.task.id, entry.task]));
+    const apply = (map) => setData((current) => ({ ...current, tasks: current.tasks.map((task) => (map.has(task.id) ? { ...task, ...map.get(task.id) } : task)) }));
+    apply(changes);
+    try {
+      for (const { task, changes: fields } of entries) await updateRecord("Task", task.id, fields);
+      tasksChanged();
+      return true;
+    } catch {
+      apply(before);
+      return false;
+    }
+  };
+
+  // «اليوم» / «غدًا» / «إسقاط» for tasks left from earlier days; a drop can
+  // be undone for a few seconds.
+  const resolveOverdue = async (decisions, quiet = false) => {
+    if (!decisions.length) return true;
+    setTaskBusy(true);
+    const saved = await changeTasks(decisions.map(({ task, action }) => ({ task, changes: overdueChanges(action, { today, tomorrow }) })));
+    setTaskBusy(false);
+    if (!saved) { setMessage({ text: t("ar", "overdueSaveError"), error: true }); return false; }
+    const dropped = decisions.filter((item) => item.action === "drop").map((item) => item.task);
+    if (dropped.length && !quiet) {
+      const title = dropped.map((task) => task.title).join("، ");
+      setMessage({
+        text: t("ar", "droppedWithUndo", { title }),
+        undo: async () => {
+          const back = await changeTasks(dropped.map((task) => ({ task: { ...task, status: "cancelled" }, changes: { status: task.status === "cancelled" ? "planned" : task.status || "planned" } })));
+          setMessage(back ? { text: t("ar", "dropUndone", { title }) } : { text: t("ar", "overdueSaveError"), error: true });
+        },
+      });
+    }
+    return true;
+  };
+
+  // «أبقِ الأهم فقط»: what fits today's free time stays, the rest goes to
+  // tomorrow. After approval the free time is what is left of the saved path.
+  const keepEssential = async () => {
+    let freeAfterApproval = null;
+    if (head && snapshot) {
+      const start = timeToMinutes(snapshot.day_start || dayStart);
+      const now = minuteOnPlanDate(date, new Date());
+      freeAfterApproval = timelineGaps(snapshot.schedule, start, dayEndMinutes(start, snapshot.day_end || dayEnd)).gaps
+        .filter((gap) => gap.end > now)
+        .reduce((sum, gap) => sum + gap.end - Math.max(gap.start, now), 0);
+    }
+    const plan = keepEssentialDecisions(overdue, { tasks: data.tasks, today, fullCapacity: variants?.full?.capacity || null, freeAfterApproval });
+    if (!(await resolveOverdue(plan.decisions, true))) return;
+    const done = t("ar", "keepEssentialDone", { keep: plan.keep, release: plan.release });
+    setMessage({ text: plan.minimum ? `${done} ${t("ar", "keepEssentialMinimum", { count: plan.minimum })}` : done });
+  };
+
+  // «انقلها إلى الغد»: the same tasks to this day, never copies.
+  const carryOver = async (items) => {
+    setTaskBusy(true);
+    const saved = await changeTasks(items.map((task) => ({ task, changes: carryChanges(task, date) })));
+    setTaskBusy(false);
+    setMessage(saved ? { text: t("ar", "carryMoved", { count: items.length }) } : { text: t("ar", "overdueSaveError"), error: true });
+  };
+
+  // A suggestion becomes a task for this day; one still open is moved instead.
+  const acceptSuggestion = async (suggestion) => {
+    const open = openTaskForSuggestion(suggestion, carryTasks);
+    if (open) { await carryOver([open]); return; }
+    setAccepting(suggestion.key);
+    try {
+      await addTask(suggestionRecord(suggestion, date));
+      tasksChanged();
+      setMessage({ text: t("ar", "suggestionAdded", { title: suggestion.source.title }) });
+    } catch {
+      setMessage({ text: t("ar", "suggestionAddError"), error: true });
+    } finally {
+      setAccepting("");
+    }
+  };
+
   // «أنقذ بقية يومي» (the website's rescueDay): the open tasks are placed
   // again from now, by energy, in the minimum version when chosen; prayers,
   // bookings and what is done stay where they are.
@@ -398,6 +500,7 @@ export function useDay(user, date) {
   return {
     date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
+    overdue, carryTasks, suggestions, taskBusy, accepting, resolveOverdue, keepEssential, carryOver, acceptSuggestion,
     snapshot, conflicts, resolve, rescue, editing: Boolean(draft), startEdit, cancelEdit, moveInDraft, saveEdit,
     saving, message, clearMessage: () => setMessage(null), showMessage: (text) => setMessage({ text, error: true }), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,
