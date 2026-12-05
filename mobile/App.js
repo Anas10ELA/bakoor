@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import "./src/fonts";
 import { StatusBar } from "expo-status-bar";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { AppState, Image, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarDays, Focus, UserRound } from "./src/icons";
 import { getLocalDate, getTomorrowDate } from "@/lib/dayPath";
 import { t } from "@/lib/i18n";
+import { prayerRequest } from "@/lib/liveDay";
+import { normalizeRules } from "@/lib/prayerRules";
+import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { currentUser, signOut } from "./src/backend";
+import { notify, rememberInputs, stopReminders, syncReminders } from "./src/reminders";
+// Defines the daily renewal of the reminders; it must run at start-up.
+import { keepRenewing, stopRenewing } from "./src/reminderTask";
 import { useDay } from "./src/useDay";
 import SignIn from "./src/SignIn";
 import DayScreen from "./src/DayScreen";
@@ -46,7 +52,7 @@ function Root() {
   }
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
-      {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => signOut().then(() => setUser(null))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => Promise.all([stopReminders(), stopRenewing()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
       <StatusBar style="dark" />
     </View>
   );
@@ -74,6 +80,46 @@ function Signed({ user, insets, onSignOut }) {
   const openToday = () => { setSelected(today); setTab("day"); };
   // After «راجع يومي»: tomorrow's setup (the website's planTomorrow).
   const openTomorrow = (text) => { setSelected(tomorrow); setTab("day"); if (text) otherDay.notify(text); };
+
+  // The week of reminders (letter I): scheduled again when the account's
+  // settings or the kept prayer times change, and when Bakoor comes back
+  // to the front (a new day, a new month fetched).
+  const preference = todayDay.data?.preference || null;
+  const loaded = todayDay.data !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    rememberInputs({ request: prayerRequest(preference), rules: normalizeRules(preference?.prayer_rules), evening: eveningSetting(preference) });
+    syncReminders().catch(() => {});
+    keepRenewing();
+  }, [loaded, preference, todayDay.timings]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") syncReminders().catch(() => {}); });
+    return () => subscription.remove();
+  }, []);
+
+  // A tap on a reminder opens its screen; «تم» on an adhan marks that prayer
+  // in today's path, once the day is loaded.
+  const [response, setResponse] = useState(null);
+  useEffect(() => notify.onResponse(setResponse), []);
+  useEffect(() => {
+    if (!response) return;
+    const kind = response.notification?.request?.content?.data?.kind;
+    const done = prayerDoneFromResponse(response);
+    if (!done || done.date !== today) {
+      setResponse(null);
+      if (kind === "evening") openTomorrow();
+      else setTab("now");
+      return;
+    }
+    if (!todayDay.ready) return;
+    setResponse(null);
+    setTab("now");
+    notify.dismiss(response.notification.request.identifier);
+    const block = todayDay.schedule.find((item) => item.id === done.blockId);
+    if (!todayDay.head || !block || todayDay.conflicts.length) todayDay.notify(t("ar", "reminderNeedsPlan"));
+    else if (todayDay.completedIds.has(block.id)) todayDay.notify(t("ar", "reminderPrayerAlready", { prayer: block.title }));
+    else todayDay.completeRoutineStep(block, {}).then((result) => { if (!result.ok && result.text) todayDay.showMessage(result.text); });
+  }, [response, todayDay.ready, todayDay.schedule]);
   return (
     <View style={styles.flex}>
       <Pressable style={styles.header} onPress={() => setTab("now")} accessibilityRole="button" accessibilityLabel="بكور، إلى الآن">
@@ -92,7 +138,7 @@ function Signed({ user, insets, onSignOut }) {
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}
-        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
+        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
         {TABS.map(({ key, label, Icon }) => {

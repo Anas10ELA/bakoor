@@ -1,11 +1,16 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { t } from "@/lib/i18n";
+import { prayerMinutes } from "@/lib/dayClock";
+import { PRAYER_LEADS } from "@/lib/reminders";
+import { eveningSetting } from "@/lib/reminderPlan";
+import { clock12 } from "@/lib/timeWheel";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
-import { BellRing, Check, ChevronDown, LogOut, MapPin, Minus, Plus, RotateCcw, UserRound } from "./icons";
+import { BellRing, Check, ChevronDown, LogOut, MapPin, Minus, MoonStar, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
+import { notify, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { savePreference } from "./backend";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
@@ -15,7 +20,7 @@ import { Button, Field, Num, Row, Txt } from "./ui";
 // the day is built on, each saved to the account (UserPreference) the moment
 // it changes, like the website: place, calculation method, Asr school, the
 // high-latitude rule, the mosque's minutes, Friday and Ramadan.
-export default function AccountScreen({ user, preference, onSaved, onSignOut, bottomInset }) {
+export default function AccountScreen({ user, preference, timings = null, onSaved, onSignOut, bottomInset }) {
   const current = prayerRequest(preference);
   const rules = normalizeRules(preference?.prayer_rules);
   const [editingPlace, setEditingPlace] = useState(false);
@@ -32,21 +37,68 @@ export default function AccountScreen({ user, preference, onSaved, onSignOut, bo
     setHaptics(next);
     if (next) feedback("success");
   };
+
+  // «التذكيرات» (letter I): the adhan and its lead are this phone's; the
+  // evening reminder is the account's, like the website. The permission is
+  // read again whenever Bakoor comes back from the phone's settings.
+  const [reminders, setReminders] = useState(reminderSettings);
+  const [permission, setPermission] = useState("undetermined");
+  const [exact, setExact] = useState(true);
+  useEffect(() => {
+    const read = () => { notify.permission().then(setPermission); notify.exactAlarm().then(setExact); };
+    read();
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") read(); });
+    return () => subscription.remove();
+  }, []);
+  const evening = eveningSetting(preference);
+  const isha = timings ? prayerMinutes(timings).Isha : null;
+  const askPermission = async () => {
+    let state = await notify.permission();
+    if (state !== "granted") state = await notify.requestPermission();
+    setPermission(state);
+    return state === "granted";
+  };
+  const changeReminders = (changes) => {
+    saveReminderSettings(changes);
+    setReminders(reminderSettings());
+    syncReminders().catch(() => {});
+  };
+  const togglePrayers = async () => {
+    if (reminders.prayers) {
+      changeReminders({ prayers: false });
+      setNote({ text: t("ar", "prayerRemindersDisabled"), section: "reminders" });
+      return;
+    }
+    if (!(await askPermission())) { setNote({ text: t("ar", "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
+    changeReminders({ prayers: true });
+    feedback("success");
+    setNote({ text: t("ar", "phonePrayerRemindersEnabled"), section: "reminders" });
+  };
+  const toggleEvening = async () => {
+    const next = !evening.enabled;
+    if (next) await askPermission();
+    save({ evening_planning_enabled: next }, t("ar", next ? "reminderEnabled" : "reminderDisabled"), "reminders");
+  };
+  const allowExact = async () => {
+    const granted = await notify.requestExactAlarm();
+    setExact(granted);
+    if (granted) syncReminders({ force: true }).catch(() => {});
+  };
   const method = prayerMethods.find(([id]) => id === current.method);
   const place = [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join("، ") || t("ar", "settingsLocationMissing");
   const name = user.name || preference?.display_name || "صديق بكور";
 
   // One change, saved at once; a new settings record also needs the name.
-  const save = async (changes, done = "حُفظ. يُبنى يومك القادم على هذا.") => {
+  const save = async (changes, done = "حُفظ. يُبنى يومك القادم على هذا.", section = "prayer") => {
     setSaving(true);
     setNote(null);
     try {
       const saved = await savePreference(user, preference, preference ? changes : { ...changes, display_name: name, language: "ar" });
-      setNote({ text: done });
+      setNote({ text: done, section });
       onSaved(saved);
       return true;
     } catch {
-      setNote({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true });
+      setNote({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true, section });
       return false;
     } finally {
       setSaving(false);
@@ -131,13 +183,44 @@ export default function AccountScreen({ user, preference, onSaved, onSignOut, bo
           <SettingRow label={t("ar", "ramadanLabel")} hint={t("ar", "ramadanHint")}>
             <Select value={t("ar", rules.ramadan === "off" ? "ramadanOff" : "ramadanAuto")} label={t("ar", "ramadanLabel")} onPress={() => setSheet("ramadan")} />
           </SettingRow>
-          {note && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
+          {note && note.section !== "reminders" && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
         </Section>
 
         <Section Icon={BellRing} title={t("ar", "settingsReminders")}>
-          <SettingRow label={t("ar", "feedbackHaptics")} hint={t("ar", "feedbackHapticsHint")} first inline>
+          <SettingRow
+            label={t("ar", "prayerRemindersLabel")}
+            hint={t("ar", permission === "denied" ? "phonePrayerRemindersBlocked" : reminders.prayers && permission === "granted" ? "phonePrayerRemindersOn" : "prayerRemindersOff")}
+            first
+            inline
+          >
+            <Switch checked={reminders.prayers && permission === "granted"} label={t("ar", "prayerRemindersLabel")} onChange={togglePrayers} />
+          </SettingRow>
+          {permission === "denied" && (
+            <View style={{ paddingBottom: 12 }}>
+              <Secondary label={t("ar", "phoneOpenSettings")} icon={<SlidersHorizontal size={16} color={colors.ink} />} onPress={notify.openSettings} />
+            </View>
+          )}
+          {reminders.prayers && permission === "granted" && (
+            <SettingRow label={t("ar", "prayerLeadLabel")} hint={t("ar", "prayerLeadHint")}>
+              <Select value={reminders.lead ? t("ar", "prayerLeadMinutes", { minutes: reminders.lead }) : t("ar", "prayerLeadAtAdhan")} label={t("ar", "prayerLeadLabel")} onPress={() => setSheet("lead")} />
+            </SettingRow>
+          )}
+          {reminders.prayers && permission === "granted" && !exact && (
+            <SettingRow label={t("ar", "exactAlarmLabel")} hint={t("ar", "exactAlarmHint")}>
+              <Secondary label={t("ar", "exactAlarmAllow")} icon={<Timer size={16} color={colors.ink} />} onPress={allowExact} />
+            </SettingRow>
+          )}
+          <SettingRow label={t("ar", "eveningReminder")} hint={isha !== null ? t("ar", "afterIshaAt", { time: clock12(isha + evening.offset) }) : null} inline>
+            <Switch checked={evening.enabled} label={t("ar", "eveningReminder")} disabled={saving} onChange={toggleEvening} />
+          </SettingRow>
+          <SettingRow label={t("ar", "feedbackHaptics")} hint={t("ar", "feedbackHapticsHint")} inline>
             <Switch checked={haptics} label={t("ar", "feedbackHaptics")} onChange={toggleHaptics} />
           </SettingRow>
+          {note?.section === "reminders" && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
+          <Row style={styles.scope}>
+            <MoonStar size={15} color={colors.muted} />
+            <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "phoneRemindersScope")}</Txt>
+          </Row>
         </Section>
 
         <Section Icon={UserRound} title={t("ar", "settingsAccount")}>
@@ -179,6 +262,15 @@ export default function AccountScreen({ user, preference, onSaved, onSignOut, bo
       )}
       {sheet === "ramadan" && (
         <ChoiceSheet title={t("ar", "ramadanLabel")} options={[["auto", t("ar", "ramadanAuto")], ["off", t("ar", "ramadanOff")]]} value={rules.ramadan} onPick={(ramadan) => saveRules({ ...rules, ramadan })} onClose={() => setSheet(null)} />
+      )}
+      {sheet === "lead" && (
+        <ChoiceSheet
+          title={t("ar", "prayerLeadLabel")}
+          options={PRAYER_LEADS.map((minutes) => [minutes, minutes ? t("ar", "prayerLeadMinutes", { minutes }) : t("ar", "prayerLeadAtAdhan")])}
+          value={reminders.lead}
+          onPick={(lead) => changeReminders({ lead })}
+          onClose={() => setSheet(null)}
+        />
       )}
       {sheet === "offsets" && <OffsetsSheet offsets={rules.offsets} onSave={(offsets) => saveRules({ ...rules, offsets })} onClose={() => setSheet(null)} />}
     </View>
@@ -316,6 +408,7 @@ const styles = StyleSheet.create({
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface },
   option: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 12, borderRadius: radius.control, gap: 8 },
   optionOn: { backgroundColor: colors.indigoSoft },
+  scope: { gap: 8, alignItems: "flex-start", paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   offsetRow: { gap: 12, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
   offsetStepper: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   offsetValue: { minWidth: 64 },

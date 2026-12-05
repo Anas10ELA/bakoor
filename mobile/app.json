@@ -14,7 +14,10 @@
       "adaptiveIcon": {
         "backgroundColor": "#0b132b",
         "foregroundImage": "./assets/bakoor-icon.png"
-      }
+      },
+      "permissions": [
+        "SCHEDULE_EXACT_ALARM"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,6 +37,14 @@
             "./assets/fonts/IBMPlexSansArabic_600SemiBold.ttf",
             "./assets/fonts/IBMPlexSansArabic_700Bold.ttf"
           ]
+        }
+      ],
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#B9811F"
         }
       ]
     ],
