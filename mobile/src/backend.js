@@ -74,15 +74,20 @@ export const tasksFor = (date) => listRecords("Task", [Query.equal("scheduled_da
 // Everything one day needs, read together (the website's own data, shape for
 // shape): settings, open tasks, habits and the day's logs, booked times.
 const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
+// Besides the open work: the latest completed tasks (their real minutes teach
+// the planner and the task helper) and the recent day reviews (which plan
+// level Bakoor recommends), as on the website.
 export async function loadDayData(date) {
-  const [preferences, tasks, habits, habitLogs, blocks] = await Promise.all([
+  const [preferences, tasks, habits, habitLogs, blocks, doneTasks, reviews] = await Promise.all([
     listRecords("UserPreference", [Query.orderDesc("$updatedAt")]),
     listRecords("Task", [Query.equal("status", OPEN_TASK), Query.orderAsc("$createdAt")]),
     listRecords("Habit", [Query.orderAsc("$createdAt")]),
     listRecords("HabitLog", [Query.equal("log_date", date)]),
     listRecords("TimeBlock", [Query.orderAsc("$createdAt")]),
+    listRecords("Task", [Query.equal("status", "completed"), Query.orderDesc("$updatedAt")]),
+    listRecords("DailyReview", [Query.orderDesc("$createdAt")]),
   ]);
-  return { preference: preferences[0] || null, tasks, habits, habitLogs, blocks };
+  return { preference: preferences[0] || null, tasks, habits, habitLogs, blocks, doneTasks, reviews };
 }
 
 export async function savePreference(user, existing, changes) {

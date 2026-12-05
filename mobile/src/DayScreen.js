@@ -8,6 +8,7 @@ import { freeDurationText } from "@/lib/dayGaps";
 import { activeBlock, dayRisk, offerGap, shrinkSpentGaps, timelineGaps } from "@/lib/liveDay";
 import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
+import PlanOptions from "./day/PlanOptions";
 import CheckInSheets from "./day/CheckInSheets";
 import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
@@ -131,6 +132,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
             </Row>
           )}
         </View>
+
+        {!approved && <PlanOptions day={day} />}
 
         <View style={styles.ribbon}>
           {approved && (

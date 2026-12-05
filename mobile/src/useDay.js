@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { buildDayPathVariants, buildHabitTasks, buildProfileTimeBlocks, getLocalDate, minutesToTime, planningNotBefore, reservationBlock } from "@/lib/dayPath";
+import { buildDayPathVariants, buildHabitTasks, recommendPlanVariant, buildProfileTimeBlocks, getLocalDate, minutesToTime, planningNotBefore, reservationBlock } from "@/lib/dayPath";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { buildPlanSnapshot } from "@/lib/dayMemory";
+import { linkedBookingFields } from "@/lib/planOptions";
 import { donePrayers, recordPrayerDay } from "@/lib/weekStrip";
 import { applyHabitResult, completionQuestion, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
@@ -81,11 +82,18 @@ export function useDay(user, date) {
   const timings = useMemo(() => (prayerDay ? applyOffsets(prayerDay.timings, rules.offsets) : null), [prayerDay, rules]);
 
   const habitTasks = useMemo(() => (data ? buildHabitTasks(data.habits, data.habitLogs, date, "ar") : []), [data, date]);
-  const proposal = useMemo(() => {
+  // The three plans (full / balanced / minimum) and the one Bakoor
+  // recommends from the person's style and recent reviews; the person may
+  // pick another before approving (the website's DayPlanPanel).
+  const recommendation = useMemo(() => recommendPlanVariant({ profile: preference || {}, reviews: data?.reviews || [], date }), [preference, data, date]);
+  const [chosenVariant, setChosenVariant] = useState(null);
+  const variants = useMemo(() => {
     if (!data || !timings || head) return null;
     const profileBlocks = buildProfileTimeBlocks(preference, timings, date, "ar");
     return buildDayPathVariants({
       tasks: [...data.tasks, ...habitTasks],
+      // Completed tasks with real minutes teach the planner its estimates.
+      learningTasks: [...data.tasks, ...(data.doneTasks || []), ...habitTasks],
       blocks: [...data.blocks, ...profileBlocks],
       timings,
       dayStart,
@@ -96,8 +104,10 @@ export function useDay(user, date) {
       notBefore: planningNotBefore(date, new Date()),
       today,
       prayerRules: rules,
-    }).balanced;
+    });
   }, [data, habitTasks, timings, head, date, today, preference, dayStart, dayEnd, rules]);
+  const variant = chosenVariant || recommendation.id;
+  const proposal = variants ? variants[variant] || variants.balanced : null;
 
   const snapshot = local || head?.snapshot || null;
   const schedule = snapshot?.schedule || proposal?.schedule || [];
@@ -141,7 +151,7 @@ export function useDay(user, date) {
     actualByBlock: changes.actualByBlock || previous?.actual_by_block || {},
     dayStart: previous?.day_start || dayStart,
     dayEnd: previous?.day_end || dayEnd,
-    variant: previous?.variant || "balanced",
+    variant: previous?.variant || variant,
     energy: previous?.energy || "medium",
     language: "ar",
     timezone: previous?.timezone || prayerDay?.timezone || "",
@@ -272,7 +282,7 @@ export function useDay(user, date) {
   }, [data]);
 
   // A booked time (TimeBlock): from the setup screen or a free-time pill.
-  const addBlock = useCallback(async ({ title, start, end }) => {
+  const addBlock = useCallback(async ({ title, start, end, link = null }) => {
     const created = await createRecord("TimeBlock", user, {
       title,
       block_type: "fixed",
@@ -283,9 +293,7 @@ export function useDay(user, date) {
       is_locked: true,
       generated_by: "user",
       color_key: "amber",
-      linked_task_id: "",
-      linked_task_title: "",
-      relative_offset_minutes: 0,
+      ...linkedBookingFields(link?.task || null, link?.offset || 0),
     });
     setData((current) => ({ ...current, blocks: [...current.blocks, created] }));
     return created;
@@ -307,7 +315,7 @@ export function useDay(user, date) {
   const changeBounds = useCallback((start, end) => setBounds({ start, end }), []);
 
   return {
-    date, today, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
+    date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
     saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,

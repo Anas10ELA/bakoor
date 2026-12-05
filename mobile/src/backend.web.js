@@ -53,14 +53,16 @@ const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
 export const tasksFor = (date) => listRecords("Task", { scheduled_date: date });
 
 export async function loadDayData(date) {
-  const [preferences, tasks, habits, habitLogs, blocks] = await Promise.all([
+  const [preferences, tasks, habits, habitLogs, blocks, doneTasks, reviews] = await Promise.all([
     listRecords("UserPreference"),
     listRecords("Task", { status: OPEN_TASK }),
     listRecords("Habit"),
     listRecords("HabitLog", { log_date: date }),
     listRecords("TimeBlock"),
+    listRecords("Task", { status: "completed" }),
+    listRecords("DailyReview"),
   ]);
-  return { preference: preferences.at(-1) || null, tasks, habits, habitLogs, blocks };
+  return { preference: preferences.at(-1) || null, tasks, habits, habitLogs, blocks, doneTasks, reviews };
 }
 
 export async function savePreference(user, existing, changes) {

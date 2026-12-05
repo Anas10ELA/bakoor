@@ -3,8 +3,10 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react
 import { t } from "@/lib/i18n";
 import { bookingAroundPrayers, crossesMidnight, normalizeRecurrenceKey, taskBelongsToDate, timeToMinutes, validDayBounds } from "@/lib/dayPath";
 import { parseQuickTask } from "@/lib/quickAdd";
+import { LINK_OFFSETS, planningHelperMessage } from "@/lib/planOptions";
+import { suggestTaskSetup } from "@/lib/taskAssist";
 import { inferTaskCategory, inferTaskIcon } from "@/lib/taskIcons";
-import { ArrowLeft, ChevronDown, Clock3, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
+import { ArrowLeft, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
 import { taskLook } from "./Timeline";
 import { formatDuration } from "./format";
 import { colors, fonts, radius, shadow } from "../theme";
@@ -27,7 +29,7 @@ export default function Setup({ day, onBuild }) {
   const boundsValid = validDayBounds(day.dayStart, day.dayEnd);
   return (
     <View style={styles.page}>
-      <Composer day={day} />
+      <Composer day={day} tasks={tasks} />
       <View style={styles.entered}>
         <Row style={styles.enteredHead}>
           <Txt size="meta" weight={700}>{t("ar", "entered")}</Txt>
@@ -37,6 +39,7 @@ export default function Setup({ day, onBuild }) {
         {fixed.map((block) => <EnteredBlock key={block.id} block={block} />)}
       </View>
       <DayBounds day={day} />
+      <PlanningHelper day={day} taskCount={tasks.length} />
       <View style={styles.buildBar}>
         <Pressable
           onPress={onBuild}
@@ -54,7 +57,7 @@ export default function Setup({ day, onBuild }) {
   );
 }
 
-function Composer({ day }) {
+function Composer({ day, tasks }) {
   const [type, setType] = useState("task");
   const [title, setTitle] = useState("");
   const [energy, setEnergy] = useState("medium");
@@ -66,6 +69,8 @@ function Composer({ day }) {
   const [minimumDuration, setMinimumDuration] = useState(15);
   const [start, setStart] = useState("07:00");
   const [end, setEnd] = useState("07:45");
+  const [linked, setLinked] = useState("");
+  const [offset, setOffset] = useState(120);
   const [open, setOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,6 +86,10 @@ function Composer({ day }) {
     if (quick.essential) setEssential(true);
   }, [quick?.duration, quick?.anchor, quick?.essential]);
   const taskTitle = quick ? quick.title : title.trim();
+  // «مساعد المهمة»: the duration and energy from the same task done before
+  // (its real minutes when recorded), or from its kind.
+  const suggestion = useMemo(() => (type === "task" ? suggestTaskSetup(taskTitle, [...day.data.tasks, ...(day.data.doneTasks || [])], day.date) : null), [type, taskTitle, day.data, day.date]);
+  const suggestionApplied = suggestion && energy === suggestion.energy && Number(duration) === suggestion.duration;
   const icon = inferTaskIcon(type === "task" ? taskTitle : title, type === "task" ? inferTaskCategory(taskTitle) : "personal", type);
   const { Icon, color } = taskLook(icon, type);
   const startMinute = CLOCK.test(start) ? timeToMinutes(start) : null;
@@ -120,7 +129,8 @@ function Composer({ day }) {
           ...(minimumOn ? { minimum_version: minimumVersion.trim(), minimum_duration_minutes: Number(minimumDuration) } : {}),
         });
       } else {
-        await day.addBlock({ title: title.trim(), start: startMinute, end: endMinute });
+        const task = tasks.find((item) => item.id === linked) || null;
+        await day.addBlock({ title: title.trim(), start: startMinute, end: endMinute, link: task ? { task, offset } : null });
       }
       setTitle("");
       setEssential(false);
@@ -173,6 +183,21 @@ function Composer({ day }) {
           </Row>
         )}
       </View>
+
+      {suggestion && (
+        <Row style={styles.helper} accessibilityLiveRegion="polite">
+          <BrainCircuit size={19} color={colors.indigo} />
+          <View style={styles.flex}>
+            <Txt weight={700} style={styles.small14}>{t("ar", "taskHelperTitle")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t("ar", `taskHelper_${suggestion.source}`, { count: suggestion.samples })}</Txt>
+            <Txt size="meta" weight={700}>{`${formatDuration(suggestion.duration)} · ${t("ar", suggestion.energy)}`}</Txt>
+          </View>
+          <Pressable onPress={() => { setDuration(suggestion.duration); setEnergy(suggestion.energy); }} disabled={suggestionApplied} accessibilityRole="button" accessibilityState={{ disabled: Boolean(suggestionApplied) }} style={[styles.helperButton, suggestionApplied && styles.disabled]}>
+            {suggestionApplied ? <Check size={15} color={colors.indigo} /> : <WandSparkles size={15} color={colors.indigo} />}
+            <Txt size="meta" weight={700} color={colors.indigo}>{t("ar", suggestionApplied ? "taskHelperApplied" : "taskHelperApply")}</Txt>
+          </Pressable>
+        </Row>
+      )}
 
       {type === "task" ? (
         <View style={styles.details}>
@@ -256,6 +281,26 @@ function Composer({ day }) {
               prayers: booking.prayers.map((prayer) => `${prayer.title} (${clockOf(prayer.start)} – ${clockOf(prayer.end)})`).join(t("ar", "listAnd")),
               pieces: booking.pieces.map((piece) => `${clockOf(piece.start)} – ${clockOf(piece.end)}`).join(t("ar", "listComma")),
             })}</Txt>
+          )}
+          {tasks.length > 0 && (
+            <View style={styles.link}>
+              <Row style={{ gap: 8 }}>
+                <Link2 size={17} color={colors.muted} />
+                <Txt weight={600} style={styles.label}>{t("ar", "linkTask")}</Txt>
+              </Row>
+              <Row style={styles.chips}>
+                <Chip label={t("ar", "noLink")} on={!linked} onPress={() => setLinked("")} />
+                {tasks.map((task) => <Chip key={task.id} label={task.title} on={linked === task.id} onPress={() => setLinked(task.id)} />)}
+              </Row>
+              {!!linked && (
+                <>
+                  <Txt weight={600} style={styles.label}>{t("ar", "startsAfter")}</Txt>
+                  <Row style={styles.chips}>
+                    {LINK_OFFSETS.map(([value, key]) => <Chip key={value} label={t("ar", key)} on={offset === value} onPress={() => setOffset(value)} />)}
+                  </Row>
+                </>
+              )}
+            </View>
           )}
         </View>
       )}
@@ -386,6 +431,27 @@ function DayBounds({ day }) {
   );
 }
 
+// «مساعد التخطيط»: one sentence on the day being prepared (the website's
+// planning helper).
+function PlanningHelper({ day, taskCount }) {
+  const [open, setOpen] = useState(false);
+  const message = planningHelperMessage({ taskCount, timesReady: Boolean(day.timings), full: day.variants?.full });
+  return (
+    <View style={styles.fold}>
+      <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.foldSummary}>
+        <BrainCircuit size={19} color={colors.ink} />
+        <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", "planningHelperTitle")}</Txt>
+        <ChevronDown size={17} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
+      </Pressable>
+      {open && (
+        <View style={styles.foldBody}>
+          <Txt color={colors.muted} style={styles.small14}>{t("ar", message.key, message.params)}</Txt>
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   page: { gap: 24 },
@@ -434,5 +500,8 @@ const styles = StyleSheet.create({
   foldSummary: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 16 },
   foldBody: { paddingHorizontal: 16, paddingBottom: 16, gap: 10 },
   buildBar: { gap: 6 },
+  helper: { gap: 10, padding: 12, borderRadius: radius.card, backgroundColor: colors.indigoSoft, alignItems: "flex-start" },
+  helperButton: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", gap: 4, alignSelf: "center" },
+  link: { gap: 8, paddingTop: 4 },
   primary: { minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
 });
