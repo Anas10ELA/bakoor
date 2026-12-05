@@ -8,6 +8,7 @@ import { freeDurationText } from "@/lib/dayGaps";
 import { activeBlock, dayRisk, offerGap, shrinkSpentGaps, timelineGaps } from "@/lib/liveDay";
 import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
+import CheckInSheets from "./day/CheckInSheets";
 import Setup from "./day/Setup";
 import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
@@ -166,6 +167,7 @@ export default function DayScreen({ day, bottomInset, header = null }) {
           active={active}
           interactive={approved}
           onToggle={(block) => day.toggle(block, nowMinute)}
+          onRecover={day.openRecovery}
           onOpenGap={setOpenGap}
           onLayoutActive={(top) => {
             if (scrolled.current) return;
@@ -189,6 +191,7 @@ export default function DayScreen({ day, bottomInset, header = null }) {
       )}
 
       {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
+      <CheckInSheets day={day} />
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + (approved ? 88 : 136)} />}
     </View>
   );

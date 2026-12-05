@@ -8,6 +8,7 @@ import { blockCountdown, formatCountdown } from "@/lib/countdown";
 import { ArrowLeft, CalendarDays, Check, Moon, Plus, RotateCcw, Sun, Sunset } from "./icons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
+import CheckInSheets from "./day/CheckInSheets";
 import { colors } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
 
@@ -56,7 +57,7 @@ export default function NowScreen({ day, bottomInset, onPlan, onOpenDay }) {
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
         {state.current ? (
-          <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} />
+          <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} />
         ) : (
           <View style={styles.empty}>
             {windingDown ? <Moon size={30} color={colors.blue} /> : state.mode === "unplanned" ? <CalendarDays size={30} color={colors.blue} /> : <Sun size={30} color={colors.blue} />}
@@ -80,6 +81,7 @@ export default function NowScreen({ day, bottomInset, onPlan, onOpenDay }) {
           </View>
         )}
       </ScrollView>
+      <CheckInSheets day={day} />
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
     </View>
   );
@@ -144,7 +146,7 @@ function PrayerDots({ schedule, completedIds }) {
 }
 
 // The block of this moment: the time reservoir drains as it runs.
-function CurrentAction({ block, now, planDate, complete, onToggle }) {
+function CurrentAction({ block, now, planDate, complete, onToggle, onRecover }) {
   const countdown = blockCountdown(block, now, complete, planDate);
   const { Icon, color } = taskLook(block.icon, block.kind);
   const fraction = countdown.fraction;
@@ -177,7 +179,14 @@ function CurrentAction({ block, now, planDate, complete, onToggle }) {
             <Txt weight={600} style={styles.buttonText}>{t("ar", "nowUndoCompletion")}</Txt>
           </Pressable>
         ) : (
-          <NowPrimary label={t("ar", "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} />
+          <Row style={{ gap: 8 }}>
+            <NowPrimary label={t("ar", "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} style={styles.flex} />
+            {block.kind === "task" && !block.sourceHabitId && (
+              <Pressable onPress={onRecover} accessibilityRole="button" accessibilityLabel={t("ar", "couldNotDo")} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}>
+                <RotateCcw size={19} color={colors.ink} />
+              </Pressable>
+            )}
+          </Row>
         )}
       </View>
     </View>
@@ -230,6 +239,7 @@ const styles = StyleSheet.create({
   planButton: { marginTop: 8, alignSelf: "stretch" },
   primary: { minHeight: 50, borderRadius: 4, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16, shadowColor: "#b47b20", shadowOpacity: 1, shadowRadius: 0, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   primaryPressed: { shadowOpacity: 0, elevation: 0, transform: [{ translateY: 1 }] },
+  iconButton: { width: 48, minHeight: 48, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
   secondary: { minHeight: 48, borderRadius: 4, borderWidth: 1, borderColor: colors.hairline, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
   buttonText: { fontSize: 15, lineHeight: 24 },
   action: { flexDirection: "row-reverse", gap: 12, paddingTop: 28, paddingBottom: 30 },

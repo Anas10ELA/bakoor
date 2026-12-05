@@ -3,7 +3,8 @@ import { buildDayPathVariants, buildHabitTasks, buildProfileTimeBlocks, getLocal
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { buildPlanSnapshot } from "@/lib/dayMemory";
 import { donePrayers, recordPrayerDay } from "@/lib/weekStrip";
-import { markBlock, planRevision, prayerRequest } from "@/lib/liveDay";
+import { applyHabitResult, completionQuestion, estimateMessageKey, markBlock, planRevision, prayerRequest, recoverBlock } from "@/lib/liveDay";
+import { t } from "@/lib/i18n";
 import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 
@@ -28,6 +29,9 @@ export function useDay(user, date) {
   const [prayerFailed, setPrayerFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
+  // A question before a block is done (the website's dialogs): «كم
+  // استغرقت؟» for a task, the result for a habit, «لم أستطع» to move it.
+  const [checkIn, setCheckIn] = useState(null);
   // The day as shown: the saved plan plus taps still on their way.
   const [local, setLocal] = useState(null);
   const repo = useMemo(() => dayPlanRepository(user), [user.$id]);
@@ -144,6 +148,7 @@ export function useDay(user, date) {
     tasks: data.tasks,
     previous,
     habitResults: changes.habitResults,
+    taskOverrides: changes.taskOverrides,
   });
 
   const approve = useCallback(async () => {
@@ -153,29 +158,83 @@ export function useDay(user, date) {
     return record;
   }, [proposal, timings, persist, date, today]);
 
-  const toggle = useCallback((block, nowMinute) => {
-    if (!head) return;
-    const done = completedIds.has(block.id);
-    // A prayer is marked prayed only once its time has come (AUDIT.md A-22).
-    if (!done && block.kind === "prayer" && (date > today || (date === today && nowMinute < block.start))) {
-      setMessage({ text: `لم يدخل وقت ${block.title} بعد (${minutesToTime(block.start % 1440)}).`, error: true });
-      return;
-    }
+  // Shown at the tap; the saved revision follows (or the day goes back).
+  const show = (changes) => setLocal({
+    ...snapshot,
+    ...(changes.schedule ? { schedule: changes.schedule } : {}),
+    ...(changes.completedIds ? { completed_ids: [...changes.completedIds] } : {}),
+    ...(changes.actualByBlock ? { actual_by_block: changes.actualByBlock } : {}),
+    ...(changes.habitResults ? { habit_results: changes.habitResults } : {}),
+    ...(changes.taskOverrides ? { task_overrides: changes.taskOverrides } : {}),
+  });
+
+  const complete = useCallback((block, options = {}) => {
     const habit = block.sourceHabitId ? data.habits.find((item) => item.id === block.sourceHabitId) : null;
-    const optimistic = markBlock(snapshot, block, !done, { habit, logDate: date });
-    setLocal({ ...snapshot, completed_ids: [...optimistic.completedIds], actual_by_block: optimistic.actualByBlock, habit_results: optimistic.habitResults });
-    if (!done && block.kind === "prayer") {
+    show(markBlock(snapshot, block, true, { habit, logDate: date, ...options }));
+    if (block.kind === "prayer") {
       const prayers = schedule.filter((item) => item.kind === "prayer");
       const all = prayers.every((item) => item.id === block.id || completedIds.has(item.id));
       setMessage({ text: all ? "أتممت الصلوات الخمس اليوم · تقبّل الله" : `تقبّل الله · ${block.title}`, undo: () => toggleBack(block) });
+    } else if (options.minutes !== undefined) {
+      setMessage({ text: t("ar", estimateMessageKey(block.duration, options.minutes)), undo: () => toggleBack(block) });
+    } else {
+      setMessage({ text: `تم · ${block.title}`, undo: () => toggleBack(block) });
     }
-    persist((previous) => snapshotFrom(previous, markBlock(previous, block, !done, { habit, logDate: date })), { type: done ? "reopen" : "complete", block_id: block.id });
-  }, [head, completedIds, snapshot, schedule, data, date, today, persist]);
+    return persist((previous) => snapshotFrom(previous, markBlock(previous, block, true, { habit, logDate: date, ...options })), { type: "complete", block_id: block.id });
+  }, [snapshot, schedule, completedIds, data, date, persist]);
+
+  const toggle = useCallback((block, nowMinute) => {
+    if (!head) return;
+    if (completedIds.has(block.id)) {
+      show(markBlock(snapshot, block, false, { logDate: date }));
+      persist((previous) => snapshotFrom(previous, markBlock(previous, block, false, { logDate: date })), { type: "reopen", block_id: block.id });
+      return;
+    }
+    // A prayer is marked prayed only once its time has come (AUDIT.md A-22).
+    if (block.kind === "prayer" && (date > today || (date === today && nowMinute < block.start))) {
+      setMessage({ text: t("ar", "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }), error: true });
+      return;
+    }
+    const question = completionQuestion(block, data.habits, snapshot.actual_by_block);
+    if (question === "habit") {
+      const habit = data.habits.find((item) => item.id === block.sourceHabitId);
+      setCheckIn({ type: "habit", block, habit, existing: snapshot.habit_results?.[habit.id]?.actual_amount > 0 ? snapshot.habit_results[habit.id] : data.habitLogs.find((log) => log.habit_id === habit.id && log.log_date === date) || null });
+      return;
+    }
+    if (question === "actual") { setCheckIn({ type: "actual", block }); return; }
+    complete(block);
+  }, [head, completedIds, snapshot, data, date, today, persist, complete]);
 
   const toggleBack = (block) => {
     persist((previous) => snapshotFrom(previous, markBlock(previous, block, false, { logDate: date })), { type: "reopen", block_id: block.id });
     setMessage(null);
   };
+
+  // «احفظ الوقت وأكمل» / «أكمل دون تسجيل الوقت».
+  const completeTask = useCallback((block, minutes, taskFinished) => {
+    setCheckIn(null);
+    return complete(block, { minutes, taskFinished });
+  }, [complete]);
+
+  // A habit's result from its check-in; throws when it was not saved, so
+  // the sheet stays open with its error.
+  const submitHabit = useCallback(async (payload, habit) => {
+    show(applyHabitResult(snapshot, payload, habit));
+    const record = await persist((previous) => snapshotFrom(previous, applyHabitResult(previous, payload, habit)), { type: "habit_result", block_id: snapshot.schedule.find((item) => item.sourceHabitId === payload.habit_id)?.id });
+    if (!record) throw new Error("PLAN_NOT_SAVED");
+    setMessage({ text: t("ar", "habitResultSaved") });
+  }, [snapshot, persist]);
+
+  // «لم أستطع»: the block moves later today, or its task to tomorrow.
+  const openRecovery = useCallback((block) => setCheckIn({ type: "recover", block }), []);
+  const recover = useCallback(async (block, choice, start) => {
+    setCheckIn(null);
+    const reason = t("ar", "reasonRecovered");
+    show(recoverBlock(snapshot, block, choice, start, date, reason));
+    const record = await persist((previous) => snapshotFrom(previous, recoverBlock(previous, block, choice, start, date, reason)), { type: choice === "tomorrow" ? "defer" : "reschedule", block_id: block.id });
+    if (!record) { setMessage({ text: t("ar", "recoveryError"), error: true }); return; }
+    setMessage({ text: choice === "tomorrow" ? t("ar", "movedTomorrow", { title: block.title }) : t("ar", "recoveredAt", { title: block.title, time: minutesToTime(start % 1440) }) });
+  }, [snapshot, date, persist]);
 
   // A task for Bakoor to place: the record the setup screen built (the
   // website's TaskComposer, field for field).
@@ -235,7 +294,7 @@ export function useDay(user, date) {
   return {
     date, today, data, loadError, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
-    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, addTask, removeTask, addBlock, setBounds: changeBounds,
+    saving, message, clearMessage: () => setMessage(null), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,
   };
 }

@@ -4,7 +4,7 @@ import { register } from "node:module";
 import { fixtureTimings } from "./prayerFixture.mjs";
 
 register("./aliasHooks.mjs", import.meta.url);
-const { activeBlock, dayRisk, markBlock, offerGap, planRevision, prayerRequest, shrinkSpentGaps, timelineGaps, visibleHourMarkers } = await import("../src/lib/liveDay.js");
+const { activeBlock, applyHabitResult, completionQuestion, dayRisk, estimateMessageKey, markBlock, offerGap, planRevision, prayerRequest, recoverBlock, recoverySuggestions, shrinkSpentGaps, timelineGaps, visibleHourMarkers } = await import("../src/lib/liveDay.js");
 const { buildDayPath, timeToMinutes } = await import("../src/lib/dayPath.js");
 const { buildPlanSnapshot, validateSnapshot } = await import("../src/lib/dayMemory.js");
 
@@ -74,14 +74,14 @@ test("active block: the one under way, else the next open one", () => {
 test("marking done and undoing: tasks keep their minutes, habits log the full target, undo clears both", () => {
   const snapshot = buildPlanSnapshot({ schedule: plan.schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
   const task = plan.schedule.find((block) => block.kind === "task" && block.sourceId === "t1");
-  const done = markBlock(snapshot, task, true);
+  const done = markBlock(snapshot, task, true, { minutes: task.duration });
   assert.ok(done.completedIds.has(task.id));
   assert.equal(done.actualByBlock[task.id], task.duration);
   const undone = markBlock({ ...snapshot, completed_ids: [...done.completedIds], actual_by_block: done.actualByBlock }, task, false);
   assert.equal(undone.completedIds.has(task.id), false);
   assert.equal(task.id in undone.actualByBlock, false);
 
-  const habit = { id: "h1", title: "ورد", target_amount: 2, minimum_amount: 1, unit: "pages" };
+  const habit = { id: "h1", title: "ورد", amount: 2, minimum_amount: 1, unit: "pages" };
   const habitBlock = { id: "hb", kind: "task", sourceId: "habit-h1", sourceHabitId: "h1", start: 400, end: 410, duration: 10 };
   const logged = markBlock(snapshot, habitBlock, true, { habit, logDate: date });
   assert.deepEqual([logged.habitResults.h1.actual_amount, logged.habitResults.h1.completed_target, logged.habitResults.h1.log_date], [2, true, date]);
@@ -97,4 +97,72 @@ test("a revision sits on the current head and stays a valid snapshot", () => {
   const second = planRevision({ date, head: first, snapshot, event: { type: "complete", block_id: "x" }, operationId: "op2", recordedAt: "2026-12-05T06:00:00.000Z" });
   assert.deepEqual(second.parent_ids, ["op1"]);
   assert.doesNotThrow(() => validateSnapshot(second.snapshot));
+});
+
+// M2 letter B: completing as the website does.
+test("a ticked habit is logged at its full amount (the habit's own field)", () => {
+  const snapshot = buildPlanSnapshot({ schedule: plan.schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
+  const habit = { id: "h2", title: "ورد", amount: 4, minimum_amount: 1, unit: "pages" };
+  const block = { id: "hb2", kind: "task", sourceId: "habit-h2", sourceHabitId: "h2", start: 400, end: 410, duration: 10 };
+  const logged = markBlock(snapshot, block, true, { habit, logDate: date });
+  assert.deepEqual([logged.habitResults.h2.actual_amount, logged.habitResults.h2.completed_target], [4, true]);
+});
+
+test("a task records the minutes it took, or none, and «انتهت كلها» after a shortened version", () => {
+  const snapshot = buildPlanSnapshot({ schedule: plan.schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
+  const task = plan.schedule.find((block) => block.kind === "task" && block.sourceId === "t1");
+  assert.equal(markBlock(snapshot, task, true, { minutes: 75 }).actualByBlock[task.id], 75);
+  assert.equal(task.id in markBlock(snapshot, task, true).actualByBlock, false);
+  const finished = markBlock(snapshot, task, true, { minutes: 20, taskFinished: true });
+  assert.deepEqual(finished.taskOverrides.t1, { status: "completed" });
+  const reopened = markBlock({ ...snapshot, completed_ids: [task.id], task_overrides: finished.taskOverrides }, task, false);
+  assert.equal("t1" in reopened.taskOverrides, false);
+});
+
+test("completing asks: a habit its result, a task its minutes once, a prayer nothing", () => {
+  const task = plan.schedule.find((block) => block.kind === "task" && block.sourceId === "t1");
+  const prayer = plan.schedule.find((block) => block.kind === "prayer");
+  const habitBlock = { id: "hb", kind: "task", sourceId: "habit-h1", sourceHabitId: "h1", start: 400, end: 410, duration: 10 };
+  assert.equal(completionQuestion(habitBlock, [{ id: "h1" }]), "habit");
+  assert.equal(completionQuestion(task, []), "actual");
+  assert.equal(completionQuestion(task, [], { [task.id]: 30 }), null);
+  assert.equal(completionQuestion(prayer, []), null);
+});
+
+test("a habit result opens or closes all its blocks, by whether it counts", () => {
+  const habit = { id: "h1", title: "ورد", amount: 4, minimum_amount: 2, unit: "pages" };
+  const schedule = [...plan.schedule, { id: "hb-a", kind: "task", sourceHabitId: "h1", start: 1000, end: 1010, duration: 10 }, { id: "hb-b", kind: "task", sourceHabitId: "h1", start: 1100, end: 1110, duration: 10 }];
+  const snapshot = buildPlanSnapshot({ schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
+  const minimum = applyHabitResult(snapshot, { habit_id: "h1", log_date: date, actual_amount: 2, actual_duration_minutes: 12, completed_target: false, used_minimum: true }, habit);
+  assert.ok(minimum.completedIds.has("hb-a") && minimum.completedIds.has("hb-b"));
+  assert.deepEqual([minimum.actualByBlock["hb-a"], minimum.actualByBlock["hb-b"]], [12, 0]);
+  const partial = applyHabitResult({ ...snapshot, completed_ids: ["hb-a", "hb-b"] }, { habit_id: "h1", log_date: date, actual_amount: 1, actual_duration_minutes: 5, completed_target: false, used_minimum: false }, habit);
+  assert.equal(partial.completedIds.has("hb-a"), false);
+  assert.equal(partial.habitResults.h1.actual_amount, 1);
+});
+
+test("the estimate line follows the website's 20% bands", () => {
+  assert.equal(estimateMessageKey(60, 80), "estimateUnder");
+  assert.equal(estimateMessageKey(60, 40), "estimateOver");
+  assert.equal(estimateMessageKey(60, 65), "estimateAccurate");
+});
+
+test("«لم أستطع»: nearest free place, after the next prayer, or tomorrow", () => {
+  const task = plan.schedule.find((block) => block.kind === "task" && block.sourceId === "t1");
+  const end = timeToMinutes("23:00");
+  const now = task.start + 10;
+  const options = recoverySuggestions(task, plan.schedule, end, now);
+  assert.ok(options.nearest >= Math.max(now + 5, task.end) && options.nearest % 5 === 0);
+  const others = plan.schedule.filter((block) => block.id !== task.id);
+  assert.ok(!others.some((block) => options.nearest < block.end && options.nearest + task.duration > block.start));
+  assert.ok(options.nextPrayer && options.afterPrayer >= options.nextPrayer.end);
+  assert.equal(recoverySuggestions(task, plan.schedule, end, end).nearest, null);
+
+  const snapshot = buildPlanSnapshot({ schedule: plan.schedule, completedIds: new Set(), actualByBlock: {}, dayStart: "04:00", dayEnd: "23:00", variant: "balanced", energy: "medium", language: "ar", timezone: "Africa/Cairo", tasks: [] });
+  const moved = recoverBlock(snapshot, task, "nearest", options.nearest, date, "سبب");
+  const block = moved.schedule.find((item) => item.id === task.id);
+  assert.deepEqual([block.start, block.end, block.recovered, block.placementReason], [options.nearest, options.nearest + task.duration, true, "سبب"]);
+  const deferred = recoverBlock(snapshot, task, "tomorrow", null, date);
+  assert.equal(deferred.schedule.some((item) => item.sourceId === "t1"), false);
+  assert.deepEqual(deferred.taskOverrides.t1, { status: "deferred", scheduled_date: "2026-12-06", start_time: "", end_time: "" });
 });

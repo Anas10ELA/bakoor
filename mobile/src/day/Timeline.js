@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import {
   BedDouble, BookOpen, BriefcaseBusiness, CalendarCheck2, Car, Check, ChefHat, CircleDollarSign, ClipboardList,
   Dumbbell, GraduationCap, HeartHandshake, HeartPulse, Home, Laptop, Mail, MoonStar, NotebookPen, Paintbrush,
-  Phone, Pill, Plane, Plus, ShoppingCart, ShowerHead, Sparkles, Users, Utensils, WashingMachine,
+  Phone, Pill, Plane, Plus, RotateCcw, ShoppingCart, ShowerHead, Sparkles, Users, Utensils, WashingMachine,
 } from "../icons";
 import { minutesToTime } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
@@ -11,6 +11,7 @@ import { COMPACT_ROW_HEIGHT, ROW_GUTTER, capsuleHeight, createElasticScale, isCo
 import { taskTone } from "@/lib/taskIcons";
 import { formatDuration } from "./format";
 import { offerGap, visibleHourMarkers } from "@/lib/liveDay";
+import { t } from "@/lib/i18n";
 import { colors, radius, shadow } from "../theme";
 import { Num, Txt } from "../ui";
 
@@ -47,7 +48,7 @@ const capsuleRow = (block) => capsuleHeight(block.end - block.start);
 // The live day (or the proposal): prayers as slim rows, tasks as capsules,
 // free time as pills, each in its own slot with an 8 gutter (DESIGN.md,
 // Layout). `interactive` is false on the proposal: nothing to tick yet.
-export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedIds, nowMinute, active, interactive, onToggle, onOpenGap, onLayoutActive }) {
+export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedIds, nowMinute, active, interactive, onToggle, onRecover, onOpenGap, onLayoutActive }) {
   const [measured, setMeasured] = useState({});
   const layout = useMemo(() => createElasticScale(schedule, dayStart, dayEnd, 1.22, { gaps, compact: compactRow, measured, capsule: capsuleRow }), [schedule, dayStart, dayEnd, gaps, measured]);
   const markers = visibleHourMarkers(dayStart, dayEnd, gaps);
@@ -65,7 +66,7 @@ export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedId
       {schedule.map((block) => {
         const top = layout.yForMinute(block.start) + ROW_GUTTER / 2;
         const room = Math.max(isCompactBlock(block) ? 16 : 40, layout.yForMinute(block.end) - layout.yForMinute(block.start) - ROW_GUTTER);
-        const props = { block, top, room, done: completedIds.has(block.id), state: active.block?.id === block.id ? (active.current ? "الآن" : "التالي") : null, interactive, onToggle };
+        const props = { block, top, room, done: completedIds.has(block.id), state: active.block?.id === block.id ? (active.current ? "الآن" : "التالي") : null, interactive, onToggle, onRecover };
         return isCompactBlock(block)
           ? <PrayerRow key={block.id} {...props} onLayoutActive={props.state ? onLayoutActive : null} />
           : <Capsule key={block.id} {...props} onGrow={grow} onLayoutActive={props.state ? onLayoutActive : null} />;
@@ -108,7 +109,7 @@ const PrayerRow = memo(function PrayerRow({ block, top, room, done, state, inter
 
 // A task, habit or booked time as a capsule: icon, title (two lines at
 // most), time range and length, check. Its room grows to fit its content.
-const Capsule = memo(function Capsule({ block, top, room, done, state, interactive, onToggle, onGrow, onLayoutActive }) {
+const Capsule = memo(function Capsule({ block, top, room, done, state, interactive, onToggle, onRecover, onGrow, onLayoutActive }) {
   const [color, soft] = tones[taskTone(block.icon, block.kind)] || tones.rest;
   const Icon = icons[block.icon] || ClipboardList;
   return (
@@ -130,6 +131,11 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
           <Num size="meta" color={colors.muted}>{minutesToTime(block.start % 1440)} – {minutesToTime(block.end % 1440)}</Num>{` · ${formatDuration(block.duration)}`}
         </Txt>
       </View>
+      {interactive && onRecover && block.kind === "task" && !block.sourceHabitId && !done && (
+        <Pressable onPress={() => onRecover(block)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${t("ar", "couldNotDo")}: ${block.title}`} style={styles.recover}>
+          <RotateCcw size={16} color={colors.muted} />
+        </Pressable>
+      )}
       {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? "إعادة فتح" : "تم"}: ${block.title}`} />}
     </View>
   );
@@ -172,6 +178,7 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 14, lineHeight: 20 },
   doneRow: { opacity: 0.75 },
   rowTime: { flex: 1 },
+  recover: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   card: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, ...shadow },
   doneCard: { opacity: 0.7 },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },

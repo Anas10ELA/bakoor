@@ -1,0 +1,252 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { dayEndMinutes, minuteOnPlanDate, minutesToTime, timeToMinutes } from "@/lib/dayPath";
+import { buildHabitResultPayload, clearedHabitResult, habitOutcome, habitQuickAmounts, initialCheckInAmount } from "@/lib/habitOutcome";
+import { t } from "@/lib/i18n";
+import { recoverySuggestions } from "@/lib/liveDay";
+import { ArrowLeft, CalendarDays, Check, CircleCheckBig, Clock3, Gauge, Lightbulb, Minimize2, Minus, MoonStar, Plus, X } from "../icons";
+import Sheet from "../Sheet";
+import { colors, radius } from "../theme";
+import { Button, Field, Num, Row, Txt } from "../ui";
+import { formatDuration } from "./format";
+import { taskLook } from "./Timeline";
+
+// The questions a tick can open (the website's dialogs): «كم أخذت؟» after a
+// task, the habit's real result, and «لم أستطع» (where the block goes now).
+export default function CheckInSheets({ day }) {
+  const open = day.checkIn;
+  if (!open) return null;
+  if (open.type === "actual") return <ActualTimeSheet key={open.block.id} day={day} block={open.block} />;
+  if (open.type === "habit") return <HabitCheckInSheet key={open.block.id} day={day} block={open.block} habit={open.habit} existing={open.existing} />;
+  if (open.type === "recover") return <RecoverySheet key={open.block.id} day={day} block={open.block} />;
+  return null;
+}
+
+function Principle({ text }) {
+  return (
+    <Row style={styles.principle}>
+      <Lightbulb size={15} color={colors.goldText} />
+      <Txt size="meta" color={colors.muted} style={styles.flex}>{text}</Txt>
+    </Row>
+  );
+}
+
+function Segment({ options, value, onChange }) {
+  return (
+    <Row style={styles.segment} accessibilityRole="radiogroup">
+      {options.map(([id, label]) => {
+        const on = id === value;
+        return (
+          <Pressable key={String(id)} onPress={() => onChange(id)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.segmentItem, on && styles.segmentOn]}>
+            <Txt size="meta" weight={600} align="center" color={on ? colors.indigo : colors.muted}>{label}</Txt>
+          </Pressable>
+        );
+      })}
+    </Row>
+  );
+}
+
+// «كم استغرقت المهمة فعليًا؟»: a stepper by five minutes (1–720), and after a
+// shortened (minimum) version, whether the whole task is finished.
+function ActualTimeSheet({ day, block }) {
+  const [minutes, setMinutes] = useState(Math.max(1, Number(block.duration || 30)));
+  const [finished, setFinished] = useState(false);
+  const { Icon, color, soft } = taskLook(block.icon, block.kind);
+  const change = (amount) => setMinutes((current) => Math.max(1, Math.min(720, current + amount)));
+
+  return (
+    <Sheet
+      kicker={t("ar", "actualTimeKicker")}
+      title={t("ar", "actualTimeTitle")}
+      lead={t("ar", "actualTimeDescription")}
+      onClose={day.closeCheckIn}
+      footer={<Principle text={t("ar", "actualTimePrinciple")} />}
+    >
+      <Row style={[styles.task, { backgroundColor: soft }]}>
+        <View style={styles.taskIcon}><Icon size={18} color={color} /></View>
+        <View style={styles.flex}>
+          <Txt weight={600} numberOfLines={2}>{block.title}</Txt>
+          <Txt size="meta" color={colors.muted}>{t("ar", "actualTimePlanned", { value: formatDuration(block.duration) })}</Txt>
+        </View>
+      </Row>
+      <Txt weight={600}>{t("ar", "actualTimeMinutes")}</Txt>
+      <Row style={styles.stepper}>
+        <StepButton label={t("ar", "decreaseTime")} onPress={() => change(-5)}><Minus size={20} color={colors.indigo} /></StepButton>
+        <Row style={styles.stepValue}>
+          <Field
+            value={String(minutes)}
+            onChangeText={(text) => setMinutes(Math.max(1, Math.min(720, Number(text.replace(/[^0-9]/g, "")) || 1)))}
+            keyboardType="number-pad"
+            maxLength={3}
+            accessibilityLabel={t("ar", "actualTimeMinutes")}
+            style={styles.stepInput}
+          />
+          <Txt color={colors.muted}>{t("ar", "minuteShort")}</Txt>
+        </Row>
+        <StepButton label={t("ar", "increaseTime")} onPress={() => change(5)}><Plus size={20} color={colors.indigo} /></StepButton>
+      </Row>
+      {block.isMinimum && (
+        <View style={{ gap: 8 }}>
+          <Txt weight={600}>{t("ar", "minimumDoneQuestion")}</Txt>
+          <Segment options={[[false, t("ar", "minimumDoneRest")], [true, t("ar", "minimumDoneAll")]]} value={finished} onChange={setFinished} />
+          {!finished && <Txt size="meta" color={colors.muted}>{t("ar", "minimumDoneHint")}</Txt>}
+        </View>
+      )}
+      <Button label={t("ar", "saveTimeAndComplete")} onPress={() => day.completeTask(block, minutes, finished)} icon={<Check size={18} color={colors.dawnInk} />} />
+      <Button kind="secondary" label={t("ar", "completeWithoutTime")} onPress={() => day.completeTask(block, undefined, finished)} />
+    </Sheet>
+  );
+}
+
+function StepButton({ label, onPress, children }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.stepButton, pressed && { opacity: 0.7 }]}>
+      {children}
+    </Pressable>
+  );
+}
+
+// The habit's real result: one-tap full / minimum / some, the amount and the
+// time as they happened, a note; a saved result can be updated or cleared.
+function HabitCheckInSheet({ day, block, habit, existing }) {
+  const [amount, setAmount] = useState(() => String(initialCheckInAmount(existing)));
+  const [duration, setDuration] = useState(String(existing?.actual_duration_minutes ?? block.duration ?? habit.duration_minutes ?? 20));
+  const [note, setNote] = useState(existing?.note || "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const quick = habitQuickAmounts(habit);
+  const actual = Number(amount || 0);
+  const status = habitOutcome({ actual_amount: actual }, habit);
+  const unit = habit.unit ? t("ar", `habitUnit_${habit.unit}`) : "";
+  const canClear = Number(existing?.actual_amount || 0) > 0;
+
+  const save = async (payload) => {
+    setSaving(true);
+    setError("");
+    try {
+      await day.submitHabit(payload, habit);
+      day.closeCheckIn();
+    } catch {
+      setError(t("ar", "habitResultSaveError"));
+      setSaving(false);
+    }
+  };
+  const submit = () => {
+    if (actual <= 0) return;
+    save(buildHabitResultPayload({ habit, logDate: day.date, actualAmount: actual, durationMinutes: duration, note }));
+  };
+  const chips = [
+    ["full", t("ar", "habitQuickFull"), `${quick.full} ${unit}`, status === "full", () => setAmount(String(quick.full))],
+    ...(quick.hasDistinctMinimum ? [["minimum", t("ar", "habitQuickMinimum"), `${quick.minimum} ${unit}`, status === "minimum" && actual === quick.minimum, () => setAmount(String(quick.minimum))]] : []),
+    ["some", t("ar", "habitQuickSome"), t("ar", "habitActualAmount"), status === "partial", () => { if (actual >= quick.minimum) setAmount(""); }],
+  ];
+  const StatusIcon = status === "full" ? CircleCheckBig : status === "minimum" ? Minimize2 : Gauge;
+
+  return (
+    <Sheet kicker={t("ar", "habitActualResult")} title={habit.title} lead={t("ar", "habitCheckInDescription")} onClose={day.closeCheckIn}>
+      <Row style={{ gap: 8 }} accessibilityLabel={t("ar", "habitChooseResult")}>
+        {chips.map(([id, label, small, on, onPress]) => (
+          <Pressable key={id} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.quick, on && styles.quickOn]}>
+            <Txt size="meta" weight={600} align="center" color={on ? colors.indigo : colors.ink}>{label}</Txt>
+            <Txt size="meta" align="center" color={colors.muted} numberOfLines={1}>{small}</Txt>
+          </Pressable>
+        ))}
+      </Row>
+      {status === "none"
+        ? <Txt size="meta" color={colors.muted}>{t("ar", "habitPickResultFirst")}</Txt>
+        : (
+          <Row style={[styles.status, status === "partial" && { backgroundColor: colors.indigoSoft }]}>
+            <StatusIcon size={20} color={status === "partial" ? colors.indigo : colors.green} />
+            <View style={styles.flex}>
+              <Txt weight={600}>{t("ar", `habitResult_${status}`)}</Txt>
+              <Txt size="meta" color={colors.muted}>{t("ar", "habitResultTarget", { value: quick.full, unit })}</Txt>
+            </View>
+          </Row>
+        )}
+      <Row style={{ gap: 12, alignItems: "flex-start" }}>
+        <View style={[styles.flex, { gap: 6 }]}>
+          <Txt size="meta" weight={600}>{t("ar", "habitActualAmount")}</Txt>
+          <Row style={{ gap: 8 }}>
+            <Field value={amount} onChangeText={(text) => setAmount(text.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" placeholder="0" style={styles.fieldFlex} />
+            <Txt size="meta" color={colors.muted}>{unit}</Txt>
+          </Row>
+        </View>
+        <View style={[styles.flex, { gap: 6 }]}>
+          <Txt size="meta" weight={600}>{t("ar", "habitActualTime")}</Txt>
+          <Row style={{ gap: 8 }}>
+            <Field value={duration} onChangeText={(text) => setDuration(text.replace(/[^0-9]/g, "").slice(0, 4))} keyboardType="number-pad" style={styles.fieldFlex} />
+            <Txt size="meta" color={colors.muted}>{t("ar", "minuteShort")}</Txt>
+          </Row>
+        </View>
+      </Row>
+      <View style={{ gap: 6 }}>
+        <Txt size="meta" weight={600}>{t("ar", "habitNoteOptional")}</Txt>
+        <Field value={note} onChangeText={setNote} maxLength={500} placeholder={t("ar", "habitNotePlaceholder")} />
+      </View>
+      {!!error && <Txt color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
+      <Button label={t("ar", existing ? "updateHabitResult" : "saveHabitResult")} onPress={submit} busy={saving} disabled={actual <= 0} icon={<Check size={18} color={colors.dawnInk} />} />
+      {canClear && <Button kind="secondary" label={t("ar", "habitClearResult")} onPress={() => save(clearedHabitResult(habit, day.date))} disabled={saving} icon={<X size={16} color={colors.indigo} />} />}
+    </Sheet>
+  );
+}
+
+// «لم أستطع»: only the places that exist now (nearest, after the next
+// prayer, tomorrow for a task), one quiet line when some are missing.
+function RecoverySheet({ day, block }) {
+  const [now] = useState(() => new Date());
+  const dayEnd = dayEndMinutes(timeToMinutes(day.dayStart), day.dayEnd);
+  const suggestions = recoverySuggestions(block, day.schedule, dayEnd, minuteOnPlanDate(day.date, now));
+  const options = [
+    { id: "nearest", Icon: Clock3, title: t("ar", "recoverNearest"), start: suggestions.nearest, description: suggestions.nearest !== null ? t("ar", "recoverAt", { time: minutesToTime(suggestions.nearest % 1440) }) : "", disabled: suggestions.nearest === null },
+    { id: "afterPrayer", Icon: MoonStar, title: t("ar", "recoverAfterPrayer"), start: suggestions.afterPrayer, description: suggestions.afterPrayer !== null ? t("ar", "recoverAfterPrayerAt", { time: minutesToTime(suggestions.afterPrayer % 1440) }) : "", disabled: suggestions.afterPrayer === null },
+    { id: "tomorrow", Icon: CalendarDays, title: t("ar", "recoverTomorrow"), start: null, description: t("ar", "recoverTomorrowDescription"), disabled: !block.sourceId },
+  ];
+
+  return (
+    <Sheet
+      kicker={t("ar", "recoveryKicker")}
+      title={t("ar", "recoveryTitle")}
+      lead={t("ar", "recoveryDescription", { title: block.title })}
+      onClose={day.closeCheckIn}
+      footer={<Principle text={t("ar", "recoveryPrinciple")} />}
+    >
+      {options.some((option) => option.disabled && option.id !== "tomorrow") && <Txt size="meta" color={colors.muted}>{t("ar", "recoverNoSpace")}</Txt>}
+      {options.filter((option) => !option.disabled).map(({ id, Icon, title, description, start }) => (
+        <Pressable
+          key={id}
+          onPress={() => day.recover(block, id, start)}
+          accessibilityRole="button"
+          accessibilityLabel={`${title}، ${description}`}
+          style={({ pressed }) => [styles.option, pressed && { opacity: 0.7 }]}
+        >
+          <View style={styles.optionIcon}><Icon size={19} color={colors.indigo} /></View>
+          <View style={styles.flex}>
+            <Txt weight={600}>{title}</Txt>
+            <Txt size="meta" color={colors.muted}>{id === "tomorrow" ? description : <Num size="meta" color={colors.muted}>{description}</Num>}</Txt>
+          </View>
+          <ArrowLeft size={17} color={colors.muted} />
+        </Pressable>
+      ))}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  fieldFlex: { flex: 1, minWidth: 0 },
+  principle: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
+  task: { gap: 12, padding: 12, borderRadius: radius.card },
+  taskIcon: { width: 36, height: 36, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
+  stepper: { gap: 12, justifyContent: "center" },
+  stepButton: { width: 48, height: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
+  stepValue: { gap: 6 },
+  stepInput: { width: 88, textAlign: "center", fontSize: 20, writingDirection: "ltr" },
+  segment: { padding: 4, gap: 4, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
+  segmentItem: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  segmentOn: { backgroundColor: colors.surface },
+  quick: { flex: 1, minHeight: 56, paddingVertical: 8, paddingHorizontal: 6, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, justifyContent: "center", gap: 2 },
+  quickOn: { backgroundColor: colors.indigoSoft, borderColor: colors.indigo },
+  status: { gap: 12, padding: 12, borderRadius: radius.control, backgroundColor: "#e7f3ed" },
+  option: { flexDirection: "row-reverse", alignItems: "center", gap: 12, minHeight: 64, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
+  optionIcon: { width: 40, height: 40, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.indigoSoft },
+});

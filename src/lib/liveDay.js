@@ -8,7 +8,8 @@ import { prayerLocation, hasLocation } from "./geolocation.js";
 import { validPrayerMethod } from "./prayerMethods.js";
 import { effectiveAsrSchool, effectiveLatitudeRule } from "./prayerData.js";
 import { methodForCountry } from "./regionDefaults.js";
-import { buildHabitResultPayload } from "./habitOutcome.js";
+import { buildHabitResultPayload, habitLogCountsAsDone, habitQuickAmounts } from "./habitOutcome.js";
+import { canPlaceBlock, nextDateAfter } from "./dayPath.js";
 
 // Until the person picks a place, the app shows Cairo, like the website's
 // own default (usePrayerTimes).
@@ -82,28 +83,108 @@ export function activeBlock(schedule, completedIds, minute) {
   return { block: now || open.find((block) => block.start >= minute) || open[0] || null, current: Boolean(now) };
 }
 
-// What marking a block done (or not done) changes in the day's snapshot.
-// A task counts its planned minutes; a habit is logged at its full target
-// (the website asks for the amount; the app's own check-in comes later).
-export function markBlock(snapshot, block, done, { habit = null, logDate } = {}) {
+// What marking a block done (or not done) changes in the day's snapshot
+// (the website's setBlockCompleted). `minutes`: what the task really took
+// (left out when the person completes it without recording the time).
+// `taskFinished`: after a shortened version, the whole task is done. A
+// habit ticked without its check-in is logged at its full target.
+export function markBlock(snapshot, block, done, { habit = null, logDate, minutes, taskFinished = false } = {}) {
   const completedIds = new Set(snapshot.completed_ids);
   const actualByBlock = { ...snapshot.actual_by_block };
   const habitResults = { ...(snapshot.habit_results || {}) };
+  const taskOverrides = { ...(snapshot.task_overrides || {}) };
+  const sourceId = block.kind === "task" && !block.sourceHabitId ? block.sourceId : null;
   if (done) {
     completedIds.add(block.id);
-    if (block.kind === "task" && block.sourceId && !actualByBlock[block.id]) actualByBlock[block.id] = block.duration;
+    if (minutes !== undefined) actualByBlock[block.id] = minutes;
+    if (sourceId && taskFinished) taskOverrides[sourceId] = { status: "completed" };
     if (block.sourceHabitId && habit) {
-      habitResults[habit.id] = buildHabitResultPayload({ habit, logDate, actualAmount: habit.target_amount, durationMinutes: block.duration });
+      habitResults[habit.id] = buildHabitResultPayload({ habit, logDate, actualAmount: habitQuickAmounts(habit).full, durationMinutes: block.duration });
       actualByBlock[block.id] = block.duration;
     }
   } else {
     completedIds.delete(block.id);
     delete actualByBlock[block.id];
+    if (sourceId && taskOverrides[sourceId]?.status === "completed") delete taskOverrides[sourceId];
     if (block.sourceHabitId && habitResults[block.sourceHabitId]) {
       habitResults[block.sourceHabitId] = { ...habitResults[block.sourceHabitId], actual_amount: 0, actual_duration_minutes: 0, completed_target: false, used_minimum: false };
     }
   }
-  return { completedIds, actualByBlock, habitResults };
+  return { completedIds, actualByBlock, habitResults, taskOverrides };
+}
+
+// What completing a block asks first (the website's toggleComplete): a
+// habit asks its result, a task asks how long it took (once), anything
+// else (a prayer, a booked time) is done at once.
+export function completionQuestion(block, habits = [], actualByBlock = {}) {
+  if (block.sourceHabitId && habits.some((habit) => habit.id === block.sourceHabitId)) return "habit";
+  if (block.kind === "task" && block.sourceId && !actualByBlock[block.id]) return "actual";
+  return null;
+}
+
+// A habit's result from its check-in, applied to the day: every block of
+// that habit is done when the result counts (full or minimum), and open
+// again when it is partial or cleared; the first block carries the minutes.
+export function applyHabitResult(snapshot, payload, habit) {
+  const completedIds = new Set(snapshot.completed_ids);
+  const actualByBlock = { ...snapshot.actual_by_block };
+  const countsAsDone = habitLogCountsAsDone(payload, habit);
+  snapshot.schedule.filter((block) => block.sourceHabitId === payload.habit_id).forEach((block, index) => {
+    if (countsAsDone) {
+      completedIds.add(block.id);
+      actualByBlock[block.id] = index === 0 ? Number(payload.actual_duration_minutes || 0) : 0;
+    } else {
+      completedIds.delete(block.id);
+      delete actualByBlock[block.id];
+    }
+  });
+  return { completedIds, actualByBlock, habitResults: { ...(snapshot.habit_results || {}), [payload.habit_id]: payload } };
+}
+
+// The line after «كم استغرقت؟»: longer, shorter or close to the estimate.
+export function estimateMessageKey(planned, actual) {
+  const ratio = actual / Math.max(1, planned);
+  return ratio > 1.2 ? "estimateUnder" : ratio < 0.8 ? "estimateOver" : "estimateAccurate";
+}
+
+function firstPlace(block, schedule, earliest, dayEnd) {
+  const first = Math.ceil(Math.max(earliest, 0) / 5) * 5;
+  for (let start = first; start + block.duration <= dayEnd; start += 5) {
+    if (canPlaceBlock(block, start, schedule, 0, dayEnd)) return start;
+  }
+  return null;
+}
+
+// «لم أستطع»: where the block could go instead (the website's
+// buildRecoverySuggestions): the nearest free place from five minutes from
+// now, and the first one after the next prayer. `minute` is now on the
+// plan's axis.
+export function recoverySuggestions(block, schedule, dayEnd, minute) {
+  const current = Number.isFinite(minute) ? Math.max(0, Math.floor(minute)) : dayEnd;
+  const earliest = Math.max(current + 5, block.end);
+  const nextPrayer = schedule.find((item) => item.kind === "prayer" && item.start > current) || null;
+  return {
+    nearest: firstPlace(block, schedule, earliest, dayEnd),
+    afterPrayer: nextPrayer ? firstPlace(block, schedule, Math.max(earliest, nextPrayer.end), dayEnd) : null,
+    nextPrayer,
+  };
+}
+
+// The day after a recovery choice: the block at its new start, or the task
+// moved to the next day (its open blocks leave today; the task is deferred).
+export function recoverBlock(snapshot, block, choice, start, planDate, reason = "") {
+  if (choice === "tomorrow") {
+    const completed = new Set(snapshot.completed_ids);
+    return {
+      schedule: snapshot.schedule.filter((item) => item.sourceId !== block.sourceId || completed.has(item.id)),
+      taskOverrides: { ...(snapshot.task_overrides || {}), [block.sourceId]: { status: "deferred", scheduled_date: nextDateAfter(planDate), start_time: "", end_time: "" } },
+    };
+  }
+  return {
+    schedule: snapshot.schedule
+      .map((item) => (item.id === block.id ? { ...item, start, end: start + block.duration, recovered: true, ...(reason ? { placementReason: reason } : {}) } : item))
+      .sort((a, b) => a.start - b.start),
+  };
 }
 
 // One new immutable revision of the day (DayPlan), on top of the current head.

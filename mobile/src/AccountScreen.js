@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
-import { Check, ChevronDown, LogOut, MapPin, Minus, Plus, RotateCcw, UserRound, X } from "./icons";
+import { Check, ChevronDown, LogOut, MapPin, Minus, Plus, RotateCcw, UserRound } from "./icons";
 import { savePreference } from "./backend";
+import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
 
@@ -222,31 +223,10 @@ function Switch({ checked, label, onChange, disabled }) {
   );
 }
 
-function Sheet({ title, lead = null, onClose, children }) {
-  return (
-    <Modal transparent animationType="slide" visible onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={t("ar", "gapSheetClose")} />
-      <View style={styles.sheet}>
-        <View style={styles.grip} />
-        <Row style={{ gap: 12, alignItems: "flex-start" }}>
-          <View style={[styles.flex, { gap: 4 }]}>
-            <Txt size="primary" weight={700}>{title}</Txt>
-            {lead && <Txt size="meta" color={colors.muted}>{lead}</Txt>}
-          </View>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t("ar", "gapSheetClose")} style={styles.close}>
-            <X size={18} color={colors.ink} />
-          </Pressable>
-        </Row>
-        {children}
-      </View>
-    </Modal>
-  );
-}
-
 function ChoiceSheet({ title, options, value, onPick, onClose }) {
   return (
     <Sheet title={title} onClose={onClose}>
-      <ScrollView style={{ maxHeight: 440 }}>
+      <View>
         {options.map(([key, text]) => {
           const on = key === value;
           return (
@@ -256,7 +236,7 @@ function ChoiceSheet({ title, options, value, onPick, onClose }) {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </Sheet>
   );
 }
@@ -319,10 +299,6 @@ const styles = StyleSheet.create({
   switch: { width: 50, height: 30, borderRadius: 15, backgroundColor: colors.hairline, padding: 3, alignItems: "flex-end", justifyContent: "center" },
   switchOn: { backgroundColor: colors.indigo, alignItems: "flex-start" },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface },
-  scrim: { flex: 1, backgroundColor: "rgba(11,19,43,0.35)" },
-  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.dialog, borderTopRightRadius: radius.dialog, padding: 20, paddingBottom: 32, gap: 12 },
-  grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.hairline },
-  close: { width: 44, height: 44, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.indigoSoft },
   option: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 12, borderRadius: radius.control, gap: 8 },
   optionOn: { backgroundColor: colors.indigoSoft },
   offsetRow: { gap: 12, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
