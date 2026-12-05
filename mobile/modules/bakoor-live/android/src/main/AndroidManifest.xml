@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Swaps the live block at each boundary; only Bakoor's own alarm sends to it. -->
+    <receiver android:name="expo.modules.bakoorlive.LiveBlockReceiver" android:exported="false" />
+  </application>
+</manifest>

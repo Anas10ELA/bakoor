@@ -1,0 +1,7 @@
+{
+  "name": "bakoor-live",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Bakoor's live block: the current block pinned in Android's notification shade with a countdown the system keeps."
+}

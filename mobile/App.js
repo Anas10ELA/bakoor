@@ -9,10 +9,12 @@ import { t } from "@/lib/i18n";
 import { prayerRequest } from "@/lib/liveDay";
 import { normalizeRules } from "@/lib/prayerRules";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
+import { liveSegments } from "@/lib/liveBlock";
 import { currentUser, signOut } from "./src/backend";
 import { notify, rememberInputs, stopReminders, syncReminders } from "./src/reminders";
 // Defines the daily renewal of the reminders; it must run at start-up.
 import { keepRenewing, stopRenewing } from "./src/reminderTask";
+import { liveSetting, liveSupported, showLive, stopLive } from "./src/live";
 import { useDay } from "./src/useDay";
 import SignIn from "./src/SignIn";
 import DayScreen from "./src/DayScreen";
@@ -52,7 +54,7 @@ function Root() {
   }
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
-      {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => Promise.all([stopReminders(), stopRenewing()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
       <StatusBar style="dark" />
     </View>
   );
@@ -92,10 +94,30 @@ function Signed({ user, insets, onSignOut }) {
     syncReminders().catch(() => {});
     keepRenewing();
   }, [loaded, preference, todayDay.timings]);
+  const [liveTick, setLiveTick] = useState(0);
   useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") syncReminders().catch(() => {}); });
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      syncReminders().catch(() => {});
+      setLiveTick((value) => value + 1);
+    });
     return () => subscription.remove();
   }, []);
+
+  // The live block (letter J): today's approved path, as saved (not a draft
+  // being edited), handed to the phone, which counts down and moves on by
+  // itself. Updated at once when a block is done or the path changes.
+  const saved = todayDay.snapshot?.schedule || null;
+  useEffect(() => {
+    if (!liveSupported || !todayDay.ready) return;
+    let cancelled = false;
+    notify.permission().then((state) => {
+      if (cancelled) return;
+      if (!todayDay.head || todayDay.conflicts.length || !saved || !liveSetting() || state !== "granted") { stopLive(); return; }
+      showLive(liveSegments({ schedule: saved, completedIds: todayDay.completedIds, planDate: today, zone: todayDay.snapshot?.timezone || null }));
+    });
+    return () => { cancelled = true; };
+  }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, saved, todayDay.completedIds, today, liveTick]);
 
   // A tap on a reminder opens its screen; «تم» on an adhan marks that prayer
   // in today's path, once the day is loaded.
@@ -138,7 +160,7 @@ function Signed({ user, insets, onSignOut }) {
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}
-        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
+        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onLiveChange={() => setLiveTick((value) => value + 1)} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
         {TABS.map(({ key, label, Icon }) => {

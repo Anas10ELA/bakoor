@@ -11,6 +11,7 @@ import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules 
 import { BellRing, Check, ChevronDown, LogOut, MapPin, Minus, MoonStar, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
+import { liveSetting, liveSupported, saveLiveSetting } from "./live";
 import { savePreference } from "./backend";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
@@ -20,7 +21,7 @@ import { Button, Field, Num, Row, Txt } from "./ui";
 // the day is built on, each saved to the account (UserPreference) the moment
 // it changes, like the website: place, calculation method, Asr school, the
 // high-latitude rule, the mosque's minutes, Friday and Ramadan.
-export default function AccountScreen({ user, preference, timings = null, onSaved, onSignOut, bottomInset }) {
+export default function AccountScreen({ user, preference, timings = null, onSaved, onSignOut, onLiveChange = () => {}, bottomInset }) {
   const current = prayerRequest(preference);
   const rules = normalizeRules(preference?.prayer_rules);
   const [editingPlace, setEditingPlace] = useState(false);
@@ -63,8 +64,10 @@ export default function AccountScreen({ user, preference, timings = null, onSave
     setReminders(reminderSettings());
     syncReminders().catch(() => {});
   };
+  // Each switch acts on what it shows: on only with the permission granted.
+  const prayersOn = reminders.prayers && permission === "granted";
   const togglePrayers = async () => {
-    if (reminders.prayers) {
+    if (prayersOn) {
       changeReminders({ prayers: false });
       setNote({ text: t("ar", "prayerRemindersDisabled"), section: "reminders" });
       return;
@@ -78,6 +81,16 @@ export default function AccountScreen({ user, preference, timings = null, onSave
     const next = !evening.enabled;
     if (next) await askPermission();
     save({ evening_planning_enabled: next }, t("ar", next ? "reminderEnabled" : "reminderDisabled"), "reminders");
+  };
+  // «العدّ التنازلي في شريط الإشعارات» (letter J): this phone's setting.
+  const [live, setLive] = useState(liveSetting);
+  const liveOn = live && permission === "granted";
+  const toggleLive = async () => {
+    const next = !liveOn;
+    if (next && !(await askPermission())) { setNote({ text: t("ar", "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
+    saveLiveSetting(next);
+    setLive(next);
+    onLiveChange();
   };
   const allowExact = async () => {
     const granted = await notify.requestExactAlarm();
@@ -193,7 +206,7 @@ export default function AccountScreen({ user, preference, timings = null, onSave
             first
             inline
           >
-            <Switch checked={reminders.prayers && permission === "granted"} label={t("ar", "prayerRemindersLabel")} onChange={togglePrayers} />
+            <Switch checked={prayersOn} label={t("ar", "prayerRemindersLabel")} onChange={togglePrayers} />
           </SettingRow>
           {permission === "denied" && (
             <View style={{ paddingBottom: 12 }}>
@@ -208,6 +221,11 @@ export default function AccountScreen({ user, preference, timings = null, onSave
           {reminders.prayers && permission === "granted" && !exact && (
             <SettingRow label={t("ar", "exactAlarmLabel")} hint={t("ar", "exactAlarmHint")}>
               <Secondary label={t("ar", "exactAlarmAllow")} icon={<Timer size={16} color={colors.ink} />} onPress={allowExact} />
+            </SettingRow>
+          )}
+          {liveSupported && (
+            <SettingRow label={t("ar", "liveLabel")} hint={t("ar", "liveHint")} inline>
+              <Switch checked={liveOn} label={t("ar", "liveLabel")} onChange={toggleLive} />
             </SettingRow>
           )}
           <SettingRow label={t("ar", "eveningReminder")} hint={isha !== null ? t("ar", "afterIshaAt", { time: clock12(isha + evening.offset) }) : null} inline>
