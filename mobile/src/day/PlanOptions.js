@@ -11,9 +11,9 @@ import { taskLook } from "./Timeline";
 import { lang, styleSheet } from "../lang";
 
 const RISK = {
-  balanced: { Icon: ShieldCheck, title: "capacityBalanced", description: "capacityBalancedDescription", color: colors.green },
-  tight: { Icon: Gauge, title: "capacityTight", description: "capacityTightDescription", color: colors.goldText },
-  overloaded: { Icon: TriangleAlert, title: "capacityOverloaded", description: "capacityOverloadedDescription", color: colors.coral },
+  balanced: { Icon: ShieldCheck, title: "capacityBalanced", description: "capacityBalancedDescription", color: "green" },
+  tight: { Icon: Gauge, title: "capacityTight", description: "capacityTightDescription", color: "goldText" },
+  overloaded: { Icon: TriangleAlert, title: "capacityOverloaded", description: "capacityOverloadedDescription", color: "coral" },
 };
 
 // «اختر مستوى خطة اليوم» (the website's plan options, folded): the three
@@ -73,19 +73,20 @@ function Capacity({ proposal }) {
   const capacity = proposal.capacity || {};
   const load = Math.round((capacity.loadRatio || 0) * 100);
   const risk = RISK[capacity.risk] || RISK.balanced;
+  const riskColor = colors[risk.color];
   return (
     <View style={styles.card}>
       <Row style={{ gap: 12, alignItems: "flex-start" }}>
-        <risk.Icon size={20} color={risk.color} />
+        <risk.Icon size={20} color={riskColor} />
         <View style={[styles.flex, { gap: 2 }]}>
           <Txt size="meta" color={colors.muted}>{t(lang(), "dayFeasibility")}</Txt>
           <Txt weight={700} style={styles.small14}>{t(lang(), risk.title)}</Txt>
           <Txt size="meta" color={colors.muted}>{t(lang(), risk.description)}</Txt>
         </View>
-        <Num weight={700} color={risk.color}>{`${load}%`}</Num>
+        <Num weight={700} color={riskColor}>{`${load}%`}</Num>
       </Row>
       <View style={styles.meter} accessible accessibilityLabel={t(lang(), "dayLoadPercent", { value: load })}>
-        <View style={[styles.meterFill, { width: `${Math.min(100, load)}%`, backgroundColor: risk.color }]} />
+        <View style={[styles.meterFill, { width: `${Math.min(100, load)}%`, backgroundColor: riskColor }]} />
       </View>
       <Row style={{ gap: 8 }}>
         {[["requestedWork", capacity.requestedMinutes], ["flexibleCapacity", capacity.availableMinutes], ["breathingRoom", capacity.bufferMinutes]].map(([key, value]) => (
@@ -170,7 +171,7 @@ function Decisions({ schedule }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   small14: { fontSize: 14, lineHeight: 22 },
   fold: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline },
@@ -188,4 +189,4 @@ const styles = styleSheet({
   decision: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, paddingTop: 8 },
   decisionRow: { flexDirection: "row-reverse", alignItems: "center", gap: 10, minHeight: 44 },
   decisionBody: { gap: 6, paddingTop: 8, paddingRight: 27 },
-});
+}));

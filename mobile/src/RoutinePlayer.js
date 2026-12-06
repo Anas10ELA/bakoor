@@ -23,10 +23,10 @@ export function RoutineStart({ offer, onStart }) {
   if (!offer) return null;
   return (
     <Pressable onPress={() => onStart(offer)} accessibilityRole="button" style={({ pressed }) => [styles.start, pressed && { transform: [{ scale: 0.98 }] }]}>
-      <View style={styles.startIcon}><Play size={18} color="#fff" fill="#fff" /></View>
+      <View style={styles.startIcon}><Play size={18} color={colors.onGreen} fill={colors.onGreen} /></View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt weight={700} color="#fff" style={{ fontSize: 15, lineHeight: 22 }}>{t(lang(), "routineStart", { title: routineTitle(offer) })}</Txt>
-        <Txt size="meta" color="rgba(255,255,255,0.85)">{t(lang(), "routineMeta", { count: offer.steps.length, minutes: offer.minutes })}</Txt>
+        <Txt weight={700} color={colors.onGreen} style={{ fontSize: 15, lineHeight: 22 }}>{t(lang(), "routineStart", { title: routineTitle(offer) })}</Txt>
+        <Txt size="meta" color={colors.onGreen} style={{ opacity: 0.85 }}>{t(lang(), "routineMeta", { count: offer.steps.length, minutes: offer.minutes })}</Txt>
       </View>
     </Pressable>
   );
@@ -125,7 +125,7 @@ export default function RoutinePlayer({ day, offer, onClose }) {
 
         {done ? (
           <View style={styles.middle} accessibilityLiveRegion="polite">
-            <View style={styles.finishedMark}><Check size={40} color="#fff" /></View>
+            <View style={styles.finishedMark}><Check size={40} color={colors.onGreen} /></View>
             <Txt weight={700} align="center" style={styles.stepTitle}>{t(lang(), "routineFinishedTitle", { title })}</Txt>
             <Txt align="center" color={colors.muted}>{t(lang(), "routineFinishedStats", { done: finished.length, total: steps.length, minutes: finishedMinutes })}</Txt>
             {finished.some((item) => item.prayer) && <Txt weight={600} align="center" color={colors.green} style={{ fontSize: 17, lineHeight: 26 }}>{t(lang(), "routineAccepted")}</Txt>}
@@ -172,7 +172,7 @@ export default function RoutinePlayer({ day, offer, onClose }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   start: { flexDirection: "row-reverse", alignItems: "center", gap: 12, minHeight: 72, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 16, borderRadius: 16, backgroundColor: colors.green },
   startIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)" },
   screen: { flex: 1, backgroundColor: colors.canvas, paddingHorizontal: 16, gap: 18 },
@@ -190,4 +190,4 @@ const styles = styleSheet({
   timerNote: { position: "absolute", bottom: "24%" },
   actions: { gap: 10 },
   finishedMark: { width: 88, height: 88, borderRadius: 44, alignItems: "center", justifyContent: "center", backgroundColor: colors.gold },
-});
+}));

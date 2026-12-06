@@ -365,7 +365,7 @@ export function StarterTemplates({ onOpen }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
   chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
@@ -387,4 +387,4 @@ const styles = styleSheet({
   step: { width: 48, height: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
   starters: { gap: 10, padding: 16, borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.goldSoft },
   starter: { minHeight: 64, flexDirection: "row-reverse", alignItems: "center", gap: 12, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
-});
+}));

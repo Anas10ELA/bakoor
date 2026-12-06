@@ -122,11 +122,11 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   // The website's day track (src/spacing.css .week-routine-days): the chosen
   // day a gold pill, today a short gold line, an empty day dimmed.
-  track: { gap: 2, padding: 4, borderRadius: 999, backgroundColor: "rgba(217,222,228,0.45)" },
+  track: { gap: 2, padding: 4, borderRadius: 999, backgroundColor: colors.track },
   day: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   dayOn: { backgroundColor: colors.gold, shadowColor: "#0b132b", shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   today: { position: "absolute", bottom: 6, width: 16, height: 2, borderRadius: 2, backgroundColor: colors.gold },
@@ -137,4 +137,4 @@ const styles = styleSheet({
   chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 48, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
   chipOn: { borderColor: colors.indigo, backgroundColor: colors.surface },
-});
+}));

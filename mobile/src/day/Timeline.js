@@ -13,7 +13,7 @@ import { taskTone } from "@/lib/taskIcons";
 import { formatDuration } from "./format";
 import { offerGap, visibleHourMarkers } from "@/lib/liveDay";
 import { t } from "@/lib/i18n";
-import { colors, radius, shadow } from "../theme";
+import { colors, radius, shadow, toneColors } from "../theme";
 import { Num, Txt } from "../ui";
 import { feedback } from "../feedback";
 import { lang, styleSheet } from "../lang";
@@ -27,20 +27,13 @@ const icons = {
   finance: CircleDollarSign, writing: NotebookPen, creative: Paintbrush, appointment: CalendarCheck2, task: ClipboardList,
 };
 
-// Task tones (src/time-identity.css); prayers use the brand's prayer gold.
-const tones = {
-  prayer: [colors.prayer, colors.prayerSoft],
-  devotion: ["#94651e", "#f5ecd9"],
-  learning: ["#316f94", "#e5eff6"],
-  work: ["#426878", "#e6eef1"],
-  movement: ["#a1516b", "#f5e8ed"],
-  daily: ["#31796f", "#e4f0ed"],
-  rest: ["#68716d", "#e9edeb"],
-};
+// Task tones (src/time-identity.css, in theme.js for day and night);
+// prayers use the brand's prayer gold.
+const tonePair = (tone) => (tone === "prayer" ? [colors.prayer, colors.prayerSoft] : toneColors(tone) || toneColors("rest"));
 
 // A block's icon and tone colours, shared with «الآن» and the setup list.
 export function taskLook(icon, kind) {
-  const [color, soft] = tones[taskTone(icon, kind)] || tones.rest;
+  const [color, soft] = tonePair(taskTone(icon, kind));
   return { Icon: icons[icon] || ClipboardList, color, soft };
 }
 
@@ -194,7 +187,7 @@ function useLongPressDrag(block, drag, onTap) {
 // A task, habit or booked time as a capsule: icon, title (two lines at
 // most), time range and length, check. Its room grows to fit its content.
 const Capsule = memo(function Capsule({ block, top, room, done, state, interactive, onToggle, onRecover, onFocus, onGrow, onLayoutActive, drag = null, lifted = false, pushed = false }) {
-  const [color, soft] = tones[taskTone(block.icon, block.kind)] || tones.rest;
+  const [color, soft] = tonePair(taskTone(block.icon, block.kind));
   const Icon = icons[block.icon] || ClipboardList;
   const [steps, setSteps] = useState(false);
   const handlers = useLongPressDrag(block, drag, () => setSteps((value) => !value));
@@ -279,36 +272,36 @@ const GapPill = memo(function GapPill({ gap, usable, top, height, onOpen }) {
   );
 });
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   hour: { position: "absolute", right: 0, left: 0, flexDirection: "row-reverse", alignItems: "center", marginTop: -8 },
   hourText: { width: AXIS - 8, textAlign: "center", fontSize: 10, lineHeight: 16 },
   hourLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
   row: { position: "absolute", right: AXIS, left: 0, borderRadius: 6, borderRightWidth: 3, paddingRight: 12, paddingLeft: 0, flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   prayerRow: { backgroundColor: colors.surface, borderRightColor: colors.sun, borderRightWidth: 2.4 },
-  adhkarRow: { backgroundColor: colors.surface, borderRightColor: "#d9c08f", borderRightWidth: 2.4 },
+  adhkarRow: { backgroundColor: colors.surface, borderRightColor: colors.adhkarEdge, borderRightWidth: 2.4 },
   rowTitle: { fontSize: 14, lineHeight: 20 },
   doneRow: { opacity: 0.75 },
   rowTime: { flex: 1 },
   actions: { flexDirection: "row-reverse", gap: 4, marginTop: 4, marginRight: -6 },
-  action: { width: 36, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.7)" },
+  action: { width: 36, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: colors.wash },
   card: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, ...shadow },
   doneCard: { opacity: 0.7 },
   lifted: { zIndex: 10, transform: [{ scale: 1.02 }], borderWidth: 1.5, borderColor: colors.gold, shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   pushed: { borderWidth: 1, borderColor: colors.gold },
   noSelect: { userSelect: "none" },
-  stepAction: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: radius.control, backgroundColor: "rgba(255,255,255,0.8)" },
-  landing: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: "#fffaf0", alignItems: "flex-start", justifyContent: "center", paddingHorizontal: 16 },
+  stepAction: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: radius.control, backgroundColor: colors.wash },
+  landing: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: colors.gapFill, alignItems: "flex-start", justifyContent: "center", paddingHorizontal: 16 },
   landingNoRoom: { borderColor: colors.coral, backgroundColor: colors.coralSoft },
   icon: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   checkHit: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
   check: { borderRadius: 999, borderWidth: 2, borderColor: colors.indigo, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface },
   checkDone: { backgroundColor: colors.indigo },
   struck: { textDecorationLine: "line-through" },
-  gap: { position: "absolute", right: AXIS, left: 0, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: "#fffaf0", alignItems: "center", justifyContent: "center" },
+  gap: { position: "absolute", right: AXIS, left: 0, borderRadius: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.gold, backgroundColor: colors.gapFill, alignItems: "center", justifyContent: "center" },
   gapPast: { borderStyle: "dotted", borderColor: colors.hairline, backgroundColor: "transparent" },
   gapLine: { flexDirection: "row-reverse", alignItems: "center", gap: 4 },
   now: { position: "absolute", right: AXIS - 6, left: 0, flexDirection: "row-reverse", alignItems: "center", marginTop: -5 },
   nowDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.coral },
   nowLine: { flex: 1, height: 2, backgroundColor: colors.coral },
-});
+}));

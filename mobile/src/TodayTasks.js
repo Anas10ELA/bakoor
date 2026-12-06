@@ -61,7 +61,7 @@ export default function TodayTasks({ user, today }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   box: { gap: 10, marginTop: 24 },
   heading: { fontSize: 20, fontWeight: "700", color: colors.indigo, textAlign: "right", writingDirection: "rtl" },
   muted: { color: colors.muted, textAlign: "right", writingDirection: "rtl" },
@@ -74,4 +74,4 @@ const styles = styleSheet({
   disabled: { opacity: 0.45 },
   buttonText: { color: colors.dawnInk, fontSize: 16, fontWeight: "600" },
   error: { color: colors.coral, textAlign: "right", writingDirection: "rtl" },
-});
+}));

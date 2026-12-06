@@ -505,7 +505,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
@@ -521,7 +521,7 @@ const styles = styleSheet({
   dots: { flexDirection: "row-reverse", gap: 4, alignItems: "center" },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dot_done: { backgroundColor: colors.gold },
-  dot_partial: { backgroundColor: "#e6c98c" },
+  dot_partial: { backgroundColor: colors.partial },
   dot_today: { borderWidth: 1.5, borderColor: colors.gold },
   dot_missed: { borderWidth: 1.5, borderColor: "rgba(165,84,96,0.45)" },
   dot_rest: { width: 4, height: 4, borderRadius: 2, marginHorizontal: 2, backgroundColor: colors.hairline },
@@ -542,4 +542,4 @@ const styles = styleSheet({
   dayOn: { backgroundColor: colors.indigo, borderColor: colors.indigo },
   minimum: { gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: colors.goldSoft },
   preview: { gap: 10, padding: 12, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
-});
+}));

@@ -281,7 +281,7 @@ export function ConflictCard({ day }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   small14: { fontSize: 14, lineHeight: 22 },
   menuButton: { width: 48, height: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
@@ -309,4 +309,4 @@ const styles = styleSheet({
   version: { gap: 6, padding: 12, borderRadius: radius.control, backgroundColor: colors.canvas },
   previewHead: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 48 },
   rowTime: { width: 44 },
-});
+}));

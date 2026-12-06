@@ -123,7 +123,7 @@ function Button({ label, onPress, disabled, plain }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   box: { flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 12 },
   language: { position: "absolute", top: 8, left: 16, minHeight: 48, minWidth: 48, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
   icon: { width: 72, height: 72, borderRadius: 18, alignSelf: "center" },
@@ -135,4 +135,4 @@ const styles = styleSheet({
   line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
   // White in every theme, as Google's sign-in branding asks (the website's .google-button).
   google: { minHeight: 50, borderRadius: 4, borderWidth: 1, borderColor: "#dadce0", backgroundColor: "#ffffff", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 16 },
-});
+}));

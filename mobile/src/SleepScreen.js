@@ -303,7 +303,7 @@ function StepButton({ icon, label, disabled, onPress }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.canvas },
   top: { gap: 12, alignItems: "center", paddingHorizontal: 16, paddingBottom: 8 },
@@ -329,4 +329,4 @@ const styles = styleSheet({
   emergency: { borderWidth: 1, borderColor: colors.hairline },
   option: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 12, borderRadius: radius.control, gap: 8 },
   optionOn: { backgroundColor: colors.indigoSoft },
-});
+}));

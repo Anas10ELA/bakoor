@@ -69,9 +69,9 @@ export default function GapSheet({ gap, onClose, onSubmit }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   layer: { flex: 1, justifyContent: "flex-end" },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(11,19,43,0.35)" },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.scrim },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.dialog, borderTopRightRadius: radius.dialog, padding: 16, paddingBottom: 32, gap: 12 },
   grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.hairline },
   header: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8 },
@@ -79,4 +79,4 @@ const styles = styleSheet({
   chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
   chip: { minHeight: 40, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.hairline, justifyContent: "center" },
   chipOn: { backgroundColor: colors.indigoSoft, borderColor: colors.indigo },
-});
+}));

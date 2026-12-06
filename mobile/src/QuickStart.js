@@ -271,7 +271,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   grow: { flex: 2 },
   screen: { flex: 1, backgroundColor: colors.canvas },
@@ -296,4 +296,4 @@ const styles = styleSheet({
   option: { minHeight: 52, flexDirection: "row-reverse", alignItems: "center", paddingHorizontal: 12, borderRadius: radius.control, gap: 8 },
   optionOn: { backgroundColor: colors.indigoSoft },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, backgroundColor: colors.canvas },
-});
+}));

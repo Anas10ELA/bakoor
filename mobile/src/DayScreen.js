@@ -25,10 +25,11 @@ import { Button, Num, Row, Txt } from "./ui";
 import { feedback } from "./feedback";
 import { lang, styleSheet } from "./lang";
 
+// Read when drawn, so the colours are the current theme's.
 const STATUS = {
-  balanced: ["appPathBalanced", colors.green, "#e4f0ea"],
-  tight: ["appPathTight", colors.goldText, colors.goldSoft],
-  overloaded: ["appPathOverloaded", colors.coral, colors.coralSoft],
+  balanced: () => ["appPathBalanced", colors.green, colors.greenSoft],
+  tight: () => ["appPathTight", colors.goldText, colors.goldSoft],
+  overloaded: () => ["appPathOverloaded", colors.coral, colors.coralSoft],
 };
 
 // The clock, ticking every 30 seconds (the website's live day does the same).
@@ -119,7 +120,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
   const tasksPlaced = schedule.filter((block) => block.kind === "task");
   const unscheduled = proposal?.unscheduled?.length || 0;
-  const [statusKey, statusColor, statusSoft] = STATUS[dayRisk(schedule, capacity)];
+  const [statusKey, statusColor, statusSoft] = STATUS[dayRisk(schedule, capacity)]();
   const statusText = t(lang(), statusKey);
   const allDone = approved && !schedule.some((block) => ["task", "fixed"].includes(block.kind) && !completedIds.has(block.id));
 
@@ -292,7 +293,7 @@ export function Toast({ message, onClose, bottom }) {
   }, [message]);
   return (
     <View style={[styles.toast, { bottom }]} accessibilityLiveRegion="polite">
-      <Txt color={message.error ? "#ffd7dc" : colors.surface} style={styles.flex}>{message.text}</Txt>
+      <Txt color={message.error ? colors.toastError : colors.toastText} style={styles.flex}>{message.text}</Txt>
       {message.undo && (
         <Pressable onPress={() => { onClose(); message.undo(); }} hitSlop={8} accessibilityRole="button" style={styles.undo}>
           <Txt weight={700} color={colors.dawnAction}>{t(lang(), "undo")}</Txt>
@@ -302,7 +303,7 @@ export function Toast({ message, onClose, bottom }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 16 },
@@ -322,6 +323,6 @@ const styles = styleSheet({
   barFill: { height: 8, borderRadius: 4, backgroundColor: colors.gold },
   fab: { position: "absolute", left: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.dawnAction, alignItems: "center", justifyContent: "center", ...shadow, elevation: 6 },
   approveBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, gap: 8, backgroundColor: colors.canvas, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-  toast: { position: "absolute", left: 16, right: 16, minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnInk, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, elevation: 8 },
+  toast: { position: "absolute", left: 16, right: 16, minHeight: 48, borderRadius: radius.control, backgroundColor: colors.toast, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, elevation: 8 },
   undo: { minHeight: 32, justifyContent: "center" },
-});
+}));

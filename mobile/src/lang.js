@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { directedSheet } from "@/lib/mirrorStyle";
 import { clockIn } from "@/lib/timeWheel";
 import { storage } from "./prayerTimes";
+import { themeName } from "./theme";
 
 // The app's language (letter S): Arabic (the default, drawn right to left)
 // or English (drawn left to right). Kept on this phone, like the website
@@ -33,8 +34,18 @@ export function useLang() {
   return value;
 }
 
-// Every screen's styles: written right to left, mirrored for English when read.
-export const styleSheet = (definition) => directedSheet(StyleSheet.create(definition), isEnglish);
+// Every screen's styles: written right to left, mirrored for English when
+// read, and built for the current theme (day or night) the first time they
+// are read in it. `definition` is a function, so its colours are the theme's.
+export function styleSheet(definition) {
+  const sheets = {};
+  const sheet = () => {
+    const name = themeName();
+    if (!sheets[name]) sheets[name] = directedSheet(StyleSheet.create(typeof definition === "function" ? definition() : definition), isEnglish);
+    return sheets[name];
+  };
+  return new Proxy({}, { get: (target, key) => sheet()[key] });
+}
 
 // "5:05 ص" or "5:05 AM".
 export const clockText = (minute) => clockIn(minute, current);

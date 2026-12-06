@@ -235,7 +235,7 @@ function RecoverySheet({ day, block }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   fieldFlex: { flex: 1, minWidth: 0 },
   principle: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
@@ -250,7 +250,7 @@ const styles = styleSheet({
   segmentOn: { backgroundColor: colors.surface },
   quick: { flex: 1, minHeight: 56, paddingVertical: 8, paddingHorizontal: 6, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, justifyContent: "center", gap: 2 },
   quickOn: { backgroundColor: colors.indigoSoft, borderColor: colors.indigo },
-  status: { gap: 12, padding: 12, borderRadius: radius.control, backgroundColor: "#e7f3ed" },
+  status: { gap: 12, padding: 12, borderRadius: radius.control, backgroundColor: colors.greenSoft },
   option: { flexDirection: "row-reverse", alignItems: "center", gap: 12, minHeight: 64, padding: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   optionIcon: { width: 40, height: 40, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.indigoSoft },
-});
+}));

@@ -39,20 +39,23 @@ import { clearCrash, lastCrash } from "./modules/bakoor-crash";
 import SleepScreen from "./src/SleepScreen";
 import QuickStart from "./src/QuickStart";
 import FingerprintScreen from "./src/FingerprintScreen";
-import { colors } from "./src/theme";
+import { colors, isNight } from "./src/theme";
 import { Row, Txt } from "./src/ui";
 import { lang, styleSheet, useLang } from "./src/lang";
+import { useTheme } from "./src/appearance";
 
 // The app shell (DESIGN.md, Layout): a 56 header with the mark, the screen,
 // and the floating bottom bar (the website's workspace nav). M2 so far:
 // «الآن», «يومي» and «حسابي»; «العادات» joins the bar when it is built
 // (docs/native-app-plan.md §4).
 export default function App() {
-  // A new language (letter S) redraws everything, in its words and direction.
+  // A new language (letter S) or theme (letter T) redraws everything, in
+  // its words and direction, or its colours.
   const language = useLang();
+  const theme = useTheme();
   return (
     <SafeAreaProvider>
-      <Root key={language} />
+      <Root key={`${language}-${theme}`} />
     </SafeAreaProvider>
   );
 }
@@ -80,7 +83,7 @@ function Root() {
     return (
       <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
         <CrashNotice text={crash} onDone={() => { clearCrash(); setCrash(null); }} />
-        <StatusBar style="dark" />
+        <StatusBar style={isNight() ? "light" : "dark"} />
       </View>
     );
   }
@@ -99,7 +102,7 @@ function Root() {
       <ErrorBoundary>
       {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
-      <StatusBar style="dark" />
+      <StatusBar style={isNight() ? "light" : "dark"} />
     </View>
   );
 }
@@ -363,7 +366,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
       </View>
       {toast && (
         <Row style={[styles.toast, { bottom: barHeight + 8 }]} accessibilityLiveRegion="polite">
-          <Txt size="meta" weight={600} color={toast.error ? "#ffd7dc" : colors.surface} style={styles.flex}>{toast.text}</Txt>
+          <Txt size="meta" weight={600} color={toast.error ? colors.toastError : colors.toastText} style={styles.flex}>{toast.text}</Txt>
           {toast.undo && (
             <Pressable onPress={undoBlueprint} accessibilityRole="button" style={styles.toastUndo}>
               <Txt weight={700} color={colors.dawnAction}>{t(lang(), "undo")}</Txt>
@@ -393,7 +396,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   launch: { backgroundColor: "#0b132b", alignItems: "center", justifyContent: "center" },
   launchIcon: { width: 96, height: 96, borderRadius: 24 },
@@ -405,7 +408,7 @@ const styles = styleSheet({
   tab: { flex: 1, alignItems: "center", gap: 4 },
   capsule: { width: 64, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   capsuleOn: { backgroundColor: "rgba(185,129,31,0.22)" },
-  toast: { position: "absolute", left: 16, right: 16, minHeight: 52, gap: 8, paddingRight: 16, paddingLeft: 4, borderRadius: 14, backgroundColor: colors.indigoDeep },
+  toast: { position: "absolute", left: 16, right: 16, minHeight: 52, gap: 8, paddingRight: 16, paddingLeft: 4, borderRadius: 14, backgroundColor: colors.toast },
   demoBadge: { marginRight: "auto", minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.goldSoft, alignItems: "center", justifyContent: "center" },
   toastUndo: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
-});
+}));

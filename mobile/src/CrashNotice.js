@@ -42,8 +42,8 @@ export class ErrorBoundary extends Component {
   }
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   content: { padding: 20, paddingTop: 32, gap: 14 },
   box: { borderRadius: radius.control, backgroundColor: colors.coralSoft, padding: 12 },
   code: { writingDirection: "ltr", fontFamily: "monospace", color: colors.ink },
-});
+}));

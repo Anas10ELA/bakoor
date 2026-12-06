@@ -18,10 +18,10 @@ export default function Reservoir({ block, fraction, moving, done = false, label
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   reservoir: { width: 28, minHeight: 280 },
-  reservoirTrack: { position: "absolute", top: 0, bottom: 40, left: 2, width: 24, borderRadius: 3, backgroundColor: "#e4e8ed", overflow: "visible" },
+  reservoirTrack: { position: "absolute", top: 0, bottom: 40, left: 2, width: 24, borderRadius: 3, backgroundColor: colors.rail, overflow: "visible" },
   reservoirFill: { position: "absolute", bottom: 0, left: 0, right: 0, borderRadius: 3 },
   reservoirEdge: { position: "absolute", left: -2, right: -2, height: 2, marginTop: -1, backgroundColor: colors.ink },
   reservoirIcon: { position: "absolute", bottom: 0, width: 28, height: 28, alignItems: "center", justifyContent: "center" },
-});
+}));

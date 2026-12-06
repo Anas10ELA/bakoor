@@ -34,11 +34,11 @@ export default function Sheet({ kicker = null, title, lead = null, onClose, chil
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
-  scrim: { flex: 1, backgroundColor: "rgba(11,19,43,0.35)" },
+  scrim: { flex: 1, backgroundColor: colors.scrim },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.dialog, borderTopRightRadius: radius.dialog, padding: 20, paddingBottom: 32, gap: 12, maxHeight: "88%" },
   grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.hairline },
   close: { width: 44, height: 44, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.indigoSoft },
   body: { flexGrow: 0 },
-});
+}));

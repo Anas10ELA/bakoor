@@ -40,7 +40,7 @@ test("no screen is Arabic-only any more", () => {
     assert.doesNotMatch(source, /\bclock12\(/, `${file} shows ص/م in English`);
   }
   // The tree is redrawn in the new language.
-  assert.match(sources["App.js"], /<Root key=\{language\} \/>/);
+  assert.match(sources["App.js"], /<Root key=\{`\$\{language\}-\$\{theme\}`\} \/>/);
 });
 
 test("times read AM/PM in English, also in the reminders", () => {

@@ -170,7 +170,7 @@ export default function TimeField({ value, onChange, label, title = "", step = 5
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   small14: { fontSize: 14, lineHeight: 22 },
   field: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   wheels: { flexDirection: "row", alignItems: "center", height: HEIGHT, paddingHorizontal: 24, overflow: "hidden" },
@@ -185,4 +185,4 @@ const styles = styleSheet({
   meridiemItem: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   meridiemOn: { backgroundColor: colors.surface },
   toggle: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48 },
-});
+}));

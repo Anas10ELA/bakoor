@@ -151,10 +151,10 @@ export function TaskSuggestions({ day }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   small14: { fontSize: 14, lineHeight: 22 },
-  waiting: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.card, borderWidth: 1, borderColor: "#e4cf9f", backgroundColor: colors.goldSoft },
+  waiting: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 56, paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.goldEdge, backgroundColor: colors.goldSoft },
   card: { gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: colors.surface, ...shadow },
   head: { gap: 12, alignItems: "flex-start" },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
@@ -167,4 +167,4 @@ const styles = styleSheet({
   item: { gap: 12, minHeight: 64, padding: 8, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   itemIcon: { width: 36, height: 36, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
   itemButton: { width: 48, height: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.indigoSoft },
-});
+}));

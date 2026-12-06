@@ -91,9 +91,9 @@ export function ProfileSheet({ name, avatarKey, onSave, onClose }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   ring: { borderWidth: 3, borderColor: "rgba(185,129,31,0.7)", overflow: "hidden" },
   grid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10, justifyContent: "center" },
   choice: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
   choiceOn: { borderColor: colors.gold },
-});
+}));

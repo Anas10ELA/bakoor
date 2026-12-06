@@ -25,6 +25,8 @@ import { Avatar, ProfileSheet } from "./Profile";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
+import { THEMES } from "@/lib/themeChoice";
+import { setThemeChoice, themeChoice } from "./appearance";
 import { lang, setLang, styleSheet, clockText } from "./lang";
 
 // «حسابي» (the website's SettingsView): the person, then the prayer settings
@@ -350,7 +352,7 @@ export default function AccountScreen({ user, preference, timings = null, today,
           </Row>
         </Section>
 
-        {/* Letter S: the whole app in Arabic or English, kept on this phone (as the website keeps it in the browser). */}
+        {/* Letters S and T: the app's language and its day or night theme, both kept on this phone (as the website keeps them in the browser). */}
         <Section Icon={Palette} title={t(lang(), "settingsAppearance")}>
           <SettingRow label={t(lang(), "settingsLanguage")} first>
             <Segment
@@ -359,6 +361,9 @@ export default function AccountScreen({ user, preference, timings = null, today,
               value={lang()}
               onPick={setLang}
             />
+          </SettingRow>
+          <SettingRow label={t(lang(), "settingsTheme")} hint={["auto", "system"].includes(themeChoice()) ? t(lang(), `settingsThemeHint_${themeChoice()}`) : ""}>
+            <Select value={t(lang(), `settingsTheme_${themeChoice()}`)} label={t(lang(), "settingsTheme")} onPress={() => setSheet("theme")} />
           </SettingRow>
         </Section>
 
@@ -401,6 +406,9 @@ export default function AccountScreen({ user, preference, timings = null, today,
           onPick={(id) => save({ calculation_method: id })}
           onClose={() => setSheet(null)}
         />
+      )}
+      {sheet === "theme" && (
+        <ChoiceSheet title={t(lang(), "settingsTheme")} options={THEMES.map((value) => [value, t(lang(), `settingsTheme_${value}`)])} value={themeChoice()} onPick={setThemeChoice} onClose={() => setSheet(null)} />
       )}
       {sheet === "asr" && (
         <ChoiceSheet title={t(lang(), "asrSchoolLabel")} options={[[0, t(lang(), "asrSchool_0")], [1, t(lang(), "asrSchool_1")]]} value={current.asrSchool === 1 ? 1 : 0} onPick={(school) => save({ asr_school: school })} onClose={() => setSheet(null)} />
@@ -603,7 +611,7 @@ function StepButton({ icon, label, disabled, onPress }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, ...shadow },
@@ -637,4 +645,4 @@ const styles = styleSheet({
   offsetStepper: { flexDirection: "row-reverse", alignItems: "center", gap: 8 },
   offsetValue: { minWidth: 64 },
   stepButton: { width: 44, height: 44, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, alignItems: "center", justifyContent: "center" },
-});
+}));

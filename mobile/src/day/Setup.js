@@ -461,7 +461,7 @@ function PlanningHelper({ day, taskCount, onSleep }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   page: { gap: 24 },
   small14: { fontSize: 14, lineHeight: 22 },
@@ -513,4 +513,4 @@ const styles = styleSheet({
   helperButton: { minHeight: 36, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", gap: 4, alignSelf: "center" },
   link: { gap: 8, paddingTop: 4 },
   primary: { minHeight: 48, borderRadius: radius.control, backgroundColor: colors.dawnAction, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8 },
-});
+}));

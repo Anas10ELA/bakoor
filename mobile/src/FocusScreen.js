@@ -172,7 +172,7 @@ export function FocusRecovery({ focus }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.canvas },
   header: { minHeight: 64, justifyContent: "space-between", paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.hairline, backgroundColor: colors.surface },
@@ -193,4 +193,4 @@ const styles = styleSheet({
   disabled: { opacity: 0.45 },
   error: { gap: 8, padding: 10, borderRadius: 8, backgroundColor: colors.coralSoft },
   recovery: { gap: 12, paddingVertical: 16, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.hairline },
-});
+}));

@@ -274,7 +274,7 @@ export function NowPrimary({ label, icon, onPress, style }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   content: { paddingHorizontal: 20, paddingTop: 18 },
@@ -282,7 +282,7 @@ const styles = styleSheet({
   period: { paddingBottom: 22, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   periodMeta: { justifyContent: "space-between" },
   periodTitle: { fontSize: 24, lineHeight: 36, marginTop: 10, marginBottom: 14 },
-  track: { height: 2, backgroundColor: "#e4e8ed", flexDirection: "row-reverse" },
+  track: { height: 2, backgroundColor: colors.rail, flexDirection: "row-reverse" },
   trackFill: { height: 2, backgroundColor: colors.sun },
   periodDetails: { justifyContent: "space-between", alignItems: "flex-start", marginTop: 12, gap: 16 },
   dotsWrap: { alignItems: "center", gap: 6, marginTop: 16 },
@@ -312,4 +312,4 @@ const styles = styleSheet({
   small14: { fontSize: 14, lineHeight: 22 },
   footer: { paddingTop: 12, gap: 8, alignItems: "flex-end" },
   openDay: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 48 },
-});
+}));

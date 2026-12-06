@@ -165,10 +165,10 @@ function Done({ text }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   message: { minHeight: 120, paddingTop: 12, textAlignVertical: "top" },
   confirm: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.muted, alignItems: "center", justifyContent: "center" },
   boxOn: { backgroundColor: colors.indigo, borderColor: colors.indigo },
   doneIcon: { width: 32, height: 32, borderRadius: radius.control, backgroundColor: "rgba(46,125,91,0.12)", alignItems: "center", justifyContent: "center" },
-});
+}));

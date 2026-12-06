@@ -278,14 +278,14 @@ function Capacity({ label, hours }) {
   );
 }
 
-const styles = styleSheet({
+const styles = styleSheet(() => ({
   flex: { flex: 1 },
   grow: { flex: 2 },
   screen: { flex: 1, backgroundColor: colors.canvas },
   top: { gap: 12, alignItems: "center", paddingHorizontal: 16, paddingBottom: 8 },
   close: { width: 48, height: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: colors.indigoSoft },
   title: { fontSize: 20, lineHeight: 28 },
-  track: { marginHorizontal: 16, gap: 2, padding: 4, borderRadius: 999, backgroundColor: "rgba(217,222,228,0.45)" },
+  track: { marginHorizontal: 16, gap: 2, padding: 4, borderRadius: 999, backgroundColor: colors.track },
   trackItem: { flex: 1, minHeight: 48, borderRadius: 999, alignItems: "center", justifyContent: "center", gap: 0 },
   trackOn: { backgroundColor: colors.gold },
   content: { paddingHorizontal: 16, paddingTop: 14, gap: 14 },
@@ -306,4 +306,4 @@ const styles = styleSheet({
   spanFill: { height: 8, borderRadius: 4, backgroundColor: colors.gold },
   capacity: { flex: 1, gap: 2, padding: 12, borderRadius: radius.control, backgroundColor: colors.surface },
   footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline, backgroundColor: colors.canvas },
-});
+}));
