@@ -1,0 +1,173 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { t } from "@/lib/i18n";
+import { ACCOUNT_DELETE_SCREEN, NOTE_CATEGORIES, NOTE_MAX, cleanNote, noteErrorKey, notePayload } from "@/lib/feedbackNote";
+import { Choices } from "./FingerprintScreen";
+import { Bug, Check, Download, Lightbulb, LogOut, MessageSquareText, Send, Trash2, UserRound } from "./icons";
+import Sheet from "./Sheet";
+import { colors, radius } from "./theme";
+import { Button, Field, Num, Row, Txt } from "./ui";
+
+const KIND_ICONS = { bug: Bug, idea: Lightbulb, other: MessageSquareText };
+
+// «أرسل ملاحظة» (letter R, the website's FeedbackSheet): a kind and a few
+// words to Bakoor's operator. In the demo there is no account to send from,
+// so it invites the visitor to create one.
+export function FeedbackSheet({ isDemo, onSend, onCreateAccount, onClose }) {
+  const [category, setCategory] = useState("bug");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const length = Array.from(cleanNote(message)).length;
+
+  const send = async () => {
+    if (sending) return;
+    const { record, error: problem } = notePayload({ message, category, language: "ar", screen: "settings" });
+    if (problem) { setError(t("ar", problem)); return; }
+    setSending(true);
+    setError("");
+    try {
+      await onSend(record);
+      setSent(true);
+    } catch (issue) {
+      setError(t("ar", noteErrorKey(issue)));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (isDemo) {
+    return (
+      <Sheet title={t("ar", "noteDemoTitle")} lead={t("ar", "noteDemoBody")} onClose={onClose}
+        footer={<Button label={t("ar", "noteCreateAccount")} onPress={onCreateAccount} icon={<UserRound size={18} color={colors.dawnInk} />} />}
+      />
+    );
+  }
+  if (sent) {
+    return (
+      <Sheet title={t("ar", "noteSheetTitle")} onClose={onClose} footer={<Button label={t("ar", "noteDone")} onPress={onClose} />}>
+        <Done text={t("ar", "noteSent")} />
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet
+      title={t("ar", "noteSheetTitle")}
+      onClose={() => { if (!sending) onClose(); }}
+      footer={<Button label={t("ar", sending ? "noteSending" : "noteSend")} onPress={send} busy={sending} icon={<Send size={18} color={colors.dawnInk} style={{ transform: [{ scaleX: -1 }] }} />} />}
+    >
+      <Choices label={t("ar", "noteKindLabel")} options={NOTE_CATEGORIES} value={category} text={(key) => t("ar", `noteKind_${key}`)} icons={KIND_ICONS} onChange={setCategory} columns={3} small />
+      <View style={{ gap: 6 }}>
+        <Txt weight={700}>{t("ar", "noteMessageLabel")}</Txt>
+        <Field
+          value={message}
+          onChangeText={(text) => { setMessage(text); if (error) setError(""); }}
+          placeholder={t("ar", "noteMessagePlaceholder")}
+          multiline
+          maxLength={NOTE_MAX}
+          accessibilityLabel={t("ar", "noteMessageLabel")}
+          style={styles.message}
+        />
+        <Num size="meta" color={colors.muted} style={{ alignSelf: "flex-start" }}>{`${length}/${NOTE_MAX}`}</Num>
+      </View>
+      <Txt size="meta" color={colors.muted}>{t("ar", "notePrivacy")}</Txt>
+      {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}
+    </Sheet>
+  );
+}
+
+// «احذف حسابي» (the website's AccountDeleteSheet; Google Play asks for an
+// in-app way): one request to the operator, who deletes the account and all
+// its data within 30 days. Nothing is deleted from the phone, so a mistaken
+// tap loses nothing. A copy of the data can be saved first.
+export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
+  const [understood, setUnderstood] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exported, setExported] = useState("");
+
+  const send = async () => {
+    if (!understood || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      await onSend(notePayload({ message: t("ar", "deleteRequestMessage"), category: "other", language: "ar", screen: ACCOUNT_DELETE_SCREEN }).record);
+      setSent(true);
+    } catch (issue) {
+      setError(t("ar", noteErrorKey(issue)));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const download = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExported("");
+    try {
+      setExported(await onExport());
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  if (sent) {
+    return (
+      <Sheet
+        title={t("ar", "deleteSentTitle")}
+        onClose={onClose}
+        footer={(
+          <View style={{ gap: 8 }}>
+            <Button label={t("ar", "deleteSignOut")} onPress={onSignOut} icon={<LogOut size={18} color={colors.dawnInk} />} />
+            <Button kind="secondary" label={t("ar", "noteDone")} onPress={onClose} />
+          </View>
+        )}
+      >
+        <Done text={t("ar", "deleteSentBody")} />
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet
+      title={t("ar", "deleteTitle")}
+      lead={t("ar", "deleteBody")}
+      onClose={() => { if (!sending) onClose(); }}
+      footer={<Button label={t("ar", sending ? "noteSending" : "deleteSend")} onPress={send} disabled={!understood} busy={sending} icon={<Trash2 size={18} color={colors.dawnInk} />} />}
+    >
+      <View style={{ gap: 6 }}>
+        <Button kind="secondary" label={t("ar", exporting ? "exportWorking" : "deleteExportFirst")} onPress={download} busy={exporting} icon={<Download size={17} color={colors.ink} />} />
+        {exported ? <Txt size="meta" color={colors.muted} accessibilityLiveRegion="polite">{exported}</Txt> : null}
+      </View>
+      <Pressable
+        onPress={() => setUnderstood((value) => !value)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: understood }}
+        style={({ pressed }) => [styles.confirm, pressed && { opacity: 0.85 }]}
+      >
+        <View style={[styles.box, understood && styles.boxOn]}>{understood && <Check size={16} color={colors.surface} />}</View>
+        <Txt weight={600} style={{ flex: 1 }}>{t("ar", "deleteUnderstood")}</Txt>
+      </Pressable>
+      {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}
+    </Sheet>
+  );
+}
+
+function Done({ text }) {
+  return (
+    <Row style={{ gap: 10, alignItems: "flex-start" }} accessibilityLiveRegion="polite">
+      <View style={styles.doneIcon}><Check size={18} color={colors.green} /></View>
+      <Txt weight={600} style={{ flex: 1 }}>{text}</Txt>
+    </Row>
+  );
+}
+
+const styles = StyleSheet.create({
+  message: { minHeight: 120, paddingTop: 12, textAlignVertical: "top" },
+  confirm: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 12 },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.muted, alignItems: "center", justifyContent: "center" },
+  boxOn: { backgroundColor: colors.indigo, borderColor: colors.indigo },
+  doneIcon: { width: 32, height: 32, borderRadius: radius.control, backgroundColor: "rgba(46,125,91,0.12)", alignItems: "center", justifyContent: "center" },
+});

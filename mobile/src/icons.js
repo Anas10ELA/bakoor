@@ -86,3 +86,9 @@ export { default as WandSparkles } from "lucide-react-native/icons/wand-sparkles
 export { default as WashingMachine } from "lucide-react-native/icons/washing-machine";
 export { default as X } from "lucide-react-native/icons/x";
 export { default as Zap } from "lucide-react-native/icons/zap";
+export { default as Bug } from "lucide-react-native/icons/bug";
+export { default as MessageSquareText } from "lucide-react-native/icons/message-square-text";
+export { default as Send } from "lucide-react-native/icons/send";
+export { default as Trash2 } from "lucide-react-native/icons/trash-2";
+export { default as Download } from "lucide-react-native/icons/download";
+export { default as ChevronLeft } from "lucide-react-native/icons/chevron-left";

@@ -1,4 +1,5 @@
 import { createLocalRecords, demoStartStore } from "@/lib/localRecords";
+import { EXPORT_COLLECTIONS, collectAccountExport } from "@/lib/accountExport";
 
 // The in-browser preview of the app (`npx expo start --web`), used only to
 // compare its screens with the website side by side while building them.
@@ -48,3 +49,16 @@ export const loadDayData = (...args) => records().loadDayData(...args);
 export const savePreference = (...args) => records().savePreference(...args);
 export const dayPlanRepository = (...args) => records().dayPlanRepository(...args);
 export const syncDay = (...args) => records().syncDay(...args);
+
+// Letter R in the preview: the export reads this browser's records; a note is
+// kept here too (nothing reaches the operator from the preview).
+const ENTITY_NAMES = Object.fromEntries(EXPORT_COLLECTIONS.map(([, name]) => [name, name]));
+export async function exportAccount() {
+  const isDemo = Boolean(read().demo);
+  const store = isDemo ? readDemo() : read();
+  return collectAccountExport({ entities: ENTITY_NAMES, list: (name) => store[name] || [], user: isDemo ? null : { id: guest.$id, email: guest.email, full_name: guest.name }, demo: isDemo });
+}
+export async function sendFeedback(user, record) {
+  if (read().demo) throw Object.assign(new Error("DEMO"), { code: "DEMO" });
+  return guestRecords.createRecord("Feedback", user, { ...record, app_version: "preview" });
+}

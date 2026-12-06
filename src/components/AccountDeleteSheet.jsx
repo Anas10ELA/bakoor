@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Check, Download, Loader2, LogOut, Trash2, X } from "lucide-react";
 import { t } from "@/lib/i18n";
-import { noteErrorKey, notePayload } from "@/lib/feedbackNote";
+import { ACCOUNT_DELETE_SCREEN, noteErrorKey, notePayload } from "@/lib/feedbackNote";
 
 // Launch batch 1: «احذف حسابي» inside the app (Google Play asks for an in-app
 // way to ask for deletion). It sends one request to the operator through the
 // Feedback table (screen "account-delete"); the operator deletes the account
 // and all its data within 30 days (AUDIT.md, the deletion steps). Nothing is
 // deleted from here, so a mistaken tap loses nothing.
-export const ACCOUNT_DELETE_SCREEN = "account-delete";
+export { ACCOUNT_DELETE_SCREEN };
 
 export function deleteRequestRecord(language) {
   return notePayload({ message: t(language, "deleteRequestMessage"), category: "other", language, screen: ACCOUNT_DELETE_SCREEN }).record;

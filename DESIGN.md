@@ -193,6 +193,19 @@ Soft depth (`src/polish.css`, loaded last): cards and panels float with `--bakoo
   - The header shows a «تجربة» pill on the far side from the brand: goldSoft fill, goldText 700 at meta size, 32 high with an 8 hit slop. It sits beside the «بكور» button, never inside it, and opens «حسابي».
   - «حسابي» › الحساب shows «نسخة تجريبية», the website's demo line in muted text, and a secondary «أنشئ حسابًا» button (back to sign-in, the demo kept).
   - After signing in, once per account: the website's carry sheet, «أكمل ما بدأته في التجربة». It lists up to 6 of the visitor's own items as bullets (then «و{count} غيرها»). The gold «انقلها إلى حسابي» sits over a secondary «لا، ابدأ من جديد». When done: «صارت في حسابك» and «تم». Errors are coral, under the list.
+- **Data, support and deletion in the phone app** (letter R, «حسابي»), in the website's order: بياناتك, then الدعم والخصوصية, then الحساب.
+  - «بياناتك» holds the description in muted text and a secondary «تنزيل بياناتي» (Download icon). The result line goes under it: muted on success, coral on failure.
+  - Rows that open something (`LinkRow`, the website's settings-link): icon at the start, a 700 title over a muted line, a chevron pointing left, at least 64 high, hairline between rows. «احذف حسابي» is the one with a coral title; its icon stays ink.
+  - «أرسل ملاحظة» sheet:
+    - kind chips in 3 columns, each with an icon (Bug, Lightbulb, MessageSquareText);
+    - a 120-high field with a LTR `n/1000` counter under it;
+    - the privacy line in muted text;
+    - a gold «أرسل» with the Send icon flipped for RTL.
+  - Done states (note sent, deletion requested): a green check in a soft green square beside the sentence.
+  - «احذف حسابي» sheet:
+    - a secondary «نزّل نسخة من بياناتي أولاً»;
+    - a 48-high checkbox row «أفهم أن الحذف نهائي» (24 box, indigo when ticked);
+    - a gold «أرسل طلب الحذف», disabled until the box is ticked.
 - **Routine mode** (Routinery): when two or more open blocks follow each other (under 10 minutes apart, 90 minutes in all at most) and the first starts within 30 minutes, a green «ابدأ روتين الصباح · 3 خطوات · 80 د» button appears in «الآن» and on the live day (named after the prayer period: الصباح، الظهر، العصر، المغرب، الليل). It opens a full screen: «الخطوة 2 من 3», story-style progress bars, the step's icon and title, a large timer ring for its planned length, a big «تم» (a habit: «أتممته» and «الحد الأدنى (n)»), then «إيقاف مؤقت» and «تخطَّ». «تم» saves through the normal path and moves straight on; time running out only taps once and shows «انتهى الوقت», it never marks anything done. The end screen: «أتممت روتين الصباح», steps and minutes, «تقبّل الله» if a prayer was in it. The screen stays awake while it runs; undo toasts are hidden meanwhile. In the phone app a prayer step before its time is not skipped silently: the player stays on it with the reason above «تم» (keeping the screen awake waits for the owner's approval of `expo-keep-awake`).
 - **Share your day** (Fabulous): after all five prayers of today, «شارك يومك» appears in the fifth-prayer confirmation and under the prayer dots in «الآن». A sheet shows the card drawn on the device (square 1080² or story 1080×1920): indigo sky, a gold sunrise mark and «بكور», five gold checks named in reading order, «أتممت صلواتي الخمس اليوم», the Hijri and Gregorian date, and — only if the person ticks it — today's finished adhkar/wird by name. Never a name, a city, prayer times or tasks. «شارك» uses the phone's share sheet; «احفظ الصورة» downloads it. Settings has a switch to hide the button for good.
 - **Menus** (`ActionMenu`): one component for every «…» menu; Escape returns focus to its button, arrow keys move between items.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { prayerMinutes } from "@/lib/dayClock";
 import { PRAYER_LEADS } from "@/lib/reminders";
@@ -11,12 +11,16 @@ import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
 import { greetingKey, profileName, profileStats } from "@/lib/profile";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
-import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Fingerprint, LogOut, MapPin, Minus, MoonStar, Pencil, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
+import { exportFileName, exportRecordCount } from "@/lib/accountExport";
+import { SITE_ORIGIN } from "@/lib/weekRoutine";
+import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, ChevronLeft, Download, Fingerprint, LifeBuoy, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Pencil, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
-import { habitWeek, savePreference } from "./backend";
+import { exportAccount, habitWeek, savePreference, sendFeedback } from "./backend";
+import { saveJson } from "./exportFile";
+import { DeleteAccountSheet, FeedbackSheet } from "./SupportSheets";
 import { Avatar, ProfileSheet } from "./Profile";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
@@ -35,6 +39,29 @@ export default function AccountScreen({ user, preference, timings = null, today,
   const [sheet, setSheet] = useState(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState(null);
+  // «بياناتك» and «الدعم والخصوصية» (letter R).
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState(null);
+  const [support, setSupport] = useState(null); // "note" | "delete"
+  // The file, saved where the person picks; → { ok, text } (text "" when the picker was closed).
+  const runExport = async () => {
+    try {
+      const document = await exportAccount(user);
+      const saved = await saveJson(document, exportFileName(new Date(), Boolean(user.demo)));
+      if (!saved) return { ok: true, text: "" };
+      return { ok: true, text: t("ar", Platform.OS === "web" ? "exportDone" : "exportSaved", { count: exportRecordCount(document) }) };
+    } catch (issue) {
+      return { ok: false, text: t("ar", issue?.code === "OFFLINE" ? "exportOffline" : "exportFailed") };
+    }
+  };
+  const exportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportResult(null);
+    const result = await runExport();
+    setExportResult(result.text ? result : null);
+    setExporting(false);
+  };
   // «الاهتزاز عند الإنجاز»: on this phone only, on by default (the website's setting).
   const [haptics, setHaptics] = useState(() => feedbackSettings().haptics);
   const toggleHaptics = () => {
@@ -322,6 +349,19 @@ export default function AccountScreen({ user, preference, timings = null, today,
           </Row>
         </Section>
 
+        <Section Icon={ShieldCheck} title={t("ar", "exportTitle")}>
+          <View style={styles.row}>
+            <Txt color={colors.muted} style={styles.rowHint}>{t("ar", "exportDescription")}</Txt>
+            <Secondary label={t("ar", exporting ? "exportWorking" : "exportButton")} icon={<Download size={16} color={colors.ink} />} onPress={exportData} />
+            {exportResult ? <Txt size="meta" color={exportResult.ok ? colors.muted : colors.coral} accessibilityLiveRegion="polite">{exportResult.text}</Txt> : null}
+          </View>
+        </Section>
+
+        <Section Icon={LifeBuoy} title={t("ar", "settingsSupport")}>
+          <LinkRow Icon={MessageSquareText} title={t("ar", "noteOpen")} hint={t("ar", "noteOpenHint")} onPress={() => setSupport("note")} first />
+          <LinkRow Icon={ShieldCheck} title={t("ar", "privacyOpen")} hint={t("ar", "privacyOpenHint")} onPress={() => Linking.openURL(`${SITE_ORIGIN}/privacy.html`)} />
+        </Section>
+
         <Section Icon={UserRound} title={t("ar", "settingsAccount")}>
           {user.demo ? (
             // The demo (letter Q): nothing leaves this phone; leaving keeps it for the account made next.
@@ -329,9 +369,13 @@ export default function AccountScreen({ user, preference, timings = null, today,
               <Secondary label={t("ar", "createAccount")} icon={<UserRound size={16} color={colors.ink} />} onPress={onSignOut} />
             </SettingRow>
           ) : (
-            <SettingRow label={t("ar", "settingsSignedInAs")} hint={user.email} first>
-              <Secondary label={t("ar", "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
-            </SettingRow>
+            <>
+              <SettingRow label={t("ar", "settingsSignedInAs")} hint={user.email} first>
+                <Secondary label={t("ar", "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
+              </SettingRow>
+              {/* Google Play asks for a way to ask for deletion inside the app. */}
+              <LinkRow Icon={Trash2} title={t("ar", "deleteOpen")} hint={t("ar", "deleteOpenHint")} onPress={() => setSupport("delete")} tone={colors.coral} />
+            </>
           )}
         </Section>
       </ScrollView>
@@ -387,6 +431,8 @@ export default function AccountScreen({ user, preference, timings = null, today,
           onClose={() => setSheet(null)}
         />
       )}
+      {support === "note" && <FeedbackSheet isDemo={Boolean(user.demo)} onSend={(record) => sendFeedback(user, record)} onCreateAccount={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
+      {support === "delete" && <DeleteAccountSheet onSend={(record) => sendFeedback(user, record)} onExport={async () => (await runExport()).text} onSignOut={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
       {profileOpen && <ProfileSheet name={shownName === t("ar", "profileGuest") ? "" : shownName} avatarKey={preference?.avatar_key} onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
       {sheet === "offsets" && <OffsetsSheet offsets={rules.offsets} onSave={(offsets) => saveRules({ ...rules, offsets })} onClose={() => setSheet(null)} />}
     </View>
@@ -427,6 +473,21 @@ function SettingRow({ label, hint, children, first = false, inline = false }) {
       </View>
       {children}
     </View>
+  );
+}
+
+// A row that opens something (the website's settings-link): icon, title and
+// its line, and a chevron toward the reading direction.
+function LinkRow({ Icon, title, hint, onPress, first = false, tone = colors.ink }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}، ${hint}`} style={({ pressed }) => [styles.link, !first && styles.rowLine, pressed && styles.pressed]}>
+      <Icon size={18} color={colors.ink} />
+      <View style={[styles.flex, { gap: 2 }]}>
+        <Txt weight={700} color={tone} style={styles.rowLabel}>{title}</Txt>
+        <Txt color={colors.muted} style={styles.rowHint}>{hint}</Txt>
+      </View>
+      <ChevronLeft size={18} color={colors.muted} />
+    </Pressable>
   );
 }
 
@@ -532,6 +593,7 @@ const styles = StyleSheet.create({
   secondary: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
   select: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 12 },
   pressed: { opacity: 0.7 },
+  link: { minHeight: 64, paddingVertical: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   switch: { width: 50, height: 30, borderRadius: 15, backgroundColor: colors.hairline, padding: 3, alignItems: "flex-end", justifyContent: "center" },
   switchOn: { backgroundColor: colors.indigo, alignItems: "flex-start" },
   knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.surface },

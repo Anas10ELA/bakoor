@@ -6,6 +6,9 @@
 export const NOTE_CATEGORIES = ["bug", "idea", "other"];
 export const NOTE_MAX = 1000;
 export const NOTE_MIN = 3;
+// «احذف حسابي» is a note on this screen (the website's AccountDeleteSheet and
+// the phone app's DeleteAccountSheet send the same request).
+export const ACCOUNT_DELETE_SCREEN = "account-delete";
 
 export function cleanNote(value) {
   // Keep line breaks (steps to reproduce), drop runs of blank lines and edges.

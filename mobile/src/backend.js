@@ -5,6 +5,7 @@ import { createLocalRecords, demoStartStore } from "@/lib/localRecords";
 import { storage } from "./prayerTimes";
 import { APPWRITE_DATABASE, fromRow, rowPermissions, tableId, toRow } from "@/lib/appwriteRows";
 import { createDayPlanRepository, taskProgress } from "@/lib/dayMemory";
+import { EXPORT_COLLECTIONS, collectAccountExport } from "@/lib/accountExport";
 import app from "../app.json";
 
 // Appwrite for the app (docs/native-app-plan.md §2.2). The endpoint and
@@ -207,3 +208,52 @@ export const savePreference = (...args) => records().savePreference(...args);
 export const dayPlanRepository = (...args) => records().dayPlanRepository(...args);
 export const syncDay = (...args) => records().syncDay(...args);
 export const newId = () => records().newId();
+
+// «حسابي» › بياناتك والدعم (letter R, the website's SettingsView).
+const fail = (code) => Object.assign(new Error(code), { code });
+const offlineAware = (error) => (/network|failed to fetch/i.test(String(error?.message || "")) ? fail("OFFLINE") : error);
+const ENTITY_NAMES = Object.fromEntries(EXPORT_COLLECTIONS.map(([, name]) => [name, name]));
+
+// Every row of a table the person can read, page by page (the export must be
+// complete or not made at all).
+async function remoteListAll(entity) {
+  const all = [];
+  for (let cursor = null; ;) {
+    const queries = [Query.limit(100), ...(cursor ? [Query.cursorAfter(cursor)] : [])];
+    const result = await tables.listRows({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), queries });
+    all.push(...result.rows.map((row) => fromRow(entity, row)));
+    if (result.rows.length < 100) return all;
+    cursor = result.rows[result.rows.length - 1].$id;
+  }
+}
+
+// «تنزيل بياناتي»: the website's file (bakoor-account-export v1), fresh from
+// Appwrite; in the demo, the demo's own records.
+export async function exportAccount(user) {
+  if (demo) {
+    const store = readDemo();
+    return collectAccountExport({ entities: ENTITY_NAMES, list: (name) => (name === "DayPlan" ? [] : store[name] || []), user: null, demo: true });
+  }
+  try {
+    return await collectAccountExport({ entities: ENTITY_NAMES, list: (name) => remoteListAll(name), user: { id: user.$id, email: user.email, full_name: user.name } });
+  } catch (error) {
+    throw offlineAware(error);
+  }
+}
+
+// «أرسل ملاحظة» and «احذف حسابي»: a Feedback row only the sender (and the
+// admins team) can read. The demo has no account to send from.
+export async function sendFeedback(user, record) {
+  if (demo || user?.demo) throw fail("DEMO");
+  try {
+    await tables.createRow({
+      databaseId: APPWRITE_DATABASE,
+      tableId: tableId("Feedback"),
+      rowId: ID.unique(),
+      data: toRow("Feedback", { ...record, app_version: `android-${app.expo.version}` }),
+      permissions: rowPermissions("Feedback", user.$id),
+    });
+  } catch (error) {
+    throw offlineAware(error);
+  }
+}
