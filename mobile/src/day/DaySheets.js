@@ -4,7 +4,7 @@ import { minutesToTime } from "@/lib/dayPath";
 import { conflictVersions, estimateAccuracy, rescueStats } from "@/lib/dayEdit";
 import { DEFERRED_REASONS, reviewAnswers, reviewSummary } from "@/lib/dayReview";
 import { t } from "@/lib/i18n";
-import { BriefcaseBusiness, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, ShieldCheck, Star, TriangleAlert } from "../icons";
+import { BriefcaseBusiness, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, Share2, ShieldCheck, Star, TriangleAlert } from "../icons";
 import Sheet from "../Sheet";
 import { colors, radius } from "../theme";
 import { Button, Field, Num, Row, Txt } from "../ui";
@@ -24,12 +24,14 @@ export function DayMenuButton({ onPress }) {
 
 // «خيارات اليوم» (the website's DayActionsMenu): edit the path, rescue the
 // rest of the day, review it, and how close the recorded times came to the plan.
-export function DayMenu({ day, onClose, onEdit, onRescue, onReview }) {
+export function DayMenu({ day, onClose, onEdit, onRescue, onReview, onShare = null }) {
   const estimate = estimateAccuracy(day.schedule, day.snapshot?.actual_by_block || {});
   const items = [
     { key: "edit", Icon: GripVertical, label: t("ar", "editDayPath"), onPress: onEdit },
     { key: "rescue", Icon: LifeBuoy, label: t("ar", "rescueDay"), onPress: onRescue },
     { key: "review", Icon: day.review ? CheckCircle2 : ClipboardCheck, label: t("ar", day.review ? "reviewCompleted" : "reviewMyDay"), onPress: onReview },
+    // «شارك روتيني» (letter N): the day's habits and tasks as a template link.
+    ...(onShare ? [{ key: "share", Icon: Share2, label: t("ar", "blueprintShareMenu"), onPress: onShare }] : []),
   ];
   return (
     <Sheet title={t("ar", "dayActions")} onClose={onClose}>

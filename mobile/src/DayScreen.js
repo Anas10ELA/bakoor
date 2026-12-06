@@ -12,6 +12,8 @@ import GapSheet from "./day/GapSheet";
 import PlanOptions from "./day/PlanOptions";
 import CheckInSheets from "./day/CheckInSheets";
 import { ConflictCard, DayMenu, DayMenuButton, RescueSheet, RescueSummary, ReviewSheet } from "./day/DaySheets";
+import { ShareSheet } from "./Blueprints";
+import { weekdayOf } from "@/lib/blueprint";
 import { routineOffer } from "@/lib/routine";
 import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
 import { FocusRecovery } from "./FocusScreen";
@@ -39,7 +41,7 @@ function useNow() {
 
 // «يومي»: before approval, the proposed path and «اعتماد المسار»; after,
 // the live day with its checks, free-time pills and the floating «+».
-export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null, onSleep = null }) {
+export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null, onSleep = null, author = "" }) {
   const now = useNow();
   // Before approval: step 1 «الاستعداد» (Setup), then step 2 «المسار».
   const [step, setStep] = useState("setup");
@@ -238,7 +240,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
       {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
       <CheckInSheets day={day} />
-      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} />}
+      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} onShare={() => setSheet("share")} />}
+      {sheet === "share" && <ShareSheet schedule={day.schedule} habits={day.data?.habits || []} author={author} planDay={weekdayOf(day.date)} onClose={() => setSheet(null)} />}
       {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
       {sheet === "rescue" && <RescueSheet day={day} onClose={() => setSheet(null)} />}
       {sheet === "review" && <ReviewSheet day={day} onClose={() => setSheet(null)} onPlanTomorrow={day.date === day.today ? onPlanTomorrow : null} />}

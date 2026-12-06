@@ -2,6 +2,7 @@
   "expo": {
     "name": "بكور",
     "slug": "bakoor",
+    "scheme": "bakoor",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/bakoor-icon.png",
@@ -17,6 +18,23 @@
       },
       "permissions": [
         "SCHEDULE_EXACT_ALARM"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "bakoor-42e34f57.base44.app",
+              "path": "/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {

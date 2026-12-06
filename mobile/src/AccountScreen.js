@@ -395,7 +395,7 @@ function Select({ value, label, onPress }) {
   );
 }
 
-function Switch({ checked, label, onChange, disabled }) {
+export function Switch({ checked, label, onChange, disabled }) {
   return (
     <Pressable onPress={onChange} disabled={disabled} accessibilityRole="switch" accessibilityState={{ checked, disabled }} accessibilityLabel={label} hitSlop={8} style={[styles.switch, checked && styles.switchOn]}>
       <View style={styles.knob} />

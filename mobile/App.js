@@ -1,16 +1,22 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./src/fonts";
 import { StatusBar } from "expo-status-bar";
-import { AppState, Image, Pressable, StyleSheet, View } from "react-native";
+import { AppState, Image, Linking, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarDays, Focus, Repeat2, UserRound } from "./src/icons";
 import { getLocalDate, getTomorrowDate } from "@/lib/dayPath";
 import { t } from "@/lib/i18n";
 import { prayerRequest } from "@/lib/liveDay";
-import { normalizeRules } from "@/lib/prayerRules";
+import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
+import { habitCount } from "@/lib/blueprint";
+import { profileName } from "@/lib/profile";
+import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
-import { createRecord, currentUser, savePreference, signOut } from "./src/backend";
+import { createRecord, currentUser, deleteRecord, savePreference, signOut } from "./src/backend";
+import { todayTimes } from "./src/prayerTimes";
+import { ForkSheet } from "./src/Blueprints";
+import { feedback } from "./src/feedback";
 import { notify, rememberInputs, stopReminders, syncReminders } from "./src/reminders";
 // Defines the daily renewal of the reminders; it must run at start-up.
 import { keepRenewing, stopRenewing } from "./src/reminderTask";
@@ -28,7 +34,7 @@ import { CrashNotice, ErrorBoundary } from "./src/CrashNotice";
 import { clearCrash, lastCrash } from "./modules/bakoor-crash";
 import SleepScreen from "./src/SleepScreen";
 import { colors } from "./src/theme";
-import { Txt } from "./src/ui";
+import { Row, Txt } from "./src/ui";
 
 // The app shell (DESIGN.md, Layout): a 56 header with the mark, the screen,
 // and the floating bottom bar (the website's workspace nav). M2 so far:
@@ -48,6 +54,15 @@ function Root() {
   useEffect(() => { currentUser().then(setUser); }, []);
   // The last crash's text, shown once before anything else (modules/bakoor-crash).
   const [crash, setCrash] = useState(lastCrash);
+  // A template link (letter N), opened with the app or while it runs; kept
+  // through sign-in and shown once the day can be read.
+  const [blueprint, setBlueprint] = useState(null);
+  useEffect(() => {
+    const open = (url) => { const found = blueprintFromUrl(url); if (found) setBlueprint(found); };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const subscription = Linking.addEventListener("url", ({ url }) => open(url));
+    return () => subscription.remove();
+  }, []);
 
   if (crash) {
     return (
@@ -70,7 +85,7 @@ function Root() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <ErrorBoundary>
-      {user ? <Signed key={user.$id} user={user} insets={insets} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
       <StatusBar style="dark" />
     </View>
@@ -84,7 +99,7 @@ const TABS = [
   { key: "account", label: t("ar", "navAccount"), Icon: UserRound },
 ];
 
-function Signed({ user, insets, onSignOut }) {
+function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onSignOut }) {
   // Bakoor plans today and tomorrow; the week strip picks which one «يومي» shows.
   const today = getLocalDate();
   const tomorrow = getTomorrowDate();
@@ -155,6 +170,59 @@ function Signed({ user, insets, onSignOut }) {
     return () => { cancelled = true; };
   }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, saved, todayDay.completedIds, today, liveTick]);
 
+  // A template (letter N): where each item would land in that day, by the
+  // planner itself (the website's previewFork), then «أضف» saves habits or
+  // that day's tasks, with «تراجع» for a few seconds.
+  const author = profileName({ preference, user });
+  const [forkBusy, setForkBusy] = useState(false);
+  const [forkError, setForkError] = useState("");
+  const [habitsVersion, setHabitsVersion] = useState(0);
+  const [toast, setToast] = useState(null);
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), toast.undo ? 7000 : 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const previewFor = useCallback((items, forDate) => {
+    const timings = forDate === today ? todayDay.timings : (() => {
+      const kept = todayTimes(prayerRequest(preference), forDate);
+      return kept ? applyOffsets(kept.timings, normalizeRules(preference?.prayer_rules).offsets) : null;
+    })();
+    return forkPreviewFor(items, { date: forDate, today, data: todayDay.data, timings, preference, rules: todayDay.rules, dayStart: preference?.day_start_time || "04:00", dayEnd: preference?.day_end_time || "23:00" });
+  }, [today, todayDay.data, todayDay.timings, todayDay.rules, preference]);
+  const refreshAll = () => { todayDay.reload(); if (date !== today) otherDay.reload(); setHabitsVersion((value) => value + 1); };
+  const addBlueprint = async (items, when) => {
+    setForkBusy(true);
+    setForkError("");
+    try {
+      const records = blueprintRecords(items, when);
+      const created = await Promise.all(records.map(({ entity, record }) => createRecord(entity, user, record)));
+      feedback("success");
+      onBlueprintDone();
+      setToast({ text: t("ar", "blueprintAdded", { items: habitCount(created.length, "ar") }), undo: { entity: records[0]?.entity, ids: created.map((record) => record?.id).filter(Boolean) } });
+      refreshAll();
+      // Show where it went: the habits, or that day in «يومي».
+      if (when.mode === "date" && (when.date === today || when.date === tomorrow)) { setSelected(when.date); setTab("day"); }
+      else if (when.mode !== "date") setTab("habits");
+    } catch {
+      setForkError(t("ar", "blueprintAddError"));
+    } finally {
+      setForkBusy(false);
+    }
+  };
+  const undoBlueprint = async () => {
+    const pending = toast?.undo;
+    setToast(null);
+    if (!pending) return;
+    try {
+      for (const id of pending.ids) await deleteRecord(pending.entity, id);
+      setToast({ text: t("ar", "blueprintUndone") });
+    } catch {
+      setToast({ text: t("ar", "blueprintAddError"), error: true });
+    }
+    refreshAll();
+  };
+
   // A tap on a reminder opens its screen; «تم» on an adhan marks that prayer
   // in today's path, once the day is loaded.
   const [response, setResponse] = useState(null);
@@ -194,10 +262,11 @@ function Signed({ user, insets, onSignOut }) {
             bottomInset={barHeight}
             onPlanTomorrow={openTomorrow}
             onSleep={openSleep}
+            author={author}
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}
-        {tab === "habits" && <HabitsScreen user={user} today={today} todayDay={todayDay} bottomInset={barHeight} />}
+        {tab === "habits" && <HabitsScreen user={user} today={today} todayDay={todayDay} bottomInset={barHeight} author={author} refreshKey={habitsVersion} onOpenBlueprint={onOpenBlueprint} />}
         {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
@@ -213,6 +282,29 @@ function Signed({ user, insets, onSignOut }) {
           );
         })}
       </View>
+      {toast && (
+        <Row style={[styles.toast, { bottom: barHeight + 8 }]} accessibilityLiveRegion="polite">
+          <Txt size="meta" weight={600} color={toast.error ? "#ffd7dc" : colors.surface} style={styles.flex}>{toast.text}</Txt>
+          {toast.undo && (
+            <Pressable onPress={undoBlueprint} accessibilityRole="button" style={styles.toastUndo}>
+              <Txt weight={700} color={colors.dawnAction}>{t("ar", "undo")}</Txt>
+            </Pressable>
+          )}
+        </Row>
+      )}
+      {blueprint && todayDay.data !== null && (
+        <ForkSheet
+          key={JSON.stringify(blueprint)}
+          blueprint={blueprint}
+          previewFor={previewFor}
+          today={today}
+          tomorrow={tomorrow}
+          busy={forkBusy}
+          error={forkError}
+          onAdd={addBlueprint}
+          onClose={() => { setForkError(""); onBlueprintDone(); }}
+        />
+      )}
       {sleepOpen && <SleepScreen preference={todayDay.data?.preference || null} onSave={saveSleep} onAddNap={addNap} onOpenDay={() => { setSleepOpen(false); openToday(); }} onClose={() => setSleepOpen(false)} />}
       {focus.active && <FocusScreen key={focus.active.run_id} focus={focus} onFinish={todayDay.finishFocus} />}
     </View>
@@ -230,4 +322,6 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: "center", gap: 4 },
   capsule: { width: 64, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   capsuleOn: { backgroundColor: "rgba(185,129,31,0.22)" },
+  toast: { position: "absolute", left: 16, right: 16, minHeight: 52, gap: 8, paddingRight: 16, paddingLeft: 4, borderRadius: 14, backgroundColor: colors.indigoDeep },
+  toastUndo: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
 });

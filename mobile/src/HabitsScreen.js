@@ -6,9 +6,12 @@ import { habitBelongsToDate } from "@/lib/dayPath";
 import { habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { localizeTitle, t } from "@/lib/i18n";
-import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Sparkles, Zap } from "./icons";
+import { starterBlueprint } from "@/lib/blueprint";
+import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Share2, Sparkles, Zap } from "./icons";
 import { createRecord, habitWeek, saveHabitLog, updateRecord } from "./backend";
 import { HabitCheckInSheet } from "./day/CheckInSheets";
+import { ShareSheet, StarterTemplates } from "./Blueprints";
+import WeekRoutine from "./WeekRoutine";
 import { feedback } from "./feedback";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
@@ -17,12 +20,13 @@ import { Button, Field, Row, Txt } from "./ui";
 // «العادات» (letter M): the website's habits tab (HabitsView.jsx) — one
 // summary line, a list (a result circle, the name with one line, the week as
 // seven dots, a «…» menu), the habit form, the result sheet, and the
-// ready-made awrad. «أسبوعي» and the templates come with N.
+// ready-made awrad. Letter N adds «أسبوعي» (the week, day by day), «ابدأ
+// بقالب جاهز», and sharing the habits as a template link.
 const CATEGORY_ICONS = { worship: MoonStar, health: Dumbbell, knowledge: BookOpen, family: HeartHandshake, personal: Activity };
 const categoryIcon = (category) => CATEGORY_ICONS[category] || Activity;
 const unitLabel = (unit) => habitUnitLabel(unit, "ar");
 
-export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
+export default function HabitsScreen({ user, today, todayDay, bottomInset, author = "", refreshKey = 0, onOpenBlueprint = null }) {
   const dates = useMemo(() => weekDatesEndingOn(today), [today]);
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -31,6 +35,9 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
   const [menu, setMenu] = useState(null);
   const [checkIn, setCheckIn] = useState(null);
   const [discover, setDiscover] = useState(false);
+  // «عاداتي» (today's list) or «أسبوعي» (the week, day by day).
+  const [view, setView] = useState("list");
+  const [share, setShare] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -43,7 +50,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
   // Results saved in today's plan count at once, before their HabitLog is written.
   const planResults = todayDay.date === today ? todayDay.snapshot?.habit_results || null : null;
   const planKey = JSON.stringify(planResults || {});
-  useEffect(() => { load(); }, [load, planKey]);
+  useEffect(() => { load(); }, [load, planKey, refreshKey]);
 
   const habits = data?.habits || [];
   const logs = useMemo(() => {
@@ -106,6 +113,12 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
     const existing = logs.filter((log) => log.habit_id === habit.id && log.log_date === logDate && Number(log.actual_amount) > 0).at(-1) || null;
     setCheckIn({ habit, logDate, existing });
   };
+  // «انسخ هذا اليوم إلى…»: each habit gets the chosen days too.
+  const saveChanges = async (changes) => {
+    for (const { id, changes: fields } of changes) await updateRecord("Habit", id, fields);
+    if (changes.length) changed();
+  };
+  const activeCount = habits.filter((habit) => habit.active !== false).length;
   const togglePause = async (habit) => {
     try {
       await updateHabit(habit.id, { active: habit.active === false });
@@ -132,12 +145,35 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
             <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "weeklyContinuity")}</Txt>
             <Txt size="title" weight={700} accessibilityRole="header">{t("ar", "habitsTitle")}</Txt>
           </View>
+          {activeCount > 0 && (
+            <Pressable onPress={() => setShare({ day: null })} accessibilityRole="button" accessibilityLabel={t("ar", "blueprintShareHabits")} style={({ pressed }) => [styles.menuButton, styles.shareButton, pressed && styles.pressed]}>
+              <Share2 size={20} color={colors.indigo} />
+            </Pressable>
+          )}
           <Button label={t("ar", "newHabit")} onPress={() => { setNote(null); setComposer({ habit: null }); }} icon={<Plus size={18} color={colors.dawnInk} />} />
         </Row>
-        {habits.length > 0 && <Txt size="meta" color={colors.muted}>{t("ar", "habitsSummaryLine", { done: doneToday, total: due.length, rate: stats.rate })}</Txt>}
+        {habits.length > 0 && (
+          <Row style={styles.views} accessibilityRole="tablist" accessibilityLabel={t("ar", "habitsTitle")}>
+            {["list", "week"].map((value) => (
+              <Pressable key={value} onPress={() => setView(value)} accessibilityRole="tab" accessibilityState={{ selected: view === value }} style={[styles.viewTab, view === value && styles.viewTabOn]}>
+                <Txt weight={view === value ? 700 : 600} align="center" color={view === value ? colors.indigo : colors.muted}>{t("ar", value === "list" ? "habitsViewList" : "habitsViewWeek")}</Txt>
+              </Pressable>
+            ))}
+          </Row>
+        )}
+        {habits.length > 0 && view === "list" && <Txt size="meta" color={colors.muted}>{t("ar", "habitsSummaryLine", { done: doneToday, total: due.length, rate: stats.rate })}</Txt>}
         {note && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
 
-        {habits.length === 0 ? (
+        {onOpenBlueprint && activeCount < 3 && view === "list" && <StarterTemplates onOpen={(template) => onOpenBlueprint(starterBlueprint(template))} />}
+        {habits.length > 0 && view === "week" ? (
+          <WeekRoutine
+            habits={habits}
+            today={today}
+            onAddForDay={(day) => { setNote(null); setComposer({ habit: null, presetDays: [day] }); }}
+            onSaveChanges={saveChanges}
+            onShare={(day) => setShare({ day })}
+          />
+        ) : habits.length === 0 ? (
           <View style={[styles.card, styles.empty]}>
             <Repeat2 size={28} color={colors.gold} />
             <Txt weight={700} align="center">{t("ar", "noHabitsTitle")}</Txt>
@@ -163,7 +199,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
           </View>
         )}
 
-        {habits.length > 0 && (
+        {habits.length > 0 && view === "list" && (
           <View style={{ gap: 12 }}>
             <Button kind="secondary" label={t("ar", "habitsDiscover")} onPress={() => setDiscover((value) => !value)} icon={<Sparkles size={16} color={colors.indigo} />} />
             {discover && <View style={styles.card}><HabitLibrary habits={habits} onAdd={addHabit} /></View>}
@@ -174,6 +210,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
       {composer && (
         <HabitComposer
           habit={composer.habit}
+          presetDays={composer.presetDays || null}
           onSave={(fields) => (composer.habit ? updateHabit(composer.habit.id, fields) : addHabit(fields))}
           onClose={() => setComposer(null)}
         />
@@ -188,6 +225,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset }) {
           onClose={() => setMenu(null)}
         />
       )}
+      {share && <ShareSheet habits={habits} author={author} initialDay={share.day} onClose={() => setShare(null)} />}
       {checkIn && (
         <HabitCheckInSheet
           key={`${checkIn.habit.id}:${checkIn.logDate}`}
@@ -338,9 +376,9 @@ function Label({ children }) {
 
 // The website's HabitComposer: new or editing. A habit in minutes does not
 // ask the time again; the minimum keeps the habit alive on a hard day.
-function HabitComposer({ habit, onSave, onClose }) {
+function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
   const editing = Boolean(habit);
-  const [form, setForm] = useState(() => habitFormStart(habit));
+  const [form, setForm] = useState(() => habitFormStart(habit, presetDays));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (changes) => setForm((current) => ({ ...current, ...changes }));
@@ -488,6 +526,10 @@ const styles = StyleSheet.create({
   dot_rest: { width: 4, height: 4, borderRadius: 2, marginHorizontal: 2, backgroundColor: colors.hairline },
   menuButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: radius.control },
   pressed: { opacity: 0.7 },
+  shareButton: { borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
+  views: { gap: 4, padding: 4, borderRadius: radius.control + 4, backgroundColor: colors.indigoSoft },
+  viewTab: { flex: 1, minHeight: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },
+  viewTabOn: { backgroundColor: colors.surface },
   option: { minHeight: 56, flexDirection: "row-reverse", alignItems: "center", gap: 12, paddingHorizontal: 12, borderRadius: radius.control },
   libraryIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.goldSoft, alignItems: "center", justifyContent: "center" },
   libraryItem: { minHeight: 56, flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },

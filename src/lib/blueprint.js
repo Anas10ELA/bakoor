@@ -139,8 +139,18 @@ export function habitItems(habits = [], day = null) {
 }
 
 // --- The link -------------------------------------------------------------
+// UTF-8 by hand where the engine has no TextEncoder/TextDecoder (the phone
+// app's JavaScript engine may lack them); the result is the same bytes.
+// (The text is JSON, which writes half an emoji as "\ud83c", so
+// encodeURIComponent never meets one.)
+const utf8Bytes = (text) => (typeof TextEncoder === "function"
+  ? new TextEncoder().encode(text)
+  : Uint8Array.from(encodeURIComponent(text).replace(/%([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))), (char) => char.charCodeAt(0)));
+const utf8Text = (bytes) => (typeof TextDecoder === "function"
+  ? new TextDecoder().decode(bytes)
+  : decodeURIComponent(Array.from(bytes, (byte) => `%${byte.toString(16).padStart(2, "0")}`).join("")));
 function toBase64Url(text) {
-  const bytes = new TextEncoder().encode(text);
+  const bytes = utf8Bytes(text);
   let binary = "";
   bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -148,7 +158,7 @@ function toBase64Url(text) {
 function fromBase64Url(text) {
   const padded = String(text).replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(text).length / 4) * 4, "=");
   const binary = atob(padded);
-  return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+  return utf8Text(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
 }
 
 export function normalizeBlueprint(raw) {
