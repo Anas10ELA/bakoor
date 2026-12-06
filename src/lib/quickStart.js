@@ -69,3 +69,9 @@ export function validQuickStartPlace(place) {
 }
 
 export { parseClock };
+
+// The quick start opens on a first run: no settings yet, or settings made
+// with the profile still unfinished (the website's rule).
+export function needsQuickStart(preference) {
+  return !preference || preference.onboarding_complete === false;
+}

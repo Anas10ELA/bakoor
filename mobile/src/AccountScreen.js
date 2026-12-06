@@ -9,12 +9,15 @@ import { clock12 } from "@/lib/timeWheel";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
-import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, LogOut, MapPin, Minus, MoonStar, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
+import { greetingKey, profileName, profileStats } from "@/lib/profile";
+import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
+import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Fingerprint, LogOut, MapPin, Minus, MoonStar, Pencil, Plus, RotateCcw, SlidersHorizontal, Timer, UserRound } from "./icons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
-import { savePreference } from "./backend";
+import { habitWeek, savePreference } from "./backend";
+import { Avatar, ProfileSheet } from "./Profile";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
@@ -23,7 +26,7 @@ import { Button, Field, Num, Row, Txt } from "./ui";
 // the day is built on, each saved to the account (UserPreference) the moment
 // it changes, like the website: place, calculation method, Asr school, the
 // high-latitude rule, the mosque's minutes, Friday and Ramadan.
-export default function AccountScreen({ user, preference, timings = null, onSaved, onSignOut, onLiveChange = () => {}, onSleep = null, bottomInset }) {
+export default function AccountScreen({ user, preference, timings = null, today, schedule = null, completedIds = new Set(), onSaved, onSignOut, onLiveChange = () => {}, onSleep = null, onFingerprint = null, bottomInset }) {
   const current = prayerRequest(preference);
   const rules = normalizeRules(preference?.prayer_rules);
   const [editingPlace, setEditingPlace] = useState(false);
@@ -122,6 +125,27 @@ export default function AccountScreen({ user, preference, timings = null, onSave
   const method = prayerMethods.find(([id]) => id === current.method);
   const place = [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join("، ") || t("ar", "settingsLocationMissing");
   const name = user.name || preference?.display_name || "صديق بكور";
+  // The card (letter O): the chosen name and picture, then today's prayers,
+  // the week's habits and the days with Bakoor (the website's profile card).
+  const shownName = profileName({ preference, user, guest: t("ar", "profileGuest") });
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [week, setWeek] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const dates = weekDatesEndingOn(today);
+    habitWeek(dates).then(({ habits, logs }) => { if (active) setWeek(weeklyStats(habits, logs, today)); }).catch(() => {});
+    return () => { active = false; };
+  }, [today]);
+  const createdDate = user.$createdAt || user.created_date || null;
+  const stats = profileStats({ schedule, completedIds, week, createdDate });
+  const greeting = t("ar", greetingKey({ createdDate, seenBefore: true }));
+  const saveProfile = async (changes) => {
+    const saved = await savePreference(user, preference, preference ? changes : { ...changes, language: "ar" });
+    onSaved(saved);
+  };
+  const fingerprintHint = preference?.onboarding_complete && preference?.planning_style
+    ? [t("ar", `commitment_${preference.commitment_type || "none"}`), t("ar", `planningStyle_${preference.planning_style}`), `${clock12(timeMinute(preference.day_start_time || "04:00"))} – ${clock12(timeMinute(preference.day_end_time || "23:00"))}`].join(" · ")
+    : t("ar", "fingerprintDescription");
 
   // One change, saved at once; a new settings record also needs the name.
   const save = async (changes, done = "حُفظ. يُبنى يومك القادم على هذا.", section = "prayer") => {
@@ -159,29 +183,42 @@ export default function AccountScreen({ user, preference, timings = null, onSave
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]} keyboardShouldPersistTaps="handled">
         <View style={[styles.card, { gap: 16 }]}>
           <Row style={{ gap: 16 }}>
-            <View style={styles.avatar}>
-              <Txt weight={700} align="center" color={colors.dawnAction} style={styles.avatarText}>{name.trim().charAt(0).toUpperCase()}</Txt>
-            </View>
+            <Avatar avatarKey={preference?.avatar_key} name={shownName} size={64} />
             <View style={[styles.flex, { gap: 2 }]}>
-              <Txt size="meta" weight={700} color={colors.muted}>أهلاً بك،</Txt>
-              <Txt weight={700} style={styles.name} numberOfLines={1}>{name}</Txt>
+              <Txt size="meta" weight={700} color={colors.muted}>{greeting}</Txt>
+              <Txt weight={700} style={styles.name} numberOfLines={1}>{shownName}</Txt>
               <Row style={{ gap: 4 }}>
                 <MapPin size={14} color={colors.muted} />
                 <Txt size="meta" color={colors.muted} style={styles.flex} numberOfLines={2}>{`${place}${method ? ` · ${method[2]}` : ""}`}</Txt>
               </Row>
             </View>
+            <Pressable onPress={() => setProfileOpen(true)} accessibilityRole="button" accessibilityLabel={t("ar", "profileEdit")} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+              <Pencil size={20} color={colors.ink} />
+            </Pressable>
           </Row>
+          {(stats.prayersDone !== null || stats.habitRate !== null || stats.days !== null) && (
+            <Row style={styles.stats}>
+              {stats.prayersDone !== null && <Stat label={t("ar", "profilePrayersToday")} value={`${stats.prayersDone}/${stats.prayersTotal}`} />}
+              {stats.habitRate !== null && <Stat label={t("ar", "profileHabitsWeek")} value={`${stats.habitRate}%`} />}
+              {stats.days !== null && <Stat label={t("ar", "profileDays")} value={String(stats.days)} />}
+            </Row>
+          )}
         </View>
 
-        {onSleep && (
+        {(onSleep || onFingerprint) && (
           <Section Icon={CalendarDays} title={t("ar", "settingsYourDay")}>
-            <SettingRow
+            {onFingerprint && (
+              <SettingRow label={t("ar", "navFingerprint")} hint={fingerprintHint} first>
+                <Secondary label={t("ar", preference?.onboarding_complete && preference?.planning_style ? "settingsChange" : "fingerprintTitle")} icon={<Fingerprint size={16} color={colors.ink} />} onPress={onFingerprint} />
+              </SettingRow>
+            )}
+            {onSleep && <SettingRow
               label={t("ar", "navSleep")}
               hint={preference?.sleep_start_time && preference?.sleep_wake_time ? t("ar", "settingsSleepSaved", { bed: clock12(timeMinute(preference.sleep_start_time)), wake: clock12(timeMinute(preference.sleep_wake_time)) }) : t("ar", "settingsSleepHint")}
-              first
+              first={!onFingerprint}
             >
               <Secondary label={t("ar", "settingsSleepOpen")} icon={<BedDouble size={16} color={colors.ink} />} onPress={onSleep} />
-            </SettingRow>
+            </SettingRow>}
           </Section>
         )}
 
@@ -343,12 +380,22 @@ export default function AccountScreen({ user, preference, timings = null, onSave
           onClose={() => setSheet(null)}
         />
       )}
+      {profileOpen && <ProfileSheet name={shownName === t("ar", "profileGuest") ? "" : shownName} avatarKey={preference?.avatar_key} onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
       {sheet === "offsets" && <OffsetsSheet offsets={rules.offsets} onSave={(offsets) => saveRules({ ...rules, offsets })} onClose={() => setSheet(null)} />}
     </View>
   );
 }
 
 const timeMinute = (value) => { const [hours, minutes] = String(value).split(":").map(Number); return hours * 60 + minutes; };
+
+function Stat({ label, value }) {
+  return (
+    <View style={styles.stat}>
+      <Txt size="meta" align="center" color={colors.muted}>{label}</Txt>
+      <Num weight={700} align="center" style={styles.statValue}>{value}</Num>
+    </View>
+  );
+}
 
 function Section({ Icon, title, children }) {
   return (
@@ -462,8 +509,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, ...shadow },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.dawnInk, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: "rgba(185,129,31,0.7)" },
-  avatarText: { fontSize: 24, lineHeight: 30 },
+  edit: { width: 48, height: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
+  stats: { gap: 8 },
+  stat: { flex: 1, minHeight: 72, gap: 4, padding: 12, borderRadius: radius.control, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(185,129,31,0.10)" },
+  statValue: { fontSize: 20, lineHeight: 28 },
   name: { fontSize: 24, lineHeight: 32 },
   sectionHead: { gap: 10, marginBottom: 4 },
   sectionIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.goldSoft, alignItems: "center", justifyContent: "center" },

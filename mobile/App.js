@@ -10,6 +10,7 @@ import { prayerRequest } from "@/lib/liveDay";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { habitCount } from "@/lib/blueprint";
 import { profileName } from "@/lib/profile";
+import { needsQuickStart } from "@/lib/quickStart";
 import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
@@ -17,7 +18,7 @@ import { createRecord, currentUser, deleteRecord, savePreference, signOut } from
 import { todayTimes } from "./src/prayerTimes";
 import { ForkSheet } from "./src/Blueprints";
 import { feedback } from "./src/feedback";
-import { notify, rememberInputs, stopReminders, syncReminders } from "./src/reminders";
+import { notify, rememberInputs, saveReminderSettings, stopReminders, syncReminders } from "./src/reminders";
 // Defines the daily renewal of the reminders; it must run at start-up.
 import { keepRenewing, stopRenewing } from "./src/reminderTask";
 import { liveSetting, liveSupported, showLive, stopLive } from "./src/live";
@@ -33,6 +34,8 @@ import AccountScreen from "./src/AccountScreen";
 import { CrashNotice, ErrorBoundary } from "./src/CrashNotice";
 import { clearCrash, lastCrash } from "./modules/bakoor-crash";
 import SleepScreen from "./src/SleepScreen";
+import QuickStart from "./src/QuickStart";
+import FingerprintScreen from "./src/FingerprintScreen";
 import { colors } from "./src/theme";
 import { Row, Txt } from "./src/ui";
 
@@ -223,6 +226,31 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     refreshAll();
   };
 
+  // The first run (letter O): the three-screen welcome, until it is saved or
+  // put off for this time; then today's proposed path in «يومي». «بصمة يومي»
+  // refines the rest from «حسابي».
+  const [quickLater, setQuickLater] = useState(false);
+  const showQuickStart = loaded && needsQuickStart(preference) && !quickLater;
+  const finishQuickStart = async ({ profile, habits, reminders }) => {
+    const first = preference ? {} : { display_name: user.name || "صديق بكور", evening_planning_enabled: true, evening_planning_offset_minutes: 30 };
+    await savePreference(user, preference, { ...first, ...profile });
+    for (const habit of habits) await createRecord("Habit", user, habit);
+    if (reminders) saveReminderSettings({ prayers: true });
+    feedback("success");
+    setQuickLater(true);
+    refreshAll();
+    setSelected(today);
+    setTab("day");
+    todayDay.notify(t("ar", "welcomeDone"));
+  };
+  const [fingerprintOpen, setFingerprintOpen] = useState(false);
+  const saveFingerprint = async (changes) => {
+    await savePreference(user, preference, preference ? changes : { ...changes, display_name: user.name || "صديق بكور", language: "ar" });
+    todayDay.reload();
+    if (date !== today) otherDay.reload();
+    todayDay.notify(t("ar", "fingerprintSaved"));
+  };
+
   // A tap on a reminder opens its screen; «تم» on an adhan marks that prayer
   // in today's path, once the day is loaded.
   const [response, setResponse] = useState(null);
@@ -267,7 +295,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
           />
         )}
         {tab === "habits" && <HabitsScreen user={user} today={today} todayDay={todayDay} bottomInset={barHeight} author={author} refreshKey={habitsVersion} onOpenBlueprint={onOpenBlueprint} />}
-        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
+        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} today={today} schedule={todayDay.snapshot?.schedule || null} completedIds={todayDay.completedIds} onFingerprint={() => setFingerprintOpen(true)} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
         {TABS.map(({ key, label, Icon }) => {
@@ -306,6 +334,8 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
         />
       )}
       {sleepOpen && <SleepScreen preference={todayDay.data?.preference || null} onSave={saveSleep} onAddNap={addNap} onOpenDay={() => { setSleepOpen(false); openToday(); }} onClose={() => setSleepOpen(false)} />}
+      {fingerprintOpen && <FingerprintScreen preference={preference} onSave={saveFingerprint} onClose={() => setFingerprintOpen(false)} />}
+      {showQuickStart && <QuickStart preference={preference} habits={todayDay.data?.habits || []} today={today} onFinish={finishQuickStart} onSkip={() => setQuickLater(true)} />}
       {focus.active && <FocusScreen key={focus.active.run_id} focus={focus} onFinish={todayDay.finishFocus} />}
     </View>
   );

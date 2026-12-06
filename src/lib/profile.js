@@ -66,3 +66,18 @@ export function markSeen(storage, scope) {
     storage?.setItem(WELCOMED_KEY, JSON.stringify({ ...seen, [scope]: true }));
   } catch { /* greeted again next time */ }
 }
+
+// The three numbers on the profile card (the website's profileStats): today's
+// prayers marked in the approved path (null before a path is approved), the
+// week's habit rate (null with nothing expected) and days since the account
+// was made (null without its date).
+export function profileStats({ schedule = null, completedIds = new Set(), week = null, createdDate = null, now = Date.now() }) {
+  const prayers = (schedule || []).filter((block) => /^prayer-(Fajr|Dhuhr|Asr|Maghrib|Isha)$/.test(block.id));
+  const created = createdDate ? Date.parse(createdDate) : NaN;
+  return {
+    prayersDone: schedule ? prayers.filter((block) => completedIds.has(block.id)).length : null,
+    prayersTotal: prayers.length || 5,
+    habitRate: week?.expected ? week.rate : null,
+    days: Number.isFinite(created) ? Math.max(1, Math.floor((now - created) / 86400000) + 1) : null,
+  };
+}
