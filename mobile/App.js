@@ -10,12 +10,15 @@ import { prayerRequest } from "@/lib/liveDay";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { habitCount } from "@/lib/blueprint";
 import { profileName } from "@/lib/profile";
+import { carryCount, demoCarryOver, findInAccount, readCarryFlag, relinkBlock, writeCarryFlag } from "@/lib/demoCarry";
+import { demoCarryState } from "@/lib/localRecords";
 import { needsQuickStart } from "@/lib/quickStart";
 import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
-import { createRecord, currentUser, deleteRecord, savePreference, signOut } from "./src/backend";
-import { todayTimes } from "./src/prayerTimes";
+import { clearDemo, createRecord, currentUser, deleteRecord, demoStore, savePreference, signOut } from "./src/backend";
+import { storage, todayTimes } from "./src/prayerTimes";
+import DemoCarrySheet from "./src/DemoCarry";
 import { ForkSheet } from "./src/Blueprints";
 import { feedback } from "./src/feedback";
 import { notify, rememberInputs, saveReminderSettings, stopReminders, syncReminders } from "./src/reminders";
@@ -94,6 +97,9 @@ function Root() {
     </View>
   );
 }
+
+// Device flags the website's demo carry-over reads and writes (MMKV).
+const flags = { getItem: (key) => storage.getString(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.remove(key) };
 
 const TABS = [
   { key: "now", label: t("ar", "navNow"), Icon: Focus },
@@ -176,7 +182,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   // A template (letter N): where each item would land in that day, by the
   // planner itself (the website's previewFork), then «أضف» saves habits or
   // that day's tasks, with «تراجع» for a few seconds.
-  const author = profileName({ preference, user });
+  const author = profileName({ preference, user, isDemo: Boolean(user.demo) });
   const [forkBusy, setForkBusy] = useState(false);
   const [forkError, setForkError] = useState("");
   const [habitsVersion, setHabitsVersion] = useState(0);
@@ -243,6 +249,35 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     setTab("day");
     todayDay.notify(t("ar", "welcomeDone"));
   };
+  // Back from the demo (letter Q): once per account on this phone, what was
+  // built in it is offered (the website's demoCarry), after the welcome.
+  const [carryOffer, setCarryOffer] = useState(null);
+  useEffect(() => {
+    if (user.demo || !loaded || showQuickStart || readCarryFlag(flags, user.$id)) return;
+    const data = todayDay.data;
+    const offer = demoCarryOver(demoCarryState(demoStore()), { today, account: { habits: data.habits, tasks: [...data.tasks, ...(data.doneTasks || [])], blocks: data.blocks } });
+    if (carryCount(offer)) setCarryOffer(offer);
+  }, [loaded, showQuickStart]);
+  // Habits, then tasks (a block linked to a task follows its new id), then
+  // blocks; what already reached the account is skipped, so a retry never doubles.
+  const carryDemo = async (offer) => {
+    const newIds = new Map();
+    const account = { habits: todayDay.data.habits, tasks: todayDay.data.tasks, blocks: todayDay.data.blocks };
+    for (const [type, entity, list] of [["habit", "Habit", offer.habits], ["task", "Task", offer.tasks], ["block", "TimeBlock", offer.blocks]]) {
+      for (const { from, record } of list) {
+        const payload = type === "block" ? relinkBlock(record, newIds) : record;
+        const created = findInAccount(type, payload, account) || await createRecord(entity, user, payload);
+        if (type === "task" && created?.id) newIds.set(from, created.id);
+      }
+    }
+    writeCarryFlag(flags, user.$id, "done");
+    clearDemo();
+    refreshAll();
+  };
+  const closeCarry = () => {
+    if (readCarryFlag(flags, user.$id) !== "done") writeCarryFlag(flags, user.$id, "declined");
+    setCarryOffer(null);
+  };
   const [fingerprintOpen, setFingerprintOpen] = useState(false);
   const saveFingerprint = async (changes) => {
     await savePreference(user, preference, preference ? changes : { ...changes, display_name: user.name || "صديق بكور", language: "ar" });
@@ -276,10 +311,17 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   }, [response, todayDay.ready, todayDay.schedule]);
   return (
     <View style={styles.flex}>
-      <Pressable style={styles.header} onPress={() => setTab("now")} accessibilityRole="button" accessibilityLabel="بكور، إلى الآن">
-        <Image source={require("./assets/bakoor-icon.png")} style={styles.mark} />
-        <Txt weight={700} color={colors.ink} style={styles.brand}>بكور</Txt>
-      </Pressable>
+      <View style={styles.header}>
+        <Pressable style={styles.brandRow} onPress={() => setTab("now")} accessibilityRole="button" accessibilityLabel="بكور، إلى الآن">
+          <Image source={require("./assets/bakoor-icon.png")} style={styles.mark} />
+          <Txt weight={700} color={colors.ink} style={styles.brand}>بكور</Txt>
+        </Pressable>
+        {user.demo && (
+          <Pressable onPress={() => setTab("account")} accessibilityRole="button" accessibilityLabel={t("ar", "demoBanner")} hitSlop={8} style={styles.demoBadge}>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "demoBadge")}</Txt>
+          </Pressable>
+        )}
+      </View>
       <View style={styles.flex}>
         {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} onPlanTomorrow={openTomorrow} onSleep={openSleep} />}
         {tab === "day" && (
@@ -334,6 +376,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
         />
       )}
       {sleepOpen && <SleepScreen preference={todayDay.data?.preference || null} onSave={saveSleep} onAddNap={addNap} onOpenDay={() => { setSleepOpen(false); openToday(); }} onClose={() => setSleepOpen(false)} />}
+      {carryOffer && <DemoCarrySheet offer={carryOffer} onCarry={carryDemo} onDecline={closeCarry} />}
       {fingerprintOpen && <FingerprintScreen preference={preference} onSave={saveFingerprint} onClose={() => setFingerprintOpen(false)} />}
       {showQuickStart && <QuickStart preference={preference} habits={todayDay.data?.habits || []} today={today} onFinish={finishQuickStart} onSkip={() => setQuickLater(true)} />}
       {focus.active && <FocusScreen key={focus.active.run_id} focus={focus} onFinish={todayDay.finishFocus} />}
@@ -346,6 +389,7 @@ const styles = StyleSheet.create({
   launch: { backgroundColor: "#0b132b", alignItems: "center", justifyContent: "center" },
   launchIcon: { width: 96, height: 96, borderRadius: 24 },
   header: { height: 56, flexDirection: "row-reverse", alignItems: "center", gap: 10, paddingHorizontal: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
+  brandRow: { height: 56, flexDirection: "row-reverse", alignItems: "center", gap: 10 },
   mark: { width: 36, height: 36, borderRadius: 9 },
   brand: { fontSize: 22, lineHeight: 32 },
   bar: { position: "absolute", left: 12, right: 12, height: 82, flexDirection: "row-reverse", backgroundColor: colors.canvas, borderRadius: 20, borderWidth: 1, borderColor: colors.hairline, paddingTop: 12, paddingBottom: 16, shadowColor: "#0f172a", shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
@@ -353,5 +397,6 @@ const styles = StyleSheet.create({
   capsule: { width: 64, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   capsuleOn: { backgroundColor: "rgba(185,129,31,0.22)" },
   toast: { position: "absolute", left: 16, right: 16, minHeight: 52, gap: 8, paddingRight: 16, paddingLeft: 4, borderRadius: 14, backgroundColor: colors.indigoDeep },
+  demoBadge: { marginRight: "auto", minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.goldSoft, alignItems: "center", justifyContent: "center" },
   toastUndo: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
 });

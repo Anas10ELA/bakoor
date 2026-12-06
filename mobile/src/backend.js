@@ -1,6 +1,8 @@
 import { Account, Client, ID, OAuthProvider, Query, TablesDB } from "react-native-appwrite";
 import * as WebBrowser from "expo-web-browser";
 import { newOAuthState, oauthCallback, readOAuthReturn } from "@/lib/oauthReturn";
+import { createLocalRecords, demoStartStore } from "@/lib/localRecords";
+import { storage } from "./prayerTimes";
 import { APPWRITE_DATABASE, fromRow, rowPermissions, tableId, toRow } from "@/lib/appwriteRows";
 import { createDayPlanRepository, taskProgress } from "@/lib/dayMemory";
 import app from "../app.json";
@@ -19,6 +21,7 @@ const tables = new TablesDB(client);
 
 // Sign-in: the session is kept by the Appwrite package on the phone.
 export async function currentUser() {
+  if (demo) return DEMO_USER;
   try { return await account.get(); } catch { return null; }
 }
 
@@ -60,17 +63,18 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
+  if (demo) { leaveDemo(); return; }
   try { await account.deleteSession({ sessionId: "current" }); } catch { /* already out */ }
 }
 
 // Records in the website's shape (id, created_date, fields), read and written
 // through the shared mapping, so the website's logic works on them as is.
-export async function listRecords(entity, queries = []) {
+async function remoteListRecords(entity, queries = []) {
   const result = await tables.listRows({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), queries: [...queries, Query.limit(200)] });
   return result.rows.map((row) => fromRow(entity, row));
 }
 
-export async function createRecord(entity, user, record) {
+async function remoteCreateRecord(entity, user, record) {
   const row = await tables.createRow({
     databaseId: APPWRITE_DATABASE,
     tableId: tableId(entity),
@@ -81,12 +85,12 @@ export async function createRecord(entity, user, record) {
   return fromRow(entity, row);
 }
 
-export async function updateRecord(entity, id, changes) {
+async function remoteUpdateRecord(entity, id, changes) {
   const row = await tables.updateRow({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), rowId: id, data: toRow(entity, changes) });
   return fromRow(entity, row);
 }
 
-export const tasksFor = (date) => listRecords("Task", [Query.equal("scheduled_date", date), Query.orderAsc("$createdAt")]);
+const remoteTasksFor = (date) => remoteListRecords("Task", [Query.equal("scheduled_date", date), Query.orderAsc("$createdAt")]);
 
 // Everything one day needs, read together (the website's own data, shape for
 // shape): settings, open tasks, habits and the day's logs, booked times.
@@ -94,66 +98,112 @@ const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
 // Besides the open work: the latest completed tasks (their real minutes teach
 // the planner and the task helper) and the recent day reviews (which plan
 // level Bakoor recommends), as on the website.
-export async function loadDayData(date) {
+async function remoteLoadDayData(date) {
   const [preferences, tasks, habits, habitLogs, blocks, doneTasks, reviews] = await Promise.all([
-    listRecords("UserPreference", [Query.orderDesc("$updatedAt")]),
-    listRecords("Task", [Query.equal("status", OPEN_TASK), Query.orderAsc("$createdAt")]),
-    listRecords("Habit", [Query.orderAsc("$createdAt")]),
-    listRecords("HabitLog", [Query.equal("log_date", date)]),
-    listRecords("TimeBlock", [Query.orderAsc("$createdAt")]),
-    listRecords("Task", [Query.equal("status", "completed"), Query.orderDesc("$updatedAt")]),
-    listRecords("DailyReview", [Query.orderDesc("$createdAt")]),
+    remoteListRecords("UserPreference", [Query.orderDesc("$updatedAt")]),
+    remoteListRecords("Task", [Query.equal("status", OPEN_TASK), Query.orderAsc("$createdAt")]),
+    remoteListRecords("Habit", [Query.orderAsc("$createdAt")]),
+    remoteListRecords("HabitLog", [Query.equal("log_date", date)]),
+    remoteListRecords("TimeBlock", [Query.orderAsc("$createdAt")]),
+    remoteListRecords("Task", [Query.equal("status", "completed"), Query.orderDesc("$updatedAt")]),
+    remoteListRecords("DailyReview", [Query.orderDesc("$createdAt")]),
   ]);
   return { preference: preferences[0] || null, tasks, habits, habitLogs, blocks, doneTasks, reviews };
 }
 
-export async function savePreference(user, existing, changes) {
-  return existing?.id ? updateRecord("UserPreference", existing.id, changes) : createRecord("UserPreference", user, changes);
+async function remoteSavePreference(user, existing, changes) {
+  return existing?.id ? remoteUpdateRecord("UserPreference", existing.id, changes) : remoteCreateRecord("UserPreference", user, changes);
 }
 
 // The day's plan: immutable revisions (DayPlan), the website's own
 // repository on top of Appwrite rows.
-export function dayPlanRepository(user) {
+function remoteDayPlanRepository(user) {
   return createDayPlanRepository({
-    list: (date) => listRecords("DayPlan", [Query.equal("plan_date", date), Query.orderAsc("$createdAt")]),
-    create: (payload) => createRecord("DayPlan", user, payload),
+    list: (date) => remoteListRecords("DayPlan", [Query.equal("plan_date", date), Query.orderAsc("$createdAt")]),
+    create: (payload) => remoteCreateRecord("DayPlan", user, payload),
   });
 }
 
-export const newId = () => ID.unique();
+const remoteNewId = () => ID.unique();
 
 // What a saved day means for its tasks and habits (the website's
 // syncDayPlan): task status and minutes, and one HabitLog per habit result.
-export async function syncDay(user, snapshot, date, data) {
+async function remoteSyncDay(user, snapshot, date, data) {
   for (const update of taskProgress(snapshot, data.tasks, date)) {
     const task = data.tasks.find((item) => item.id === update.id);
     if (Object.entries(update.changes).every(([key, value]) => (key === "actual_minutes" ? Number(task?.[key] || 0) : task?.[key]) === value)) continue;
-    await updateRecord("Task", update.id, update.changes);
+    await remoteUpdateRecord("Task", update.id, update.changes);
   }
   for (const payload of Object.values(snapshot.habit_results || {})) {
     if (payload.log_date !== date) continue;
-    const [existing] = await listRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
+    const [existing] = await remoteListRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
     if (existing && Object.entries(payload).every(([key, value]) => existing[key] === value)) continue;
-    if (existing) await updateRecord("HabitLog", existing.id, payload);
-    else await createRecord("HabitLog", user, payload);
+    if (existing) await remoteUpdateRecord("HabitLog", existing.id, payload);
+    else await remoteCreateRecord("HabitLog", user, payload);
   }
 }
 
 // The habits tab (letter M): the habits and the week's results.
-export async function habitWeek(dates) {
+async function remoteHabitWeek(dates) {
   const [habits, logs] = await Promise.all([
-    listRecords("Habit", [Query.orderAsc("$createdAt")]),
-    listRecords("HabitLog", [Query.equal("log_date", dates)]),
+    remoteListRecords("Habit", [Query.orderAsc("$createdAt")]),
+    remoteListRecords("HabitLog", [Query.equal("log_date", dates)]),
   ]);
   return { habits, logs };
 }
 
 // A result logged outside the day's plan: one HabitLog per habit and day.
-export async function saveHabitLog(user, payload) {
-  const [existing] = await listRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
-  return existing ? updateRecord("HabitLog", existing.id, payload) : createRecord("HabitLog", user, payload);
+async function remoteSaveHabitLog(user, payload) {
+  const [existing] = await remoteListRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
+  return existing ? remoteUpdateRecord("HabitLog", existing.id, payload) : remoteCreateRecord("HabitLog", user, payload);
 }
 
-export async function deleteRecord(entity, id) {
+async function remoteDeleteRecord(entity, id) {
   await tables.deleteRow({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), rowId: id });
 }
+
+// «جرّب بلا حساب» (letter Q, the website's demo): the same calls on records
+// kept on this phone (MMKV), starting from the website's samples. Leaving
+// keeps them, so what was built can be carried into the account made next.
+const DEMO_KEY = "bakoor-demo-v1";
+const DEMO_ON_KEY = "bakoor-demo-on-v1";
+export const DEMO_USER = Object.freeze({ $id: "demo", name: "", email: "", demo: true });
+const readDemo = () => { try { return JSON.parse(storage.getString(DEMO_KEY) || "{}"); } catch { return {}; } };
+const demoRecords = createLocalRecords({ read: readDemo, write: (store) => storage.set(DEMO_KEY, JSON.stringify(store)), newId: () => ID.unique() });
+let demo = storage.getString(DEMO_ON_KEY) === "1";
+
+export async function startDemo() {
+  if (!storage.getString(DEMO_KEY)) storage.set(DEMO_KEY, JSON.stringify(demoStartStore()));
+  storage.set(DEMO_ON_KEY, "1");
+  demo = true;
+  return DEMO_USER;
+}
+function leaveDemo() {
+  storage.remove(DEMO_ON_KEY);
+  demo = false;
+}
+// What the demo holds now (null once carried or never opened).
+export function demoStore() {
+  return storage.getString(DEMO_KEY) ? readDemo() : null;
+}
+export function clearDemo() {
+  storage.remove(DEMO_KEY);
+}
+
+const remote = {
+  createRecord: remoteCreateRecord, updateRecord: remoteUpdateRecord, deleteRecord: remoteDeleteRecord,
+  habitWeek: remoteHabitWeek, saveHabitLog: remoteSaveHabitLog, tasksFor: remoteTasksFor, loadDayData: remoteLoadDayData,
+  savePreference: remoteSavePreference, dayPlanRepository: remoteDayPlanRepository, syncDay: remoteSyncDay, newId: remoteNewId,
+};
+const records = () => (demo ? demoRecords : remote);
+export const createRecord = (...args) => records().createRecord(...args);
+export const updateRecord = (...args) => records().updateRecord(...args);
+export const deleteRecord = (...args) => records().deleteRecord(...args);
+export const habitWeek = (...args) => records().habitWeek(...args);
+export const saveHabitLog = (...args) => records().saveHabitLog(...args);
+export const tasksFor = (...args) => records().tasksFor(...args);
+export const loadDayData = (...args) => records().loadDayData(...args);
+export const savePreference = (...args) => records().savePreference(...args);
+export const dayPlanRepository = (...args) => records().dayPlanRepository(...args);
+export const syncDay = (...args) => records().syncDay(...args);
+export const newId = () => records().newId();

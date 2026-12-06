@@ -127,7 +127,7 @@ export default function AccountScreen({ user, preference, timings = null, today,
   const name = user.name || preference?.display_name || "صديق بكور";
   // The card (letter O): the chosen name and picture, then today's prayers,
   // the week's habits and the days with Bakoor (the website's profile card).
-  const shownName = profileName({ preference, user, guest: t("ar", "profileGuest") });
+  const shownName = profileName({ preference, user, isDemo: Boolean(user.demo), guest: t("ar", "profileGuest") });
   const [profileOpen, setProfileOpen] = useState(false);
   const [week, setWeek] = useState(null);
   useEffect(() => {
@@ -323,9 +323,16 @@ export default function AccountScreen({ user, preference, timings = null, today,
         </Section>
 
         <Section Icon={UserRound} title={t("ar", "settingsAccount")}>
-          <SettingRow label={t("ar", "settingsSignedInAs")} hint={user.email} first>
-            <Secondary label={t("ar", "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
-          </SettingRow>
+          {user.demo ? (
+            // The demo (letter Q): nothing leaves this phone; leaving keeps it for the account made next.
+            <SettingRow label={t("ar", "demoAccountLabel")} hint={t("ar", "demoBanner")} first>
+              <Secondary label={t("ar", "createAccount")} icon={<UserRound size={16} color={colors.ink} />} onPress={onSignOut} />
+            </SettingRow>
+          ) : (
+            <SettingRow label={t("ar", "settingsSignedInAs")} hint={user.email} first>
+              <Secondary label={t("ar", "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
+            </SettingRow>
+          )}
         </Section>
       </ScrollView>
 

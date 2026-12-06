@@ -1,4 +1,4 @@
-import { createDayPlanRepository, taskProgress } from "@/lib/dayMemory";
+import { createLocalRecords, demoStartStore } from "@/lib/localRecords";
 
 // The in-browser preview of the app (`npx expo start --web`), used only to
 // compare its screens with the website side by side while building them.
@@ -13,87 +13,38 @@ const guest = { $id: "preview-guest", name: "ضيف", email: "preview@bakoor.loc
 let counter = 0;
 export const newId = () => `p${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-export async function currentUser() { return read().signedOut ? null : guest; }
-export async function signIn() { const store = read(); delete store.signedOut; write(store); return guest; }
+export async function currentUser() { const store = read(); return store.signedOut ? null : store.demo ? DEMO_USER : guest; }
+export async function signIn() { const store = read(); delete store.signedOut; delete store.demo; write(store); return guest; }
 export const signUp = signIn;
 export async function sendEmailCode() { return guest.$id; }
 export const confirmEmailCode = signIn;
 // Google in the preview: the same guest (no real account, no Google page).
 export const signInWithGoogle = signIn;
-export async function signOut() { write({ ...read(), signedOut: true }); }
+export async function signOut() { const store = read(); if (store.demo) { delete store.demo; write({ ...store, signedOut: true }); return; } write({ ...store, signedOut: true }); }
 
-const matches = (record, filter) => Object.entries(filter).every(([key, value]) => (Array.isArray(value) ? value.includes(record[key]) : record[key] === value));
+const demoKey = "bakoor-app-preview-demo-v1";
+const readDemo = () => { try { return JSON.parse(localStorage.getItem(demoKey) || "{}"); } catch { return {}; } };
+const guestRecords = createLocalRecords({ read, write, newId });
+const demoRecords = createLocalRecords({ read: readDemo, write: (store) => { try { localStorage.setItem(demoKey, JSON.stringify(store)); } catch { /* this visit only */ } }, newId });
+const records = () => (read().demo ? demoRecords : guestRecords);
 
-export async function listRecords(entity, filter = {}) {
-  return (read()[entity] || []).filter((record) => matches(record, filter));
+// The demo (letter Q), as on the phone: the website's samples, kept apart.
+export const DEMO_USER = Object.freeze({ $id: "demo", name: "", email: "", demo: true });
+export async function startDemo() {
+  try { if (!localStorage.getItem(demoKey)) localStorage.setItem(demoKey, JSON.stringify(demoStartStore())); } catch { /* this visit only */ }
+  const store = read(); delete store.signedOut; write({ ...store, demo: true });
+  return DEMO_USER;
 }
+export function demoStore() { try { return localStorage.getItem(demoKey) ? readDemo() : null; } catch { return null; } }
+export function clearDemo() { try { localStorage.removeItem(demoKey); } catch { /* nothing kept */ } }
 
-export async function createRecord(entity, user, record) {
-  const store = read();
-  const now = new Date().toISOString();
-  const created = { ...record, id: newId(), created_date: now, updated_date: now };
-  store[entity] = [...(store[entity] || []), created];
-  write(store);
-  return created;
-}
-
-export async function updateRecord(entity, id, changes) {
-  const store = read();
-  let updated = null;
-  store[entity] = (store[entity] || []).map((record) => (record.id === id ? (updated = { ...record, ...changes, updated_date: new Date().toISOString() }) : record));
-  write(store);
-  return updated;
-}
-
-export async function deleteRecord(entity, id) {
-  const store = read();
-  store[entity] = (store[entity] || []).filter((record) => record.id !== id);
-  write(store);
-}
-
-export async function habitWeek(dates) {
-  const [habits, logs] = await Promise.all([listRecords("Habit"), listRecords("HabitLog", { log_date: dates })]);
-  return { habits, logs };
-}
-
-export async function saveHabitLog(user, payload) {
-  const [existing] = await listRecords("HabitLog", { habit_id: payload.habit_id, log_date: payload.log_date });
-  return existing ? updateRecord("HabitLog", existing.id, payload) : createRecord("HabitLog", user, payload);
-}
-
-const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
-export const tasksFor = (date) => listRecords("Task", { scheduled_date: date });
-
-export async function loadDayData(date) {
-  const [preferences, tasks, habits, habitLogs, blocks, doneTasks, reviews] = await Promise.all([
-    listRecords("UserPreference"),
-    listRecords("Task", { status: OPEN_TASK }),
-    listRecords("Habit"),
-    listRecords("HabitLog", { log_date: date }),
-    listRecords("TimeBlock"),
-    listRecords("Task", { status: "completed" }),
-    listRecords("DailyReview"),
-  ]);
-  return { preference: preferences.at(-1) || null, tasks, habits, habitLogs, blocks, doneTasks, reviews };
-}
-
-export async function savePreference(user, existing, changes) {
-  return existing?.id ? updateRecord("UserPreference", existing.id, changes) : createRecord("UserPreference", user, changes);
-}
-
-export function dayPlanRepository(user) {
-  return createDayPlanRepository({
-    list: (date) => listRecords("DayPlan", { plan_date: date }),
-    create: (payload) => createRecord("DayPlan", user, payload),
-  });
-}
-
-export async function syncDay(user, snapshot, date, data) {
-  for (const update of taskProgress(snapshot, data.tasks, date)) await updateRecord("Task", update.id, update.changes);
-  for (const payload of Object.values(snapshot.habit_results || {})) {
-    if (payload.log_date !== date) continue;
-    const [existing] = await listRecords("HabitLog", { habit_id: payload.habit_id, log_date: payload.log_date });
-    if (existing) await updateRecord("HabitLog", existing.id, payload);
-    else await createRecord("HabitLog", user, payload);
-  }
-}
+export const createRecord = (...args) => records().createRecord(...args);
+export const updateRecord = (...args) => records().updateRecord(...args);
+export const deleteRecord = (...args) => records().deleteRecord(...args);
+export const habitWeek = (...args) => records().habitWeek(...args);
+export const saveHabitLog = (...args) => records().saveHabitLog(...args);
+export const tasksFor = (...args) => records().tasksFor(...args);
+export const loadDayData = (...args) => records().loadDayData(...args);
+export const savePreference = (...args) => records().savePreference(...args);
+export const dayPlanRepository = (...args) => records().dayPlanRepository(...args);
+export const syncDay = (...args) => records().syncDay(...args);

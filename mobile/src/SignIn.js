@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { t } from "@/lib/i18n";
-import { confirmEmailCode, sendEmailCode, signIn, signInWithGoogle, signUp } from "./backend";
+import { confirmEmailCode, sendEmailCode, signIn, signInWithGoogle, signUp, startDemo } from "./backend";
 import { colors } from "./theme";
 import { Field, Txt } from "./ui";
 
@@ -98,6 +98,8 @@ export default function SignIn({ onSignedIn }) {
             {google ? <ActivityIndicator color="#1f1f1f" /> : <GoogleMark />}
             <Txt weight={600} color="#1f1f1f">{t("ar", google ? "googleLoading" : "googleLogin")}</Txt>
           </Pressable>
+          {/* «استكشف يومًا تجريبيًا» (letter Q): the website's demo, on this phone only. */}
+          <Button label={t("ar", "exploreDemo")} plain onPress={run(startDemo)} disabled={busy || google} />
         </>
       )}
       {busy && <ActivityIndicator />}
