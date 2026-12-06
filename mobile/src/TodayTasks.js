@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { createRecord, tasksFor, updateRecord } from "./backend";
 import { colors } from "./theme";
+import { styleSheet } from "./lang";
 
 // M1 check: today's tasks read from and written to Appwrite, in the website's
 // record shape (Task: title, status, scheduled_date, duration_minutes...).
@@ -60,7 +61,7 @@ export default function TodayTasks({ user, today }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   box: { gap: 10, marginTop: 24 },
   heading: { fontSize: 20, fontWeight: "700", color: colors.indigo, textAlign: "right", writingDirection: "rtl" },
   muted: { color: colors.muted, textAlign: "right", writingDirection: "rtl" },

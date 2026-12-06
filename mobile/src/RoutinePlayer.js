@@ -11,11 +11,12 @@ import { taskLook } from "./day/Timeline";
 import { feedback } from "./feedback";
 import { colors, radius } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
+import { isEnglish, lang, styleSheet } from "./lang";
 
 // «ابدأ روتين الصباح · 3 خطوات · 35 د» (the website's RoutineStartButton):
 // shown when two or more open blocks follow each other and start soon.
 export function routineTitle(offer) {
-  return t("ar", `routine_${offer?.station || "any"}`);
+  return t(lang(), `routine_${offer?.station || "any"}`);
 }
 
 export function RoutineStart({ offer, onStart }) {
@@ -24,8 +25,8 @@ export function RoutineStart({ offer, onStart }) {
     <Pressable onPress={() => onStart(offer)} accessibilityRole="button" style={({ pressed }) => [styles.start, pressed && { transform: [{ scale: 0.98 }] }]}>
       <View style={styles.startIcon}><Play size={18} color="#fff" fill="#fff" /></View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt weight={700} color="#fff" style={{ fontSize: 15, lineHeight: 22 }}>{t("ar", "routineStart", { title: routineTitle(offer) })}</Txt>
-        <Txt size="meta" color="rgba(255,255,255,0.85)">{t("ar", "routineMeta", { count: offer.steps.length, minutes: offer.minutes })}</Txt>
+        <Txt weight={700} color="#fff" style={{ fontSize: 15, lineHeight: 22 }}>{t(lang(), "routineStart", { title: routineTitle(offer) })}</Txt>
+        <Txt size="meta" color="rgba(255,255,255,0.85)">{t(lang(), "routineMeta", { count: offer.steps.length, minutes: offer.minutes })}</Txt>
       </View>
     </Pressable>
   );
@@ -106,12 +107,12 @@ export default function RoutinePlayer({ day, offer, onClose }) {
     <Modal visible animationType="fade" onRequestClose={close} statusBarTranslucent>
       <View style={[styles.screen, { paddingTop: insets.top + 12 }]}>
         <Row style={styles.top}>
-          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={t("ar", "routineClose")} style={styles.close}>
+          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={t(lang(), "routineClose")} style={styles.close}>
             <X size={20} color={colors.ink} />
           </Pressable>
           <View style={{ flex: 1, gap: 2 }}>
             <Txt weight={700} style={{ fontSize: 17, lineHeight: 24 }} accessibilityRole="header">{title}</Txt>
-            {!done && <Txt size="meta" color={colors.muted}>{t("ar", "routineStepOf", { current: index + 1, total: steps.length })}</Txt>}
+            {!done && <Txt size="meta" color={colors.muted}>{t(lang(), "routineStepOf", { current: index + 1, total: steps.length })}</Txt>}
           </View>
         </Row>
         <Row style={styles.progress} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -125,10 +126,10 @@ export default function RoutinePlayer({ day, offer, onClose }) {
         {done ? (
           <View style={styles.middle} accessibilityLiveRegion="polite">
             <View style={styles.finishedMark}><Check size={40} color="#fff" /></View>
-            <Txt weight={700} align="center" style={styles.stepTitle}>{t("ar", "routineFinishedTitle", { title })}</Txt>
-            <Txt align="center" color={colors.muted}>{t("ar", "routineFinishedStats", { done: finished.length, total: steps.length, minutes: finishedMinutes })}</Txt>
-            {finished.some((item) => item.prayer) && <Txt weight={600} align="center" color={colors.green} style={{ fontSize: 17, lineHeight: 26 }}>{t("ar", "routineAccepted")}</Txt>}
-            <Button label={t("ar", "routineBack")} onPress={close} style={{ minWidth: 220, marginTop: 12 }} />
+            <Txt weight={700} align="center" style={styles.stepTitle}>{t(lang(), "routineFinishedTitle", { title })}</Txt>
+            <Txt align="center" color={colors.muted}>{t(lang(), "routineFinishedStats", { done: finished.length, total: steps.length, minutes: finishedMinutes })}</Txt>
+            {finished.some((item) => item.prayer) && <Txt weight={600} align="center" color={colors.green} style={{ fontSize: 17, lineHeight: 26 }}>{t(lang(), "routineAccepted")}</Txt>}
+            <Button label={t(lang(), "routineBack")} onPress={close} style={{ minWidth: 220, marginTop: 12 }} />
           </View>
         ) : (
           <ScrollView contentContainerStyle={[styles.stepWrap, { paddingBottom: insets.bottom + 20 }]}>
@@ -137,10 +138,10 @@ export default function RoutinePlayer({ day, offer, onClose }) {
               <Txt weight={700} align="center" style={styles.stepTitle}>{step.title}</Txt>
               {(step.minimumVersion || habit) && (
                 <Txt align="center" color={colors.muted} style={{ fontSize: 14, lineHeight: 22 }}>
-                  {habit ? t("ar", "routineHabitTarget", { full: quick.full, minimum: quick.minimum }) : step.minimumVersion}
+                  {habit ? t(lang(), "routineHabitTarget", { full: quick.full, minimum: quick.minimum }) : step.minimumVersion}
                 </Txt>
               )}
-              <View style={styles.timer} accessible accessibilityRole="timer" accessibilityLabel={timeUp ? t("ar", "routineTimeUp") : t("ar", "routineTimeLeft", { time: formatClock(secondsLeft) })}>
+              <View style={styles.timer} accessible accessibilityRole="timer" accessibilityLabel={timeUp ? t(lang(), "routineTimeUp") : t(lang(), "routineTimeLeft", { time: formatClock(secondsLeft) })}>
                 <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: "-90deg" }, { scaleY: -1 }] }]}>
                   <Svg width="100%" height="100%" viewBox="0 0 120 120">
                     <Circle cx="60" cy="60" r={RING} stroke={colors.goldSoft} strokeWidth={6} fill="none" />
@@ -150,18 +151,18 @@ export default function RoutinePlayer({ day, offer, onClose }) {
                 <Num weight={700} color={timeUp ? colors.muted : colors.ink} style={[styles.clock, pausedAt && { opacity: 0.55 }]}>
                   {timeUp ? `+${formatClock(secondsLeft)}` : formatClock(secondsLeft)}
                 </Num>
-                {(timeUp || pausedAt) && <Txt size="meta" color={colors.muted} style={styles.timerNote}>{t("ar", timeUp ? "routineTimeUp" : "routinePaused")}</Txt>}
+                {(timeUp || pausedAt) && <Txt size="meta" color={colors.muted} style={styles.timerNote}>{t(lang(), timeUp ? "routineTimeUp" : "routinePaused")}</Txt>}
               </View>
             </View>
             <View style={styles.actions}>
               {note ? <Txt size="meta" weight={600} align="center" color={colors.coral} accessibilityLiveRegion="polite">{note}</Txt> : null}
-              <Button label={t("ar", habit ? "routineDoneFull" : "routineDone")} onPress={() => complete("full")} busy={busy} icon={<Check size={20} color={colors.dawnInk} />} style={{ minHeight: 56 }} />
+              <Button label={t(lang(), habit ? "routineDoneFull" : "routineDone")} onPress={() => complete("full")} busy={busy} icon={<Check size={20} color={colors.dawnInk} />} style={{ minHeight: 56 }} />
               {habit && quick.hasDistinctMinimum && (
-                <Button kind="secondary" label={t("ar", "routineMinimum", { value: quick.minimum })} onPress={() => complete("minimum")} disabled={busy} icon={<Minimize2 size={17} color={colors.indigo} />} />
+                <Button kind="secondary" label={t(lang(), "routineMinimum", { value: quick.minimum })} onPress={() => complete("minimum")} disabled={busy} icon={<Minimize2 size={17} color={colors.indigo} />} />
               )}
               <Row style={{ gap: 10 }}>
-                <Button kind="secondary" label={t("ar", pausedAt ? "routineResume" : "routinePause")} onPress={togglePause} icon={pausedAt ? <Play size={17} color={colors.indigo} /> : <Pause size={17} color={colors.indigo} />} style={{ flex: 1 }} />
-                <Button kind="secondary" label={t("ar", "routineSkip")} onPress={() => next(false)} disabled={busy} icon={<View style={{ transform: [{ scaleX: -1 }] }}><SkipForward size={17} color={colors.indigo} /></View>} style={{ flex: 1 }} />
+                <Button kind="secondary" label={t(lang(), pausedAt ? "routineResume" : "routinePause")} onPress={togglePause} icon={pausedAt ? <Play size={17} color={colors.indigo} /> : <Pause size={17} color={colors.indigo} />} style={{ flex: 1 }} />
+                <Button kind="secondary" label={t(lang(), "routineSkip")} onPress={() => next(false)} disabled={busy} icon={<View style={{ transform: isEnglish() ? [] : [{ scaleX: -1 }] }}><SkipForward size={17} color={colors.indigo} /></View>} style={{ flex: 1 }} />
               </Row>
             </View>
           </ScrollView>
@@ -171,7 +172,7 @@ export default function RoutinePlayer({ day, offer, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   start: { flexDirection: "row-reverse", alignItems: "center", gap: 12, minHeight: 72, paddingVertical: 12, paddingHorizontal: 16, marginBottom: 16, borderRadius: 16, backgroundColor: colors.green },
   startIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)" },
   screen: { flex: 1, backgroundColor: colors.canvas, paddingHorizontal: 16, gap: 18 },

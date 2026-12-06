@@ -16,6 +16,7 @@ import { t } from "@/lib/i18n";
 import { colors, radius, shadow } from "../theme";
 import { Num, Txt } from "../ui";
 import { feedback } from "../feedback";
+import { lang, styleSheet } from "../lang";
 
 // The website's icons for task kinds (TaskIcon.jsx).
 const icons = {
@@ -110,7 +111,7 @@ export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedId
         const top = dragged ? layout.yForMinute(block.start) + ROW_GUTTER / 2 + drag.dy : topFor(block);
         const room = roomFor(block);
         const pushed = Boolean(preview) && !dragged && previewStarts.get(block.id) !== block.start;
-        const props = { block, top, room, done: completedIds.has(block.id), state: !edit && active.block?.id === block.id ? (active.current ? "الآن" : "التالي") : null, interactive: interactive && !edit, onToggle, onRecover, onFocus };
+        const props = { block, top, room, done: completedIds.has(block.id), state: !edit && active.block?.id === block.id ? (active.current ? t(lang(), "currentTask") : t(lang(), "nextTask")) : null, interactive: interactive && !edit, onToggle, onRecover, onFocus };
         return isCompactBlock(block)
           ? <PrayerRow key={block.id} {...props} onLayoutActive={props.state ? onLayoutActive : null} />
           : <Capsule key={block.id} {...props} onGrow={grow} onLayoutActive={props.state ? onLayoutActive : null} drag={dragHandlers && !block.locked ? dragHandlers : null} lifted={dragged} pushed={pushed} />;
@@ -146,7 +147,7 @@ const PrayerRow = memo(function PrayerRow({ block, top, room, done, state, inter
       <Txt weight={700} color={done ? colors.muted : colors.ink} style={[styles.rowTitle, done && styles.struck]} numberOfLines={1}>{block.title}</Txt>
       <Num size="meta" color={colors.muted} style={styles.rowTime}>{minutesToTime(block.start % 1440)} – {minutesToTime(block.end % 1440)}</Num>
       {state && <Txt size="meta" weight={600} color={colors.goldText}>{state}</Txt>}
-      {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? "إعادة فتح" : "تم"}: ${block.title}`} />}
+      {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? t(lang(), "appReopen") : t(lang(), "notificationDone")}: ${block.title}`} />}
     </View>
   );
 });
@@ -208,7 +209,7 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
         onLayoutActive?.(top);
       }}
       {...handlers}
-      accessibilityActions={drag ? [{ name: "decrement", label: t("ar", "moveEarlier") }, { name: "increment", label: t("ar", "moveLater") }] : undefined}
+      accessibilityActions={drag ? [{ name: "decrement", label: t(lang(), "moveEarlier") }, { name: "increment", label: t(lang(), "moveLater") }] : undefined}
       onAccessibilityAction={drag ? (event) => drag.step(block, event.nativeEvent.actionName === "increment" ? 15 : -15) : undefined}
       style={[styles.card, { top, minHeight: room, backgroundColor: done ? colors.surface : soft }, state && { borderColor: color, borderWidth: 1.5 }, done && styles.doneCard, drag && styles.noSelect, pushed && styles.pushed, lifted && styles.lifted]}
     >
@@ -224,9 +225,9 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
         {drag && steps && (
           <View style={styles.actions}>
             {[[-15, "moveEarlier", ChevronUp], [15, "moveLater", ChevronDown]].map(([step, key, StepIcon]) => (
-              <Pressable key={key} onPress={() => drag.step(block, step)} accessibilityRole="button" accessibilityLabel={`${t("ar", key)}: ${block.title}`} style={styles.stepAction}>
+              <Pressable key={key} onPress={() => drag.step(block, step)} accessibilityRole="button" accessibilityLabel={`${t(lang(), key)}: ${block.title}`} style={styles.stepAction}>
                 <StepIcon size={18} color={colors.indigo} />
-                <Txt size="meta" weight={600} color={colors.indigo}>{t("ar", key)}</Txt>
+                <Txt size="meta" weight={600} color={colors.indigo}>{t(lang(), key)}</Txt>
               </Pressable>
             ))}
           </View>
@@ -234,19 +235,19 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
         {(canFocus || canRecover) && (
           <View style={styles.actions}>
             {canFocus && (
-              <Pressable onPress={() => onFocus(block)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${t("ar", "focusNow")}: ${block.title}`} style={styles.action}>
+              <Pressable onPress={() => onFocus(block)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${t(lang(), "focusNow")}: ${block.title}`} style={styles.action}>
                 <Focus size={17} color={colors.green} />
               </Pressable>
             )}
             {canRecover && (
-              <Pressable onPress={() => onRecover(block)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${t("ar", "couldNotDo")}: ${block.title}`} style={styles.action}>
+              <Pressable onPress={() => onRecover(block)} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${t(lang(), "couldNotDo")}: ${block.title}`} style={styles.action}>
                 <RotateCcw size={16} color={colors.muted} />
               </Pressable>
             )}
           </View>
         )}
       </View>
-      {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? "إعادة فتح" : "تم"}: ${block.title}`} />}
+      {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? t(lang(), "appReopen") : t(lang(), "notificationDone")}: ${block.title}`} />}
       {drag && <View style={styles.checkHit} accessibilityElementsHidden importantForAccessibility="no"><GripVertical size={20} color={colors.muted} /></View>}
     </View>
   );
@@ -258,27 +259,27 @@ const GapPill = memo(function GapPill({ gap, usable, top, height, onOpen }) {
   if (!usable) {
     return (
       <View style={[styles.gap, styles.gapPast, style]} pointerEvents="none">
-        <Txt size="meta" color={colors.muted} align="center">{freeDurationText(gap.minutes)}</Txt>
+        <Txt size="meta" color={colors.muted} align="center">{freeDurationText(gap.minutes, lang())}</Txt>
       </View>
     );
   }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${freeDurationText(usable.minutes)} فراغ، ${minutesToTime(usable.start)} إلى ${minutesToTime(usable.end)}. اضغط لتملأه`}
+      accessibilityLabel={t(lang(), "appFreeLabel", { duration: freeDurationText(usable.minutes, lang()), from: minutesToTime(usable.start), to: minutesToTime(usable.end) })}
       onPress={() => onOpen(usable)}
       style={({ pressed }) => [styles.gap, style, pressed && { opacity: 0.7 }]}
     >
       <View style={styles.gapLine}>
         <Plus size={16} color={colors.gold} />
-        <Txt weight={600} color={colors.ink}>{`${freeDurationText(usable.minutes)} فراغ`}</Txt>
+        <Txt weight={600} color={colors.ink}>{t(lang(), "appFreeShort", { duration: freeDurationText(usable.minutes, lang()) })}</Txt>
       </View>
       {height >= 52 && <Num size="meta" color={colors.muted} align="center">{minutesToTime(gap.start % 1440)}–{minutesToTime(gap.end % 1440)}</Num>}
     </Pressable>
   );
 });
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   hour: { position: "absolute", right: 0, left: 0, flexDirection: "row-reverse", alignItems: "center", marginTop: -8 },
   hourText: { width: AXIS - 8, textAlign: "center", fontSize: 10, lineHeight: 16 },

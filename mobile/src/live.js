@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { readLiveSetting, writeLiveSetting } from "@/lib/liveBlock";
 import * as BakoorLive from "../modules/bakoor-live";
 import { storage } from "./prayerTimes";
+import { lang } from "./lang";
 
 // The live block (letter J) through the local native module
 // (modules/bakoor-live, Android). The web preview keeps what would be shown
@@ -25,7 +26,7 @@ export function showLive(segments) {
   shown = key;
   if (web) { globalThis.__bakoorLive = segments; return; }
   try {
-    if (segments.length) BakoorLive.start(segments, t("ar", "liveChannel"));
+    if (segments.length) BakoorLive.start(segments, t(lang(), "liveChannel"));
     else BakoorLive.stop();
   } catch { /* the countdown is an extra */ }
 }

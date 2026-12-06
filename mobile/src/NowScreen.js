@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { activeDay, minutesToTime } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
 import { freeUntilNextPrayer, getNowState, harvestTime } from "@/lib/nowView";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
 import { routineOffer } from "@/lib/routine";
-import { ArrowLeft, BedDouble, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { BedDouble, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { ArrowForward } from "./directionIcons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
 import CheckInSheets from "./day/CheckInSheets";
@@ -17,6 +18,7 @@ import Reservoir from "./Reservoir";
 import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
 import { colors } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // The clock, every second while a block counts down, else every 30 seconds.
 function useClock(fast) {
@@ -51,8 +53,8 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
       <View style={styles.center}>
         {day.loadError ? (
           <>
-            <Txt align="center" color={colors.muted}>تعذّر جلب يومك. تحقق من الاتصال.</Txt>
-            <Button kind="secondary" label="إعادة المحاولة" onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
+            <Txt align="center" color={colors.muted}>{t(lang(), "appDayLoadFailed")}</Txt>
+            <Button kind="secondary" label={t(lang(), "reload")} onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
           </>
         ) : <ActivityIndicator color={colors.indigo} />}
       </View>
@@ -68,23 +70,23 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
         {focus && <FocusRecovery focus={focus} />}
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
-        {isCurrentPlan && day.streak >= 2 && <Txt size="meta" weight={600} align="center" color={colors.goldText} style={styles.streak}>{t("ar", "streakLine", { count: day.streak })}</Txt>}
+        {isCurrentPlan && day.streak >= 2 && <Txt size="meta" weight={600} align="center" color={colors.goldText} style={styles.streak}>{t(lang(), "streakLine", { count: day.streak })}</Txt>}
         {isCurrentPlan && !day.conflicts.length && <RoutineStart offer={routineOffer(day.schedule, day.completedIds, minute)} onStart={setRoutine} />}
         {state.current ? (
           <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} onFocus={focus?.canStart ? () => focus.start(state.current) : null} />
         ) : (
           <View style={styles.empty}>
             {windingDown ? <Moon size={30} color={colors.blue} /> : state.mode === "unplanned" ? <CalendarDays size={30} color={colors.blue} /> : <Sun size={30} color={colors.blue} />}
-            <Txt weight={700} align="center" style={styles.emptyTitle}>{t("ar", state.mode === "unplanned" ? "nowUnplanned" : windingDown ? "nowRestTitle" : "nowSpaceTitle")}</Txt>
-            <Txt align="center" color={colors.muted} style={styles.emptyBody}>{t("ar", state.mode === "unplanned" ? "nowUnplannedBody" : windingDown ? "nowRestBody" : "nowSpaceBody")}</Txt>
+            <Txt weight={700} align="center" style={styles.emptyTitle}>{t(lang(), state.mode === "unplanned" ? "nowUnplanned" : windingDown ? "nowRestTitle" : "nowSpaceTitle")}</Txt>
+            <Txt align="center" color={colors.muted} style={styles.emptyBody}>{t(lang(), state.mode === "unplanned" ? "nowUnplannedBody" : windingDown ? "nowRestBody" : "nowSpaceBody")}</Txt>
             {windingDown && day.timings?.Fajr && (
-              <Txt size="meta" align="center" color={colors.muted}>{t("ar", "nowNightTimes", { fajr: "" })}<Num size="meta" weight={700}>{day.timings.Fajr}</Num></Txt>
+              <Txt size="meta" align="center" color={colors.muted}>{t(lang(), "nowNightTimes", { fajr: "" })}<Num size="meta" weight={700}>{day.timings.Fajr}</Num></Txt>
             )}
             {windingDown && /^\d{2}:\d{2}$/.test(day.data?.preference?.sleep_start_time || "") && (
-              <Txt size="meta" align="center" color={colors.muted}>{t("ar", "nowNightBedtime", { time: "" })}<Num size="meta" weight={700}>{day.data.preference.sleep_start_time}</Num></Txt>
+              <Txt size="meta" align="center" color={colors.muted}>{t(lang(), "nowNightBedtime", { time: "" })}<Num size="meta" weight={700}>{day.data.preference.sleep_start_time}</Num></Txt>
             )}
-            {windingDown && onSleep && <NowPrimary label={t("ar", "nowSleep")} icon={<BedDouble size={19} color={colors.dawnInk} />} onPress={onSleep} style={styles.planButton} />}
-            {state.mode === "unplanned" && <NowPrimary label={t("ar", "nowPlan")} icon={<Plus size={19} color={colors.dawnInk} />} onPress={onPlan} style={styles.planButton} />}
+            {windingDown && onSleep && <NowPrimary label={t(lang(), "nowSleep")} icon={<BedDouble size={19} color={colors.dawnInk} />} onPress={onSleep} style={styles.planButton} />}
+            {state.mode === "unplanned" && <NowPrimary label={t(lang(), "nowPlan")} icon={<Plus size={19} color={colors.dawnInk} />} onPress={onPlan} style={styles.planButton} />}
           </View>
         )}
         {state.next && <NextRow block={state.next} />}
@@ -94,16 +96,16 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
           <View style={styles.footer}>
             <Pressable onPress={onOpenDay} accessibilityRole="button" style={styles.openDay}>
               <CalendarDays size={18} color={colors.green} />
-              <Txt weight={600} color={colors.green}>{t("ar", "nowViewDay")}</Txt>
-              <ArrowLeft size={16} color={colors.green} />
+              <Txt weight={600} color={colors.green}>{t(lang(), "nowViewDay")}</Txt>
+              <ArrowForward size={16} color={colors.green} />
             </Pressable>
             {windingDown && (
               <Pressable onPress={() => setReviewOpen(true)} accessibilityRole="button" style={styles.openDay}>
                 {day.review ? <CheckCircle2 size={18} color={colors.green} /> : <ClipboardCheck size={18} color={colors.green} />}
-                <Txt weight={600} color={colors.green}>{t("ar", day.review ? "reviewCompleted" : "reviewMyDay")}</Txt>
+                <Txt weight={600} color={colors.green}>{t(lang(), day.review ? "reviewCompleted" : "reviewMyDay")}</Txt>
               </Pressable>
             )}
-            {state.pendingCount > 0 && <Txt size="meta" color={colors.muted}>{t("ar", "nowPending", { count: state.pendingCount })}</Txt>}
+            {state.pendingCount > 0 && <Txt size="meta" color={colors.muted}>{t(lang(), "nowPending", { count: state.pendingCount })}</Txt>}
           </View>
         )}
       </ScrollView>
@@ -124,16 +126,16 @@ function HarvestCard({ harvest, busy, onMove }) {
     <View style={styles.harvest}>
       <Row style={{ gap: 8 }}>
         <Moon size={18} color={colors.goldText} />
-        <Txt weight={700} style={styles.harvestTitle} accessibilityRole="header">{t("ar", "harvestTitle")}</Txt>
+        <Txt weight={700} style={styles.harvestTitle} accessibilityRole="header">{t(lang(), "harvestTitle")}</Txt>
       </Row>
-      <Txt style={styles.small14}>{t("ar", open.length ? "harvestScore" : "harvestAllDone", { done: harvest.done, total: harvest.total })}</Txt>
+      <Txt style={styles.small14}>{t(lang(), open.length ? "harvestScore" : "harvestAllDone", { done: harvest.done, total: harvest.total })}</Txt>
       {open.length > 0 && (
         <>
           <View style={{ gap: 4 }}>
             {open.slice(0, 3).map((task) => <Txt key={task.id} style={styles.small14} numberOfLines={2}>{`• ${task.title}`}</Txt>)}
-            {open.length > 3 && <Txt style={styles.small14} color={colors.muted}>{t("ar", "demoCarryMore", { count: open.length - 3 })}</Txt>}
+            {open.length > 3 && <Txt style={styles.small14} color={colors.muted}>{t(lang(), "demoCarryMore", { count: open.length - 3 })}</Txt>}
           </View>
-          <Button kind="secondary" label={t("ar", "harvestMove", { count: open.length })} onPress={() => onMove(open)} busy={busy} icon={<CalendarDays size={18} color={colors.indigo} />} />
+          <Button kind="secondary" label={t(lang(), "harvestMove", { count: open.length })} onPress={() => onMove(open)} busy={busy} icon={<CalendarDays size={18} color={colors.indigo} />} />
         </>
       )}
     </View>
@@ -145,8 +147,8 @@ function PrayerWindowHeader({ window, now, approved, free }) {
   const previous = window?.previous;
   const next = window?.next;
   const label = previous && next
-    ? t("ar", "nowBetween", { from: t("ar", `prayer${previous.key}`), to: t("ar", `prayer${next.key}`) })
-    : previous ? t("ar", "nowAfterIsha") : next ? t("ar", "nowBeforeFajr") : t("ar", "nowToday");
+    ? t(lang(), "nowBetween", { from: t(lang(), `prayer${previous.key}`), to: t(lang(), `prayer${next.key}`) })
+    : previous ? t(lang(), "nowAfterIsha") : next ? t(lang(), "nowBeforeFajr") : t(lang(), "nowToday");
   const Icon = !previous || previous.key === "Isha" ? Moon : previous.key === "Maghrib" ? Sunset : Sun;
   const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   return (
@@ -154,7 +156,7 @@ function PrayerWindowHeader({ window, now, approved, free }) {
       <Row style={styles.periodMeta}>
         <Row style={{ gap: 6 }}>
           <Icon size={18} color={colors.muted} />
-          <Txt color={colors.muted} style={styles.small}>{t("ar", "nowMoment")}</Txt>
+          <Txt color={colors.muted} style={styles.small}>{t(lang(), "nowMoment")}</Txt>
         </Row>
         <Num color={colors.muted} style={styles.small}>{clock}</Num>
       </Row>
@@ -167,15 +169,15 @@ function PrayerWindowHeader({ window, now, approved, free }) {
       <Row style={styles.periodDetails}>
         <View style={{ flexShrink: 1, gap: 4 }}>
           {next ? (
-            <Txt style={styles.small}>{`${t("ar", "nowNextPrayer", { prayer: t("ar", `prayer${next.key}`) })} `}<Num weight={700} style={styles.small}>{minutesToTime(next.minute % 1440)}</Num></Txt>
-          ) : <Txt style={styles.small}>{t("ar", window ? "nowNight" : "prayerUnavailableShort")}</Txt>}
+            <Txt style={styles.small}>{`${t(lang(), "nowNextPrayer", { prayer: t(lang(), `prayer${next.key}`) })} `}<Num weight={700} style={styles.small}>{minutesToTime(next.minute % 1440)}</Num></Txt>
+          ) : <Txt style={styles.small}>{t(lang(), window ? "nowNight" : "prayerUnavailableShort")}</Txt>}
           {free && (
             <Txt style={styles.small} color={colors.goldText}>
-              {free.minutes >= 5 ? t("ar", "nowFreeUntil", { prayer: t("ar", `prayer${free.prayer}`), time: freeDurationText(free.minutes) }) : t("ar", "nowFullUntil", { prayer: t("ar", `prayer${free.prayer}`) })}
+              {free.minutes >= 5 ? t(lang(), "nowFreeUntil", { prayer: t(lang(), `prayer${free.prayer}`), time: freeDurationText(free.minutes, lang()) }) : t(lang(), "nowFullUntil", { prayer: t(lang(), `prayer${free.prayer}`) })}
             </Txt>
           )}
         </View>
-        {window && <Txt size="meta" color={colors.muted}>{t("ar", approved ? "nowSavedTimes" : "nowLocalTimes")}</Txt>}
+        {window && <Txt size="meta" color={colors.muted}>{t(lang(), approved ? "nowSavedTimes" : "nowLocalTimes")}</Txt>}
       </Row>
     </View>
   );
@@ -187,7 +189,7 @@ function PrayerDots({ schedule, completedIds }) {
   if (!prayers.length) return null;
   const done = prayers.filter((block) => completedIds.has(block.id)).length;
   const all = done === prayers.length;
-  const label = t("ar", all ? "prayerDotsAll" : "prayerDotsLabel", { done, total: prayers.length });
+  const label = t(lang(), all ? "prayerDotsAll" : "prayerDotsLabel", { done, total: prayers.length });
   return (
     <View style={styles.dotsWrap} accessible accessibilityRole="image" accessibilityLabel={label}>
       <Row style={styles.dots}>
@@ -204,12 +206,12 @@ function CurrentAction({ block, now, planDate, complete, onToggle, onRecover, on
   const canFocus = Boolean(onFocus) && ["task", "fixed"].includes(block.kind) && !complete;
   return (
     <View style={styles.action}>
-      <Reservoir block={block} fraction={countdown.fraction} moving={countdown.phase === "active" && !complete} done={complete} label={t("ar", "blockTimeRemaining")} />
+      <Reservoir block={block} fraction={countdown.fraction} moving={countdown.phase === "active" && !complete} done={complete} label={t(lang(), "blockTimeRemaining")} />
       <View style={styles.actionCopy}>
-        <Txt size="meta" color={colors.muted}>{t("ar", block.kind === "prayer" ? "nowPrayerTime" : "currentTask")}</Txt>
+        <Txt size="meta" color={colors.muted}>{t(lang(), block.kind === "prayer" ? "nowPrayerTime" : "currentTask")}</Txt>
         <Row style={{ gap: 12, flexWrap: "wrap" }}>
           <Num style={styles.small}>{minutesToTime(block.start % 1440)} - {minutesToTime(block.end % 1440)}</Num>
-          <Txt style={styles.small} color={colors.muted}>{t("ar", "minutes", { value: block.duration })}</Txt>
+          <Txt style={styles.small} color={colors.muted}>{t(lang(), "minutes", { value: block.duration })}</Txt>
         </Row>
         <Txt weight={700} color={complete ? colors.muted : colors.ink} style={styles.actionTitle}>{block.title}</Txt>
         {block.isMinimum && <Txt size="meta" color={colors.goldText}>{block.minimumVersion}</Txt>}
@@ -217,25 +219,25 @@ function CurrentAction({ block, now, planDate, complete, onToggle, onRecover, on
           {complete
             ? <Check size={40} color={colors.green} />
             : <Num weight={700} style={styles.countdownTime}>{formatCountdown(countdown.remainingSeconds)}</Num>}
-          <Txt color={colors.muted} style={styles.small}>{t("ar", complete ? "nowCompleted" : "blockTimeRemaining")}</Txt>
+          <Txt color={colors.muted} style={styles.small}>{t(lang(), complete ? "nowCompleted" : "blockTimeRemaining")}</Txt>
         </View>
         {complete ? (
           <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ selected: true }} style={styles.secondary}>
             <RotateCcw size={18} color={colors.ink} />
-            <Txt weight={600} style={styles.buttonText}>{t("ar", "nowUndoCompletion")}</Txt>
+            <Txt weight={600} style={styles.buttonText}>{t(lang(), "nowUndoCompletion")}</Txt>
           </Pressable>
         ) : (
           <View style={{ gap: 8 }}>
-          {canFocus && <NowPrimary label={t("ar", "focusNow")} icon={<Play size={19} color={colors.dawnInk} />} onPress={onFocus} />}
+          {canFocus && <NowPrimary label={t(lang(), "focusNow")} icon={<Play size={19} color={colors.dawnInk} />} onPress={onFocus} />}
           <Row style={{ gap: 8 }}>
             {canFocus ? (
               <Pressable onPress={onToggle} accessibilityRole="button" style={[styles.secondary, styles.flex]}>
                 <Check size={18} color={colors.ink} />
-                <Txt weight={600} style={styles.buttonText}>{t("ar", "markComplete")}</Txt>
+                <Txt weight={600} style={styles.buttonText}>{t(lang(), "markComplete")}</Txt>
               </Pressable>
-            ) : <NowPrimary label={t("ar", "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} style={styles.flex} />}
+            ) : <NowPrimary label={t(lang(), "markComplete")} icon={<Check size={18} color={colors.dawnInk} />} onPress={onToggle} style={styles.flex} />}
             {block.kind === "task" && !block.sourceHabitId && (
-              <Pressable onPress={onRecover} accessibilityRole="button" accessibilityLabel={t("ar", "couldNotDo")} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}>
+              <Pressable onPress={onRecover} accessibilityRole="button" accessibilityLabel={t(lang(), "couldNotDo")} style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}>
                 <RotateCcw size={19} color={colors.ink} />
               </Pressable>
             )}
@@ -250,10 +252,10 @@ function CurrentAction({ block, now, planDate, complete, onToggle, onRecover, on
 function NextRow({ block }) {
   const { Icon, color } = taskLook(block.icon, block.kind);
   return (
-    <Row style={styles.next} accessible accessibilityLabel={`${t("ar", "nextTask")}: ${block.title}، ${minutesToTime(block.start % 1440)}`}>
+    <Row style={styles.next} accessible accessibilityLabel={`${t(lang(), "nextTask")}: ${block.title}${t(lang(), "listComma")}${minutesToTime(block.start % 1440)}`}>
       <Icon size={19} color={color} />
       <View style={styles.nextCopy}>
-        <Txt size="meta" color={colors.muted}>{t("ar", "nextTask")}</Txt>
+        <Txt size="meta" color={colors.muted}>{t(lang(), "nextTask")}</Txt>
         <Txt weight={700} style={styles.nextTitle} numberOfLines={2}>{block.title}</Txt>
       </View>
       <Num color={colors.muted} style={styles.small}>{minutesToTime(block.start % 1440)}–{minutesToTime(block.end % 1440)}</Num>
@@ -272,7 +274,7 @@ export function NowPrimary({ label, icon, onPress, style }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   content: { paddingHorizontal: 20, paddingTop: 18 },

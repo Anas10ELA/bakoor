@@ -1,11 +1,17 @@
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { colors, fonts, radius, type } from "./theme";
+import { isEnglish } from "./lang";
 
 // Arabic-first text: Bakoor's font, right-aligned, read right to left.
 // Layout rows are written right to left explicitly (row-reverse), so the
-// screens read correctly whatever the phone's own language is.
+// screens read correctly whatever the phone's own language is. In English
+// (letter S) all of it is mirrored: left-aligned, rows left to right.
+const ROW = () => (isEnglish() ? "row" : "row-reverse");
+// Only the reading side flips; "left" (a code, a link) stays left.
+const SIDE = { right: "left" };
 export function Txt({ weight = 400, size = "body", color = colors.ink, align = "right", style, ...props }) {
-  return <Text {...props} style={[type[size], { fontFamily: fonts[weight], color, textAlign: align, writingDirection: "rtl" }, style]} />;
+  const english = isEnglish();
+  return <Text {...props} style={[type[size], { fontFamily: fonts[weight], color, textAlign: english ? SIDE[align] || align : align, writingDirection: english ? "ltr" : "rtl" }, style]} />;
 }
 
 // Times and numbers keep their own left-to-right order inside Arabic.
@@ -18,7 +24,7 @@ export function Field({ style, ...props }) {
     <TextInput
       placeholderTextColor={colors.muted}
       {...props}
-      style={[{ borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, color: colors.ink, borderRadius: radius.control, paddingHorizontal: 16, minHeight: 48, fontSize: 16, fontFamily: fonts[400], textAlign: "right", writingDirection: "rtl" }, style]}
+      style={[{ borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, color: colors.ink, borderRadius: radius.control, paddingHorizontal: 16, minHeight: 48, fontSize: 16, fontFamily: fonts[400], textAlign: isEnglish() ? "left" : "right", writingDirection: isEnglish() ? "ltr" : "rtl" }, style]}
     />
   );
 }
@@ -37,7 +43,7 @@ export function Button({ label, onPress, disabled, busy, kind = "primary", icon 
         minHeight: 48,
         borderRadius: radius.control,
         paddingHorizontal: 20,
-        flexDirection: "row-reverse",
+        flexDirection: ROW(),
         gap: 8,
         alignItems: "center",
         justifyContent: "center",
@@ -53,4 +59,4 @@ export function Button({ label, onPress, disabled, busy, kind = "primary", icon 
   );
 }
 
-export const Row = ({ style, ...props }) => <View {...props} style={[{ flexDirection: "row-reverse", alignItems: "center" }, style]} />;
+export const Row = ({ style, ...props }) => <View {...props} style={[{ flexDirection: ROW(), alignItems: "center" }, style]} />;

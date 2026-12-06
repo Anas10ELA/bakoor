@@ -1,13 +1,14 @@
 import { Component } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { TriangleAlert } from "./icons";
 import { colors, radius } from "./theme";
 import { Button, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // When Bakoor closed on an error, the next launch shows what the phone kept
 // (modules/bakoor-crash), once, so it can be photographed and reported.
-export function CrashNotice({ text, title = t("ar", "crashTitle"), lead = t("ar", "crashLead"), action = t("ar", "crashContinue"), onDone }) {
+export function CrashNotice({ text, title = t(lang(), "crashTitle"), lead = t(lang(), "crashLead"), action = t(lang(), "crashContinue"), onDone }) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <TriangleAlert size={28} color={colors.coral} />
@@ -32,16 +33,16 @@ export class ErrorBoundary extends Component {
     return (
       <CrashNotice
         text={text}
-        title={t("ar", "crashScreenTitle")}
-        lead={t("ar", "crashScreenLead")}
-        action={t("ar", "retry")}
+        title={t(lang(), "crashScreenTitle")}
+        lead={t(lang(), "crashScreenLead")}
+        action={t(lang(), "retry")}
         onDone={() => this.setState({ error: null })}
       />
     );
   }
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   content: { padding: 20, paddingTop: 32, gap: 14 },
   box: { borderRadius: radius.control, backgroundColor: colors.coralSoft, padding: 12 },
   code: { writingDirection: "ltr", fontFamily: "monospace", color: colors.ink },

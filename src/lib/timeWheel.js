@@ -28,6 +28,11 @@ export function clock12(minute, am = "ص", pm = "م") {
   return `${hour12}:${pad(total % 60)} ${isPm ? pm : am}`;
 }
 
+// The same clock in the reader's language: "5:05 ص" or "5:05 AM".
+export function clockIn(minute, language = "ar") {
+  return language === "en" ? clock12(minute, "AM", "PM") : clock12(minute);
+}
+
 export function minuteOptions(step, current) {
   const list = [];
   for (let minute = 0; minute < 60; minute += step) list.push(minute);

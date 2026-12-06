@@ -1,6 +1,7 @@
 import { getLocalDate } from "@/lib/dayPath";
 import { readPrayerLead, readPrayerRemindersSetting, writePrayerLead, writePrayerRemindersSetting } from "@/lib/reminders";
 import { phoneReminders, reminderDates, reminderSignature } from "@/lib/reminderPlan";
+import { lang } from "./lang";
 import * as os from "./notify";
 import { stopFajrAlarm, syncFajrAlarm } from "./alarm";
 import { storage, todayTimes } from "./prayerTimes";
@@ -42,7 +43,7 @@ export function syncReminders({ force = false } = {}) {
     const days = reminderDates(getLocalDate()).map((date) => ({ date, ...(todayTimes(inputs.request, date) || {}) }));
     // The Fajr alarm (letter L) is set with the week, before the check below.
     syncFajrAlarm(inputs, allowed);
-    const items = allowed ? phoneReminders({ days, rules: inputs.rules, now: new Date(), prayers: settings.prayers, lead: settings.lead, evening: inputs.evening }) : [];
+    const items = allowed ? phoneReminders({ days, rules: inputs.rules, now: new Date(), prayers: settings.prayers, lead: settings.lead, evening: inputs.evening, language: lang() }) : [];
     const signature = reminderSignature(items);
     if (!force && storage.getString(SIGNATURE_KEY) === signature) return items.length;
     await os.replaceScheduled(items);

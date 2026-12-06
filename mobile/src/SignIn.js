@@ -3,23 +3,25 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-nat
 import Svg, { Path } from "react-native-svg";
 import { t } from "@/lib/i18n";
 import { confirmEmailCode, sendEmailCode, signIn, signInWithGoogle, signUp, startDemo } from "./backend";
+import { Languages } from "./icons";
 import { colors } from "./theme";
 import { Field, Txt } from "./ui";
+import { lang, setLang, styleSheet } from "./lang";
 
 // Sign-in: email and password, a new account, a code by email, or Google
 // (letter P; it works once Google is switched on in Appwrite, §2.2).
 const messages = {
-  user_invalid_credentials: "البريد أو كلمة المرور غير صحيحة.",
-  user_already_exists: "لهذا البريد حساب. ادخل بكلمة المرور أو برمز البريد.",
-  user_invalid_token: "الرمز غير صحيح أو انتهت صلاحيته.",
-  general_rate_limit_exceeded: "محاولات كثيرة. انتظر قليلاً ثم أعد المحاولة.",
-  general_argument_invalid: "تحقق من البريد، وكلمة المرور 8 أحرف على الأقل.",
+  user_invalid_credentials: "appErrInvalidCredentials",
+  user_already_exists: "appErrUserExists",
+  user_invalid_token: "appErrInvalidToken",
+  general_rate_limit_exceeded: "appErrRateLimit",
+  general_argument_invalid: "appErrInvalidArgument",
 };
 export const signInMessage = (error) => {
-  if (/^google[A-Z]/.test(error?.type || "")) return t("ar", error.type);
+  if (/^google[A-Z]/.test(error?.type || "")) return t(lang(), error.type);
   // Appwrite refuses the Google start when the provider is off in the console.
-  if (/provider|oauth/i.test(error?.type || "")) return t("ar", "googleUnavailable");
-  return messages[error?.type] || (error?.message?.includes("Network") ? "لا اتصال بالإنترنت." : "تعذّر الدخول. أعد المحاولة.");
+  if (/provider|oauth/i.test(error?.type || "")) return t(lang(), "googleUnavailable");
+  return t(lang(), messages[error?.type] || (error?.message?.includes("Network") ? "appErrOffline" : "appErrSignIn"));
 };
 
 // Google's own "G", in its colours (Google's sign-in branding), as on the website.
@@ -73,33 +75,38 @@ export default function SignIn({ onSignedIn }) {
 
   return (
     <View style={styles.box}>
+      {/* The website's «EN» / «ع» button (letter S): the whole app switches. */}
+      <Pressable onPress={() => setLang(lang() === "en" ? "ar" : "en")} accessibilityRole="button" accessibilityLabel={t(lang(), "appSwitchLanguage")} hitSlop={8} style={({ pressed }) => [styles.language, pressed && { opacity: 0.7 }]}>
+        <Languages size={17} color={colors.indigo} />
+        <Txt weight={700} color={colors.indigo}>{t(lang(), "appLanguageShort")}</Txt>
+      </Pressable>
       <Image source={require("../assets/bakoor-icon.png")} style={styles.icon} accessibilityIgnoresInvertColors />
-      <Txt size="display" weight={700} align="center" color={colors.indigo}>بكور</Txt>
-      <Txt align="center" color={colors.muted} style={styles.tagline}>يومك مرتّب حول الصلاة</Txt>
-      <Field value={email} onChangeText={setEmail} placeholder="البريد" autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
+      <Txt size="display" weight={700} align="center" color={colors.indigo}>{t(lang(), "appName")}</Txt>
+      <Txt align="center" color={colors.muted} style={styles.tagline}>{t(lang(), "appTagline")}</Txt>
+      <Field value={email} onChangeText={setEmail} placeholder={t(lang(), "appEmail")} autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress" />
       {codeUser ? (
         <>
-          <Field value={code} onChangeText={setCode} placeholder="الرمز من البريد" keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} />
-          <Button label="تأكيد الرمز" onPress={run(() => confirmEmailCode(codeUser, code.trim()))} disabled={busy || code.trim().length < 6} />
-          <Button label="رجوع" plain onPress={() => { setCodeUser(null); setCode(""); }} disabled={busy} />
+          <Field value={code} onChangeText={setCode} placeholder={t(lang(), "appEmailCode")} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} />
+          <Button label={t(lang(), "appConfirmCode")} onPress={run(() => confirmEmailCode(codeUser, code.trim()))} disabled={busy || code.trim().length < 6} />
+          <Button label={t(lang(), "back")} plain onPress={() => { setCodeUser(null); setCode(""); }} disabled={busy} />
         </>
       ) : (
         <>
-          <Field value={password} onChangeText={setPassword} placeholder="كلمة المرور" secureTextEntry autoComplete="password" textContentType="password" />
-          <Button label="دخول" onPress={run(() => signIn(address, password))} disabled={busy || !address || !password} />
-          <Button label="حساب جديد" plain onPress={run(() => signUp(address, password, address.split("@")[0]))} disabled={busy || !address || password.length < 8} />
-          <Button label="أرسل لي رمزاً بالبريد" plain onPress={run(async () => { setCodeUser(await sendEmailCode(address)); })} disabled={busy || !address} />
+          <Field value={password} onChangeText={setPassword} placeholder={t(lang(), "password")} secureTextEntry autoComplete="password" textContentType="password" />
+          <Button label={t(lang(), "appSignIn")} onPress={run(() => signIn(address, password))} disabled={busy || !address || !password} />
+          <Button label={t(lang(), "appNewAccount")} plain onPress={run(() => signUp(address, password, address.split("@")[0]))} disabled={busy || !address || password.length < 8} />
+          <Button label={t(lang(), "appSendCode")} plain onPress={run(async () => { setCodeUser(await sendEmailCode(address)); })} disabled={busy || !address} />
           <View style={styles.or} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <View style={styles.line} />
-            <Txt size="meta" color={colors.muted}>{t("ar", "or")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), "or")}</Txt>
             <View style={styles.line} />
           </View>
           <Pressable accessibilityRole="button" accessibilityState={{ busy: google, disabled: busy }} onPress={startGoogle} disabled={busy} style={({ pressed }) => [styles.google, pressed && { backgroundColor: "#f8f9fa" }, (google || busy) && { opacity: 0.75 }]}>
             {google ? <ActivityIndicator color="#1f1f1f" /> : <GoogleMark />}
-            <Txt weight={600} color="#1f1f1f">{t("ar", google ? "googleLoading" : "googleLogin")}</Txt>
+            <Txt weight={600} color="#1f1f1f">{t(lang(), google ? "googleLoading" : "googleLogin")}</Txt>
           </Pressable>
           {/* «استكشف يومًا تجريبيًا» (letter Q): the website's demo, on this phone only. */}
-          <Button label={t("ar", "exploreDemo")} plain onPress={run(startDemo)} disabled={busy || google} />
+          <Button label={t(lang(), "exploreDemo")} plain onPress={run(startDemo)} disabled={busy || google} />
         </>
       )}
       {busy && <ActivityIndicator />}
@@ -116,8 +123,9 @@ function Button({ label, onPress, disabled, plain }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   box: { flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 12 },
+  language: { position: "absolute", top: 8, left: 16, minHeight: 48, minWidth: 48, paddingHorizontal: 12, borderRadius: 12, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
   icon: { width: 72, height: 72, borderRadius: 18, alignSelf: "center" },
   tagline: { marginBottom: 12 },
   button: { minHeight: 48, borderRadius: 12, backgroundColor: colors.dawnAction, alignItems: "center", justifyContent: "center" },

@@ -2,6 +2,7 @@ import { Linking, Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { t } from "@/lib/i18n";
 import { PRAYER_DONE_ACTION, PRAYER_DONE_CATEGORY } from "@/lib/reminderPlan";
+import { lang } from "./lang";
 
 // The phone's notifications (letter I), behind a few small calls so the web
 // preview can stand in for them (notify.web.js). Two Android channels the
@@ -17,19 +18,19 @@ let prepared = null;
 export function prepare() {
   prepared ??= Promise.all([
     Platform.OS === "android" && Notifications.setNotificationChannelAsync("adhan", {
-      name: t("ar", "prayerRemindersLabel"),
+      name: t(lang(), "prayerRemindersLabel"),
       importance: Notifications.AndroidImportance.HIGH,
       sound: "default",
       vibrationPattern: [0, 250, 200, 250],
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     }),
     Platform.OS === "android" && Notifications.setNotificationChannelAsync("planning", {
-      name: t("ar", "eveningReminder"),
+      name: t(lang(), "eveningReminder"),
       importance: Notifications.AndroidImportance.DEFAULT,
     }),
     // «تم» opens Bakoor, which marks the prayer in today's path.
     Notifications.setNotificationCategoryAsync(PRAYER_DONE_CATEGORY, [
-      { identifier: PRAYER_DONE_ACTION, buttonTitle: t("ar", "notificationDone"), options: { opensAppToForeground: true } },
+      { identifier: PRAYER_DONE_ACTION, buttonTitle: t(lang(), "notificationDone"), options: { opensAppToForeground: true } },
     ]),
   ]).catch(() => { prepared = null; });
   return prepared;

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { ACCOUNT_DELETE_SCREEN, NOTE_CATEGORIES, NOTE_MAX, cleanNote, noteErrorKey, notePayload } from "@/lib/feedbackNote";
 import { Choices } from "./FingerprintScreen";
@@ -7,6 +7,7 @@ import { Bug, Check, Download, Lightbulb, LogOut, MessageSquareText, Send, Trash
 import Sheet from "./Sheet";
 import { colors, radius } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
+import { isEnglish, lang, styleSheet } from "./lang";
 
 const KIND_ICONS = { bug: Bug, idea: Lightbulb, other: MessageSquareText };
 
@@ -23,15 +24,15 @@ export function FeedbackSheet({ isDemo, onSend, onCreateAccount, onClose }) {
 
   const send = async () => {
     if (sending) return;
-    const { record, error: problem } = notePayload({ message, category, language: "ar", screen: "settings" });
-    if (problem) { setError(t("ar", problem)); return; }
+    const { record, error: problem } = notePayload({ message, category, language: lang(), screen: "settings" });
+    if (problem) { setError(t(lang(), problem)); return; }
     setSending(true);
     setError("");
     try {
       await onSend(record);
       setSent(true);
     } catch (issue) {
-      setError(t("ar", noteErrorKey(issue)));
+      setError(t(lang(), noteErrorKey(issue)));
     } finally {
       setSending(false);
     }
@@ -39,39 +40,39 @@ export function FeedbackSheet({ isDemo, onSend, onCreateAccount, onClose }) {
 
   if (isDemo) {
     return (
-      <Sheet title={t("ar", "noteDemoTitle")} lead={t("ar", "noteDemoBody")} onClose={onClose}
-        footer={<Button label={t("ar", "noteCreateAccount")} onPress={onCreateAccount} icon={<UserRound size={18} color={colors.dawnInk} />} />}
+      <Sheet title={t(lang(), "noteDemoTitle")} lead={t(lang(), "noteDemoBody")} onClose={onClose}
+        footer={<Button label={t(lang(), "noteCreateAccount")} onPress={onCreateAccount} icon={<UserRound size={18} color={colors.dawnInk} />} />}
       />
     );
   }
   if (sent) {
     return (
-      <Sheet title={t("ar", "noteSheetTitle")} onClose={onClose} footer={<Button label={t("ar", "noteDone")} onPress={onClose} />}>
-        <Done text={t("ar", "noteSent")} />
+      <Sheet title={t(lang(), "noteSheetTitle")} onClose={onClose} footer={<Button label={t(lang(), "noteDone")} onPress={onClose} />}>
+        <Done text={t(lang(), "noteSent")} />
       </Sheet>
     );
   }
   return (
     <Sheet
-      title={t("ar", "noteSheetTitle")}
+      title={t(lang(), "noteSheetTitle")}
       onClose={() => { if (!sending) onClose(); }}
-      footer={<Button label={t("ar", sending ? "noteSending" : "noteSend")} onPress={send} busy={sending} icon={<Send size={18} color={colors.dawnInk} style={{ transform: [{ scaleX: -1 }] }} />} />}
+      footer={<Button label={t(lang(), sending ? "noteSending" : "noteSend")} onPress={send} busy={sending} icon={<Send size={18} color={colors.dawnInk} style={{ transform: isEnglish() ? [] : [{ scaleX: -1 }] }} />} />}
     >
-      <Choices label={t("ar", "noteKindLabel")} options={NOTE_CATEGORIES} value={category} text={(key) => t("ar", `noteKind_${key}`)} icons={KIND_ICONS} onChange={setCategory} columns={3} small />
+      <Choices label={t(lang(), "noteKindLabel")} options={NOTE_CATEGORIES} value={category} text={(key) => t(lang(), `noteKind_${key}`)} icons={KIND_ICONS} onChange={setCategory} columns={3} small />
       <View style={{ gap: 6 }}>
-        <Txt weight={700}>{t("ar", "noteMessageLabel")}</Txt>
+        <Txt weight={700}>{t(lang(), "noteMessageLabel")}</Txt>
         <Field
           value={message}
           onChangeText={(text) => { setMessage(text); if (error) setError(""); }}
-          placeholder={t("ar", "noteMessagePlaceholder")}
+          placeholder={t(lang(), "noteMessagePlaceholder")}
           multiline
           maxLength={NOTE_MAX}
-          accessibilityLabel={t("ar", "noteMessageLabel")}
+          accessibilityLabel={t(lang(), "noteMessageLabel")}
           style={styles.message}
         />
-        <Num size="meta" color={colors.muted} style={{ alignSelf: "flex-start" }}>{`${length}/${NOTE_MAX}`}</Num>
+        <Num size="meta" color={colors.muted} style={{ alignSelf: isEnglish() ? "flex-end" : "flex-start" }}>{`${length}/${NOTE_MAX}`}</Num>
       </View>
-      <Txt size="meta" color={colors.muted}>{t("ar", "notePrivacy")}</Txt>
+      <Txt size="meta" color={colors.muted}>{t(lang(), "notePrivacy")}</Txt>
       {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}
     </Sheet>
   );
@@ -94,10 +95,10 @@ export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
     setSending(true);
     setError("");
     try {
-      await onSend(notePayload({ message: t("ar", "deleteRequestMessage"), category: "other", language: "ar", screen: ACCOUNT_DELETE_SCREEN }).record);
+      await onSend(notePayload({ message: t(lang(), "deleteRequestMessage"), category: "other", language: lang(), screen: ACCOUNT_DELETE_SCREEN }).record);
       setSent(true);
     } catch (issue) {
-      setError(t("ar", noteErrorKey(issue)));
+      setError(t(lang(), noteErrorKey(issue)));
     } finally {
       setSending(false);
     }
@@ -117,28 +118,28 @@ export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
   if (sent) {
     return (
       <Sheet
-        title={t("ar", "deleteSentTitle")}
+        title={t(lang(), "deleteSentTitle")}
         onClose={onClose}
         footer={(
           <View style={{ gap: 8 }}>
-            <Button label={t("ar", "deleteSignOut")} onPress={onSignOut} icon={<LogOut size={18} color={colors.dawnInk} />} />
-            <Button kind="secondary" label={t("ar", "noteDone")} onPress={onClose} />
+            <Button label={t(lang(), "deleteSignOut")} onPress={onSignOut} icon={<LogOut size={18} color={colors.dawnInk} />} />
+            <Button kind="secondary" label={t(lang(), "noteDone")} onPress={onClose} />
           </View>
         )}
       >
-        <Done text={t("ar", "deleteSentBody")} />
+        <Done text={t(lang(), "deleteSentBody")} />
       </Sheet>
     );
   }
   return (
     <Sheet
-      title={t("ar", "deleteTitle")}
-      lead={t("ar", "deleteBody")}
+      title={t(lang(), "deleteTitle")}
+      lead={t(lang(), "deleteBody")}
       onClose={() => { if (!sending) onClose(); }}
-      footer={<Button label={t("ar", sending ? "noteSending" : "deleteSend")} onPress={send} disabled={!understood} busy={sending} icon={<Trash2 size={18} color={colors.dawnInk} />} />}
+      footer={<Button label={t(lang(), sending ? "noteSending" : "deleteSend")} onPress={send} disabled={!understood} busy={sending} icon={<Trash2 size={18} color={colors.dawnInk} />} />}
     >
       <View style={{ gap: 6 }}>
-        <Button kind="secondary" label={t("ar", exporting ? "exportWorking" : "deleteExportFirst")} onPress={download} busy={exporting} icon={<Download size={17} color={colors.ink} />} />
+        <Button kind="secondary" label={t(lang(), exporting ? "exportWorking" : "deleteExportFirst")} onPress={download} busy={exporting} icon={<Download size={17} color={colors.ink} />} />
         {exported ? <Txt size="meta" color={colors.muted} accessibilityLiveRegion="polite">{exported}</Txt> : null}
       </View>
       <Pressable
@@ -148,7 +149,7 @@ export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
         style={({ pressed }) => [styles.confirm, pressed && { opacity: 0.85 }]}
       >
         <View style={[styles.box, understood && styles.boxOn]}>{understood && <Check size={16} color={colors.surface} />}</View>
-        <Txt weight={600} style={{ flex: 1 }}>{t("ar", "deleteUnderstood")}</Txt>
+        <Txt weight={600} style={{ flex: 1 }}>{t(lang(), "deleteUnderstood")}</Txt>
       </Pressable>
       {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}
     </Sheet>
@@ -164,7 +165,7 @@ function Done({ text }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   message: { minHeight: 120, paddingTop: 12, textAlignVertical: "top" },
   confirm: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: colors.muted, alignItems: "center", justifyContent: "center" },

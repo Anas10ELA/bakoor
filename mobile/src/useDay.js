@@ -16,6 +16,7 @@ import { completionMoment } from "@/lib/feedback";
 import { feedback } from "./feedback";
 import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
+import { lang } from "./lang";
 
 // The prayers done each day, kept on the phone for the week strip's dots
 // (the website keeps the same record in the browser).
@@ -106,7 +107,7 @@ export function useDay(user, date) {
 
   const timings = useMemo(() => (prayerDay ? applyOffsets(prayerDay.timings, rules.offsets) : null), [prayerDay, rules]);
 
-  const habitTasks = useMemo(() => (data ? buildHabitTasks(data.habits, data.habitLogs, date, "ar") : []), [data, date]);
+  const habitTasks = useMemo(() => (data ? buildHabitTasks(data.habits, data.habitLogs, date, lang()) : []), [data, date]);
   // The three plans (full / balanced / minimum) and the one Bakoor
   // recommends from the person's style and recent reviews; the person may
   // pick another before approving (the website's DayPlanPanel).
@@ -114,7 +115,7 @@ export function useDay(user, date) {
   const [chosenVariant, setChosenVariant] = useState(null);
   const variants = useMemo(() => {
     if (!data || !timings || head) return null;
-    const profileBlocks = buildProfileTimeBlocks(preference, timings, date, "ar");
+    const profileBlocks = buildProfileTimeBlocks(preference, timings, date, lang());
     return buildDayPathVariants({
       tasks: [...data.tasks, ...habitTasks],
       // Completed tasks with real minutes teach the planner its estimates.
@@ -124,7 +125,7 @@ export function useDay(user, date) {
       dayStart,
       dayEnd,
       date,
-      language: "ar",
+      language: lang(),
       profile: preference || {},
       notBefore: planningNotBefore(date, new Date()),
       today,
@@ -170,7 +171,7 @@ export function useDay(user, date) {
         setLocal(null);
         if (error?.heads?.length > 1) { setHeads(error.heads); return null; }
         if (base !== null) setHead(base);
-        setMessage({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true });
+        setMessage({ text: t(lang(), "appSaveFailed"), error: true });
         return null;
       } finally {
         setSaving(false);
@@ -188,7 +189,7 @@ export function useDay(user, date) {
     dayEnd: previous?.day_end || dayEnd,
     variant: previous?.variant || variant,
     energy: changes.energy || previous?.energy || "medium",
-    language: "ar",
+    language: lang(),
     timezone: previous?.timezone || prayerDay?.timezone || "",
     tasks: data.tasks,
     previous,
@@ -201,7 +202,7 @@ export function useDay(user, date) {
   const approve = useCallback(async () => {
     if (!proposal || !timings) return null;
     const record = await persist((previous) => snapshotFrom(previous, {}), { type: "approve" });
-    if (record) setMessage({ text: date === today ? "تم اعتماد المسار. يومك جاهز للتنفيذ." : "اعتُمدت خطة الغد." });
+    if (record) setMessage({ text: date === today ? t(lang(), "appPathApproved") : t(lang(), "appTomorrowApproved") });
     return record;
   }, [proposal, timings, persist, date, today]);
 
@@ -222,11 +223,11 @@ export function useDay(user, date) {
     if (block.kind === "prayer") {
       const prayers = schedule.filter((item) => item.kind === "prayer");
       const all = prayers.every((item) => item.id === block.id || completedIds.has(item.id));
-      setMessage({ text: all ? "أتممت الصلوات الخمس اليوم · تقبّل الله" : `تقبّل الله · ${block.title}`, undo: () => toggleBack(block) });
+      setMessage({ text: all ? t(lang(), "appAllPrayers") : t(lang(), "appPrayerAccepted", { title: block.title }), undo: () => toggleBack(block) });
     } else if (options.minutes !== undefined) {
-      setMessage({ text: t("ar", estimateMessageKey(block.duration, options.minutes)), undo: () => toggleBack(block) });
+      setMessage({ text: t(lang(), estimateMessageKey(block.duration, options.minutes)), undo: () => toggleBack(block) });
     } else {
-      setMessage({ text: `تم · ${block.title}`, undo: () => toggleBack(block) });
+      setMessage({ text: t(lang(), "appDoneTitle", { title: block.title }), undo: () => toggleBack(block) });
     }
     return persist((previous) => snapshotFrom(previous, markBlock(previous, block, true, { habit, logDate: date, ...options })), { type: "complete", block_id: block.id });
   }, [snapshot, schedule, completedIds, data, date, persist]);
@@ -242,7 +243,7 @@ export function useDay(user, date) {
     // A prayer is marked prayed only once its time has come (AUDIT.md A-22).
     if (block.kind === "prayer" && (date > today || (date === today && nowMinute < block.start))) {
       feedback("reject");
-      setMessage({ text: t("ar", "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }), error: true });
+      setMessage({ text: t(lang(), "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }), error: true });
       return;
     }
     const question = completionQuestion(block, data.habits, snapshot.actual_by_block);
@@ -288,7 +289,7 @@ export function useDay(user, date) {
     const record = await persist((previous) => snapshotFrom(previous, applyHabitResult(previous, payload, habit)), { type: "habit_result", block_id: snapshot.schedule.find((item) => item.sourceHabitId === payload.habit_id)?.id });
     if (!record) throw new Error("PLAN_NOT_SAVED");
     feedback("success");
-    setMessage({ text: t("ar", "habitResultSaved") });
+    setMessage({ text: t(lang(), "habitResultSaved") });
   }, [snapshot, persist]);
 
   // One step of a routine (the website's completeRoutineStep): a habit saves
@@ -306,25 +307,25 @@ export function useDay(user, date) {
         await submitHabit(buildHabitResultPayload({ habit, logDate: date, actualAmount: how === "minimum" ? quick.minimum : quick.full, durationMinutes: minutes }), habit);
         return { ok: true };
       } catch {
-        return { ok: false, text: t("ar", "habitResultSaveError") };
+        return { ok: false, text: t(lang(), "habitResultSaveError") };
       }
     }
     if (block.kind === "prayer" && (date > today || (date === today && minuteOnPlanDate(date, new Date()) < block.start))) {
-      return { ok: false, text: t("ar", "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }) };
+      return { ok: false, text: t(lang(), "prayerNotYet", { prayer: block.title, time: minutesToTime(block.start % 1440) }) };
     }
     const record = await (kind === "task" ? complete(block, { minutes, taskFinished: true }) : complete(block));
-    return record ? { ok: true } : { ok: false, text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة." };
+    return record ? { ok: true } : { ok: false, text: t(lang(), "appSaveFailed") };
   }, [head, conflicts, completedIds, data, date, today, submitHabit, complete]);
 
   // «لم أستطع»: the block moves later today, or its task to tomorrow.
   const openRecovery = useCallback((block) => { if (!conflicts.length) setCheckIn({ type: "recover", block }); }, [conflicts]);
   const recover = useCallback(async (block, choice, start) => {
     setCheckIn(null);
-    const reason = t("ar", "reasonRecovered");
+    const reason = t(lang(), "reasonRecovered");
     show(recoverBlock(snapshot, block, choice, start, date, reason));
     const record = await persist((previous) => snapshotFrom(previous, recoverBlock(previous, block, choice, start, date, reason)), { type: choice === "tomorrow" ? "defer" : "reschedule", block_id: block.id });
-    if (!record) { setMessage({ text: t("ar", "recoveryError"), error: true }); return; }
-    setMessage({ text: choice === "tomorrow" ? t("ar", "movedTomorrow", { title: block.title }) : t("ar", "recoveredAt", { title: block.title, time: minutesToTime(start % 1440) }) });
+    if (!record) { setMessage({ text: t(lang(), "recoveryError"), error: true }); return; }
+    setMessage({ text: choice === "tomorrow" ? t(lang(), "movedTomorrow", { title: block.title }) : t(lang(), "recoveredAt", { title: block.title, time: minutesToTime(start % 1440) }) });
   }, [snapshot, date, persist]);
 
   // A task for Bakoor to place: the record the setup screen built (the
@@ -343,7 +344,7 @@ export function useDay(user, date) {
       await updateRecord("Task", id, { status: "cancelled" });
     } catch {
       setData((current) => ({ ...current, tasks: previous }));
-      setMessage({ text: "لم تُحذف المهمة. أعد المحاولة.", error: true });
+      setMessage({ text: t(lang(), "appTaskDeleteFailed"), error: true });
     }
   }, [data]);
 
@@ -369,13 +370,13 @@ export function useDay(user, date) {
   const fillGap = useCallback(async ({ title, start, end }) => {
     const created = await addBlock({ title, start, end });
     if (head) {
-      const block = reservationBlock(created, "ar", start, end);
+      const block = reservationBlock(created, lang(), start, end);
       await persist((previous) => {
         const next = [...previous.schedule.filter((item) => item.id !== block.id), block].sort((a, b) => a.start - b.start);
         return snapshotFrom(previous, { schedule: next });
       }, { type: "add_block", block_id: block.id });
     }
-    setMessage({ text: `أُضيف «${title}» إلى يومك.` });
+    setMessage({ text: t(lang(), "appAddedToDay", { title }) });
   }, [addBlock, head, persist]);
 
   const changeBounds = useCallback((start, end) => setBounds({ start, end }), []);
@@ -414,15 +415,15 @@ export function useDay(user, date) {
     setTaskBusy(true);
     const saved = await changeTasks(decisions.map(({ task, action }) => ({ task, changes: overdueChanges(action, { today, tomorrow }) })));
     setTaskBusy(false);
-    if (!saved) { setMessage({ text: t("ar", "overdueSaveError"), error: true }); return false; }
+    if (!saved) { setMessage({ text: t(lang(), "overdueSaveError"), error: true }); return false; }
     const dropped = decisions.filter((item) => item.action === "drop").map((item) => item.task);
     if (dropped.length && !quiet) {
-      const title = dropped.map((task) => task.title).join("، ");
+      const title = dropped.map((task) => task.title).join(t(lang(), "listComma"));
       setMessage({
-        text: t("ar", "droppedWithUndo", { title }),
+        text: t(lang(), "droppedWithUndo", { title }),
         undo: async () => {
           const back = await changeTasks(dropped.map((task) => ({ task: { ...task, status: "cancelled" }, changes: { status: task.status === "cancelled" ? "planned" : task.status || "planned" } })));
-          setMessage(back ? { text: t("ar", "dropUndone", { title }) } : { text: t("ar", "overdueSaveError"), error: true });
+          setMessage(back ? { text: t(lang(), "dropUndone", { title }) } : { text: t(lang(), "overdueSaveError"), error: true });
         },
       });
     }
@@ -442,8 +443,8 @@ export function useDay(user, date) {
     }
     const plan = keepEssentialDecisions(overdue, { tasks: data.tasks, today, fullCapacity: variants?.full?.capacity || null, freeAfterApproval });
     if (!(await resolveOverdue(plan.decisions, true))) return;
-    const done = t("ar", "keepEssentialDone", { keep: plan.keep, release: plan.release });
-    setMessage({ text: plan.minimum ? `${done} ${t("ar", "keepEssentialMinimum", { count: plan.minimum })}` : done });
+    const done = t(lang(), "keepEssentialDone", { keep: plan.keep, release: plan.release });
+    setMessage({ text: plan.minimum ? `${done} ${t(lang(), "keepEssentialMinimum", { count: plan.minimum })}` : done });
   };
 
   // «انقلها إلى الغد»: the same tasks to this day, never copies.
@@ -451,7 +452,7 @@ export function useDay(user, date) {
     setTaskBusy(true);
     const saved = await changeTasks(items.map((task) => ({ task, changes: carryChanges(task, date) })));
     setTaskBusy(false);
-    setMessage(saved ? { text: t("ar", "carryMoved", { count: items.length }) } : { text: t("ar", "overdueSaveError"), error: true });
+    setMessage(saved ? { text: t(lang(), "carryMoved", { count: items.length }) } : { text: t(lang(), "overdueSaveError"), error: true });
   };
 
   // A suggestion becomes a task for this day; one still open is moved instead.
@@ -462,9 +463,9 @@ export function useDay(user, date) {
     try {
       await addTask(suggestionRecord(suggestion, date));
       tasksChanged();
-      setMessage({ text: t("ar", "suggestionAdded", { title: suggestion.source.title }) });
+      setMessage({ text: t(lang(), "suggestionAdded", { title: suggestion.source.title }) });
     } catch {
-      setMessage({ text: t("ar", "suggestionAddError"), error: true });
+      setMessage({ text: t(lang(), "suggestionAddError"), error: true });
     } finally {
       setAccepting("");
     }
@@ -478,7 +479,7 @@ export function useDay(user, date) {
     setTaskBusy(true);
     const saved = await changeTasks(items.map((task) => ({ task, changes: carryChanges(task, tomorrow) })));
     setTaskBusy(false);
-    setMessage(saved ? { text: t("ar", "carryMoved", { count: items.length }) } : { text: t("ar", "carryError"), error: true });
+    setMessage(saved ? { text: t(lang(), "carryMoved", { count: items.length }) } : { text: t(lang(), "carryError"), error: true });
   };
 
   // «راجع يومي»: one review per day, updated when saved again.
@@ -489,10 +490,10 @@ export function useDay(user, date) {
       const saved = review?.id ? await updateRecord("DailyReview", review.id, record) : await createRecord("DailyReview", user, record);
       const stored = { ...review, ...record, ...saved };
       setData((current) => ({ ...current, reviews: [stored, ...(current.reviews || []).filter((item) => item.id !== stored.id)] }));
-      if (!quiet) setMessage({ text: t("ar", "reviewSaved") });
+      if (!quiet) setMessage({ text: t(lang(), "reviewSaved") });
       return true;
     } catch {
-      setMessage({ text: "لم تُحفظ المراجعة. تحقق من الاتصال وأعد المحاولة.", error: true });
+      setMessage({ text: t(lang(), "appReviewSaveFailed"), error: true });
       return false;
     }
   };
@@ -514,10 +515,10 @@ export function useDay(user, date) {
       dayEnd: end,
       currentEnergy: energy,
       useMinimum,
-      language: "ar",
+      language: lang(),
     });
     const record = await persist((previous) => snapshotFrom(previous, { schedule: result.schedule, energy, rescueSummary: result }), { type: "rescue" });
-    if (record) setMessage({ text: t("ar", "rescueApplied", { count: result.changedCount, minimum: result.minimumCount }) });
+    if (record) setMessage({ text: t(lang(), "rescueApplied", { count: result.changedCount, minimum: result.minimumCount }) });
     return record;
   }, [head, snapshot, dayStart, dayEnd, date, data, habitTasks, completedIds, persist]);
 
@@ -529,9 +530,9 @@ export function useDay(user, date) {
     setDraft((current) => ({ schedule: plan.schedule, before: current?.schedule || null }));
     feedback("success");
     const { key, params } = moveMessage(plan, block);
-    setMessage({ text: t("ar", key, { ...params, time: minutesToTime(params.start % 1440) }), undo: () => {
+    setMessage({ text: t(lang(), key, { ...params, time: minutesToTime(params.start % 1440) }), undo: () => {
       setDraft((current) => (current?.before ? { schedule: current.before, before: null } : current));
-      setMessage({ text: t("ar", "moveUndone") });
+      setMessage({ text: t(lang(), "moveUndone") });
     } });
   }, []);
   const saveEdit = useCallback(async () => {
@@ -540,7 +541,7 @@ export function useDay(user, date) {
     const record = await persist((previous) => snapshotFrom(previous, { schedule: edited }), { type: "approve" });
     if (record) {
       setDraft(null);
-      setMessage({ text: date === today ? t("ar", "approvedDone") : t("ar", "tomorrowApproved") });
+      setMessage({ text: date === today ? t(lang(), "approvedDone") : t(lang(), "tomorrowApproved") });
     }
     return record;
   }, [draft, persist, date, today]);
@@ -556,7 +557,7 @@ export function useDay(user, date) {
       syncDay(user, saved.snapshot, date, data).catch(() => {});
     } catch (error) {
       if (error?.heads?.length) setHeads(error.heads);
-      else setMessage({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true });
+      else setMessage({ text: t(lang(), "appSaveFailed"), error: true });
     } finally {
       setSaving(false);
     }

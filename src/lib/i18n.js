@@ -1,8 +1,10 @@
 import { assistantCopy } from "./assistantCopy";
+import { appCopy } from "./appCopy";
 
 const strings = {
   ar: {
     ...assistantCopy.ar,
+    ...appCopy.ar,
     loading: "نرتب يومك...",
     brandTagline: "خبير ترتيب يومك حول الصلاة",
     loginTitle: "مرحبًا بعودتك",
@@ -1144,6 +1146,7 @@ const strings = {
   },
   en: {
     ...assistantCopy.en,
+    ...appCopy.en,
     loading: "Preparing your day...",
     brandTagline: "Prayer-centered day planning expert",
     loginTitle: "Welcome back",

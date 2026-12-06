@@ -6,16 +6,17 @@ import {
   BUFFERS, COMMITMENTS, COMMUTE_OPTIONS, DEEP_SESSIONS, LOW_ANCHORS, MINUTE_OPTIONS, PEAK_ANCHORS, PLAN_STYLES, RESERVATIONS,
   fingerprintCapacity, fingerprintChanges, fingerprintForm, fingerprintIssue, halfHours, reservationKeys,
 } from "@/lib/fingerprint";
-import { clock12 } from "@/lib/timeWheel";
 import { timeToMinutes } from "@/lib/dayPath";
 import {
-  ArrowLeft, ArrowRight, BriefcaseBusiness, CalendarClock, Check, Coffee, GraduationCap, Home, ShieldCheck, Sparkles, Sunrise, Utensils, X, Zap,
+  BriefcaseBusiness, CalendarClock, Check, Coffee, GraduationCap, Home, ShieldCheck, Sparkles, Sunrise, Utensils, X, Zap,
 } from "./icons";
+import { ArrowForward, ArrowBack } from "./directionIcons";
 import { Switch } from "./AccountScreen";
 import TimeField from "./TimeField";
 import { feedback } from "./feedback";
 import { colors, radius, shadow } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
+import { lang, styleSheet, clockText } from "./lang";
 
 // «بصمة يومي» (the website's DayFingerprint, letter O): four short steps,
 // the day's rhythm, what Bakoor cannot move, energy and style, with the
@@ -41,7 +42,7 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
 
   const next = () => {
     const issue = fingerprintIssue(form, step);
-    if (issue) { setError(t("ar", issue)); return; }
+    if (issue) { setError(t(lang(), issue)); return; }
     setError("");
     setStep((current) => Math.min(4, current + 1));
   };
@@ -49,7 +50,7 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
   const goTo = (number) => {
     for (let at = step; at < number; at += 1) {
       const issue = fingerprintIssue(form, at);
-      if (issue) { setStep(at); setError(t("ar", issue)); return; }
+      if (issue) { setStep(at); setError(t(lang(), issue)); return; }
     }
     setError("");
     setStep(number);
@@ -57,7 +58,7 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
   const save = async () => {
     for (const number of [1, 2]) {
       const issue = fingerprintIssue(form, number);
-      if (issue) { setStep(number); setError(t("ar", issue)); return; }
+      if (issue) { setStep(number); setError(t(lang(), issue)); return; }
     }
     setSaving(true);
     setError("");
@@ -66,26 +67,26 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
       feedback("success");
       onClose();
     } catch {
-      setError(t("ar", "fingerprintSaveError"));
+      setError(t(lang(), "fingerprintSaveError"));
       setSaving(false);
     }
   };
-  const time = (value) => clock12(timeToMinutes(value));
+  const time = (value) => clockText(timeToMinutes(value));
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={[styles.screen, { paddingTop: insets.top + 8 }]}>
         <Row style={styles.top}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="إغلاق" style={styles.close}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t(lang(), "close")} style={styles.close}>
             <X size={20} color={colors.ink} />
           </Pressable>
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "fingerprintKicker")}</Txt>
-            <Txt weight={700} style={styles.title} accessibilityRole="header">{t("ar", "fingerprintTitle")}</Txt>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "fingerprintKicker")}</Txt>
+            <Txt weight={700} style={styles.title} accessibilityRole="header">{t(lang(), "fingerprintTitle")}</Txt>
           </View>
         </Row>
 
-        <Row style={styles.track} accessibilityRole="tablist" accessibilityLabel={t("ar", "fingerprintTitle")}>
+        <Row style={styles.track} accessibilityRole="tablist" accessibilityLabel={t(lang(), "fingerprintTitle")}>
           {[1, 2, 3, 4].map((number) => {
             const on = number === step;
             const Icon = STEP_ICONS[number - 1];
@@ -98,7 +99,7 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
                 style={[styles.trackItem, on && styles.trackOn]}
               >
                 <Icon size={16} color={on ? colors.dawnInk : number < step ? colors.goldText : colors.muted} />
-                <Txt size="meta" weight={on ? 700 : 600} color={on ? colors.dawnInk : colors.muted}>{t("ar", `fingerprintStep_${number}`)}</Txt>
+                <Txt size="meta" weight={on ? 700 : 600} color={on ? colors.dawnInk : colors.muted}>{t(lang(), `fingerprintStep_${number}`)}</Txt>
               </Pressable>
             );
           })}
@@ -110,17 +111,17 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
               <StepHead title="fingerprintRhythmTitle" description="fingerprintRhythmDescription" />
               <Row style={{ gap: 12 }}>
                 <View style={[styles.flex, { gap: 6 }]}>
-                  <Txt weight={700} style={styles.label}>{t("ar", "fingerprintDayStart")}</Txt>
-                  <TimeField value={form.day_start_time} label={t("ar", "fingerprintDayStart")} onChange={(value) => update("day_start_time", value)} />
+                  <Txt weight={700} style={styles.label}>{t(lang(), "fingerprintDayStart")}</Txt>
+                  <TimeField value={form.day_start_time} label={t(lang(), "fingerprintDayStart")} onChange={(value) => update("day_start_time", value)} />
                 </View>
                 <View style={[styles.flex, { gap: 6 }]}>
-                  <Txt weight={700} style={styles.label}>{t("ar", "fingerprintDayEnd")}</Txt>
-                  <TimeField value={form.day_end_time} label={t("ar", "fingerprintDayEnd")} onChange={(value) => update("day_end_time", value)} />
+                  <Txt weight={700} style={styles.label}>{t(lang(), "fingerprintDayEnd")}</Txt>
+                  <TimeField value={form.day_end_time} label={t(lang(), "fingerprintDayEnd")} onChange={(value) => update("day_end_time", value)} />
                 </View>
               </Row>
               <Row style={styles.note}>
                 <ShieldCheck size={16} color={colors.green} />
-                <Txt size="meta" color={colors.muted} style={styles.flex}>{`${t("ar", "fingerprintPrayerAnchor")}. ${t("ar", "fingerprintPlaceInAccount")}`}</Txt>
+                <Txt size="meta" color={colors.muted} style={styles.flex}>{`${t(lang(), "fingerprintPrayerAnchor")}. ${t(lang(), "fingerprintPlaceInAccount")}`}</Txt>
               </Row>
             </View>
           )}
@@ -128,20 +129,20 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
           {step === 2 && (
             <View style={styles.card}>
               <StepHead title="fingerprintCommitmentsTitle" description="fingerprintCommitmentsDescription" />
-              <Choices label={t("ar", "fingerprintMainCommitment")} options={COMMITMENTS} value={form.commitment_type} text={(value) => t("ar", `commitment_${value}`)} icons={COMMITMENT_ICONS} onChange={(value) => update("commitment_type", value)} />
+              <Choices label={t(lang(), "fingerprintMainCommitment")} options={COMMITMENTS} value={form.commitment_type} text={(value) => t(lang(), `commitment_${value}`)} icons={COMMITMENT_ICONS} onChange={(value) => update("commitment_type", value)} />
               {form.commitment_type !== "none" && (
                 <View style={{ gap: 12 }}>
                   <Row style={{ gap: 12 }}>
                     <View style={[styles.flex, { gap: 6 }]}>
-                      <Txt weight={700} style={styles.label}>{t("ar", "from")}</Txt>
-                      <TimeField value={form.commitment_start_time} label={t("ar", "from")} invalid={error === t("ar", "fingerprintCommitmentError")} onChange={(value) => update("commitment_start_time", value)} />
+                      <Txt weight={700} style={styles.label}>{t(lang(), "from")}</Txt>
+                      <TimeField value={form.commitment_start_time} label={t(lang(), "from")} invalid={error === t(lang(), "fingerprintCommitmentError")} onChange={(value) => update("commitment_start_time", value)} />
                     </View>
                     <View style={[styles.flex, { gap: 6 }]}>
-                      <Txt weight={700} style={styles.label}>{t("ar", "to")}</Txt>
-                      <TimeField value={form.commitment_end_time} label={t("ar", "to")} invalid={error === t("ar", "fingerprintCommitmentError")} onChange={(value) => update("commitment_end_time", value)} />
+                      <Txt weight={700} style={styles.label}>{t(lang(), "to")}</Txt>
+                      <TimeField value={form.commitment_end_time} label={t(lang(), "to")} invalid={error === t(lang(), "fingerprintCommitmentError")} onChange={(value) => update("commitment_end_time", value)} />
                     </View>
                   </Row>
-                  <Choices label={t("ar", "fingerprintCommute")} options={COMMUTE_OPTIONS} value={Number(form.commute_minutes || 0)} text={(value) => (value ? t("ar", "minutes", { value }) : t("ar", "fingerprintNoCommute"))} onChange={(value) => update("commute_minutes", value)} compact />
+                  <Choices label={t(lang(), "fingerprintCommute")} options={COMMUTE_OPTIONS} value={Number(form.commute_minutes || 0)} text={(value) => (value ? t(lang(), "minutes", { value }) : t(lang(), "fingerprintNoCommute"))} onChange={(value) => update("commute_minutes", value)} compact />
                 </View>
               )}
               <View style={styles.reservations}>
@@ -149,22 +150,22 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
                   const keys = reservationKeys(kind);
                   const on = Boolean(form[keys.enabled]);
                   const Icon = RESERVATION_ICONS[kind];
-                  const title = t("ar", RESERVATION_TITLES[kind]);
+                  const title = t(lang(), RESERVATION_TITLES[kind]);
                   return (
                     <View key={kind} style={[styles.reservation, index > 0 && styles.line]}>
                       <Row style={{ gap: 10, minHeight: 48 }}>
                         <Icon size={18} color={on ? colors.goldText : colors.muted} />
                         <Txt weight={700} style={styles.flex}>{title}</Txt>
-                        {on && <Txt size="meta" color={colors.muted}>{`${time(form[keys.time])} · ${t("ar", "minutes", { value: form[keys.duration] })}`}</Txt>}
+                        {on && <Txt size="meta" color={colors.muted}>{`${time(form[keys.time])} · ${t(lang(), "minutes", { value: form[keys.duration] })}`}</Txt>}
                         <Switch checked={on} label={title} onChange={() => update(keys.enabled, !on)} />
                       </Row>
                       {on && (
                         <View style={{ gap: 10, paddingBottom: 4 }}>
                           <View style={{ gap: 6 }}>
-                            <Txt size="meta" weight={700} color={colors.muted}>{t("ar", "fingerprintTime")}</Txt>
-                            <TimeField value={form[keys.time]} label={`${title}، ${t("ar", "fingerprintTime")}`} onChange={(value) => update(keys.time, value)} />
+                            <Txt size="meta" weight={700} color={colors.muted}>{t(lang(), "fingerprintTime")}</Txt>
+                            <TimeField value={form[keys.time]} label={`${title}${t(lang(), "listComma")}${t(lang(), "fingerprintTime")}`} onChange={(value) => update(keys.time, value)} />
                           </View>
-                          <Choices label={t("ar", "fingerprintDuration")} options={MINUTE_OPTIONS} value={Number(form[keys.duration])} text={(value) => t("ar", "minutes", { value })} onChange={(value) => update(keys.duration, value)} compact small />
+                          <Choices label={t(lang(), "fingerprintDuration")} options={MINUTE_OPTIONS} value={Number(form[keys.duration])} text={(value) => t(lang(), "minutes", { value })} onChange={(value) => update(keys.duration, value)} compact small />
                         </View>
                       )}
                     </View>
@@ -177,31 +178,31 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
           {step === 3 && (
             <View style={styles.card}>
               <StepHead title="fingerprintEnergyTitle" description="fingerprintEnergyDescription" />
-              <Choices label={t("ar", "fingerprintPeakQuestion")} options={PEAK_ANCHORS} value={form.peak_energy_anchor} text={(value) => t("ar", `energyAnchor_${value}`)} onChange={(value) => update("peak_energy_anchor", value)} />
-              <Choices label={t("ar", "fingerprintLowQuestion")} options={LOW_ANCHORS} value={form.low_energy_anchor} text={(value) => t("ar", `energyAnchor_${value}`)} onChange={(value) => update("low_energy_anchor", value)} />
-              <Choices label={t("ar", "fingerprintDeepSession")} options={DEEP_SESSIONS} value={Number(form.deep_work_session_minutes)} text={(value) => t("ar", "minutes", { value })} onChange={(value) => update("deep_work_session_minutes", value)} compact />
+              <Choices label={t(lang(), "fingerprintPeakQuestion")} options={PEAK_ANCHORS} value={form.peak_energy_anchor} text={(value) => t(lang(), `energyAnchor_${value}`)} onChange={(value) => update("peak_energy_anchor", value)} />
+              <Choices label={t(lang(), "fingerprintLowQuestion")} options={LOW_ANCHORS} value={form.low_energy_anchor} text={(value) => t(lang(), `energyAnchor_${value}`)} onChange={(value) => update("low_energy_anchor", value)} />
+              <Choices label={t(lang(), "fingerprintDeepSession")} options={DEEP_SESSIONS} value={Number(form.deep_work_session_minutes)} text={(value) => t(lang(), "minutes", { value })} onChange={(value) => update("deep_work_session_minutes", value)} compact />
             </View>
           )}
 
           {step === 4 && (
             <View style={styles.card}>
               <StepHead title="fingerprintStyleTitle" description="fingerprintStyleDescription" />
-              <Choices label={t("ar", "fingerprintStyleQuestion")} options={PLAN_STYLES} value={form.planning_style} text={(value) => t("ar", `planningStyle_${value}`)} onChange={(value) => update("planning_style", value)} />
-              <Choices label={t("ar", "fingerprintBufferQuestion")} options={BUFFERS} value={Number(form.target_buffer_minutes)} text={(value) => t("ar", "minutes", { value })} onChange={(value) => update("target_buffer_minutes", value)} compact />
+              <Choices label={t(lang(), "fingerprintStyleQuestion")} options={PLAN_STYLES} value={form.planning_style} text={(value) => t(lang(), `planningStyle_${value}`)} onChange={(value) => update("planning_style", value)} />
+              <Choices label={t(lang(), "fingerprintBufferQuestion")} options={BUFFERS} value={Number(form.target_buffer_minutes)} text={(value) => t(lang(), "minutes", { value })} onChange={(value) => update("target_buffer_minutes", value)} compact />
               <Row style={styles.ready}>
                 <ShieldCheck size={22} color={colors.green} />
                 <View style={[styles.flex, { gap: 2 }]}>
-                  <Txt weight={700}>{t("ar", "fingerprintReadyTitle")}</Txt>
-                  <Txt size="meta" color={colors.muted}>{t("ar", "fingerprintReadyDescription")}</Txt>
+                  <Txt weight={700}>{t(lang(), "fingerprintReadyTitle")}</Txt>
+                  <Txt size="meta" color={colors.muted}>{t(lang(), "fingerprintReadyDescription")}</Txt>
                 </View>
               </Row>
             </View>
           )}
 
-          <View style={[styles.card, styles.preview]} accessibilityLabel={t("ar", "fingerprintPreview")}>
+          <View style={[styles.card, styles.preview]} accessibilityLabel={t(lang(), "fingerprintPreview")}>
             <View style={{ gap: 2 }}>
-              <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "fingerprintPreview")}</Txt>
-              <Txt weight={700}>{t("ar", "fingerprintPreviewTitle")}</Txt>
+              <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "fingerprintPreview")}</Txt>
+              <Txt weight={700}>{t(lang(), "fingerprintPreviewTitle")}</Txt>
             </View>
             <Row style={{ gap: 8 }}>
               <ClockText value={form.day_start_time} />
@@ -209,21 +210,21 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
               <ClockText value={form.day_end_time} />
             </Row>
             <Row style={{ gap: 8 }}>
-              <Capacity label={t("ar", "fingerprintFixedTime")} hours={halfHours(capacity.fixedMinutes)} />
-              <Capacity label={t("ar", "fingerprintFlexibleTime")} hours={halfHours(capacity.flexibleMinutes)} />
+              <Capacity label={t(lang(), "fingerprintFixedTime")} hours={halfHours(capacity.fixedMinutes)} />
+              <Capacity label={t(lang(), "fingerprintFlexibleTime")} hours={halfHours(capacity.flexibleMinutes)} />
             </Row>
-            <Txt size="meta" color={colors.muted}>{[t("ar", `energyAnchor_${form.peak_energy_anchor}`), t("ar", `commitment_${form.commitment_type}`), t("ar", `planningStyle_${form.planning_style}`)].join(" · ")}</Txt>
-            <Txt size="meta" color={colors.muted}>{t("ar", "fingerprintPreviewNote")}</Txt>
+            <Txt size="meta" color={colors.muted}>{[t(lang(), `energyAnchor_${form.peak_energy_anchor}`), t(lang(), `commitment_${form.commitment_type}`), t(lang(), `planningStyle_${form.planning_style}`)].join(" · ")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), "fingerprintPreviewNote")}</Txt>
           </View>
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}
           <Row style={{ gap: 8 }}>
-            {step > 1 && <Button kind="secondary" label={t("ar", "back")} onPress={() => { setError(""); setStep((current) => current - 1); }} disabled={saving} icon={<ArrowRight size={17} color={colors.indigo} />} style={styles.flex} />}
+            {step > 1 && <Button kind="secondary" label={t(lang(), "back")} onPress={() => { setError(""); setStep((current) => current - 1); }} disabled={saving} icon={<ArrowBack size={17} color={colors.indigo} />} style={styles.flex} />}
             {step < 4
-              ? <Button label={t("ar", "fingerprintContinue")} onPress={next} icon={<ArrowLeft size={17} color={colors.dawnInk} />} style={styles.grow} />
-              : <Button label={t("ar", updating ? "fingerprintUpdate" : "fingerprintSave")} onPress={save} busy={saving} icon={<Check size={17} color={colors.dawnInk} />} style={styles.grow} />}
+              ? <Button label={t(lang(), "fingerprintContinue")} onPress={next} icon={<ArrowForward size={17} color={colors.dawnInk} />} style={styles.grow} />
+              : <Button label={t(lang(), updating ? "fingerprintUpdate" : "fingerprintSave")} onPress={save} busy={saving} icon={<Check size={17} color={colors.dawnInk} />} style={styles.grow} />}
           </Row>
         </View>
       </View>
@@ -234,8 +235,8 @@ export default function FingerprintScreen({ preference, onSave, onClose }) {
 function StepHead({ title, description }) {
   return (
     <View style={{ gap: 4 }}>
-      <Txt size="primary" weight={700} accessibilityRole="header">{t("ar", title)}</Txt>
-      <Txt size="meta" color={colors.muted}>{t("ar", description)}</Txt>
+      <Txt size="primary" weight={700} accessibilityRole="header">{t(lang(), title)}</Txt>
+      <Txt size="meta" color={colors.muted}>{t(lang(), description)}</Txt>
     </View>
   );
 }
@@ -264,7 +265,7 @@ export function Choices({ label, options, value, text, onChange, icons = {}, com
 
 // "4:35 ص": the number in its own order, the period after it.
 function ClockText({ value }) {
-  const [clock, period] = clock12(timeToMinutes(value)).split(" ");
+  const [clock, period] = clockText(timeToMinutes(value)).split(" ");
   return <Txt size="meta" weight={600} color={colors.muted}><Num size="meta" weight={600} color={colors.muted}>{clock}</Num>{` ${period}`}</Txt>;
 }
 
@@ -272,12 +273,12 @@ function Capacity({ label, hours }) {
   return (
     <View style={styles.capacity}>
       <Txt size="meta" color={colors.muted}>{label}</Txt>
-      <Txt weight={700}><Num weight={700}>{String(hours)}</Num>{` ${t("ar", "fingerprintHoursShort")}`}</Txt>
+      <Txt weight={700}><Num weight={700}>{String(hours)}</Num>{` ${t(lang(), "fingerprintHoursShort")}`}</Txt>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   grow: { flex: 2 },
   screen: { flex: 1, backgroundColor: colors.canvas },

@@ -5,6 +5,8 @@ import { minutesToTime } from "@/lib/dayPath";
 import { freeDurationText, gapDurations } from "@/lib/dayGaps";
 import { colors, radius } from "../theme";
 import { Button, Field, Num, Txt } from "../ui";
+import { t } from "@/lib/i18n";
+import { lang, styleSheet } from "../lang";
 
 // Bottom sheet: name what goes in the gap; it is placed at the gap's start
 // for the chosen length, never past the gap's end (the website's GapSheet).
@@ -16,13 +18,13 @@ export default function GapSheet({ gap, onClose, onSubmit }) {
   const [error, setError] = useState("");
 
   const submit = async () => {
-    if (!title.trim()) { setError("اكتب ما ستفعله في هذا الوقت."); return; }
+    if (!title.trim()) { setError(t(lang(), "appGapTitleMissing")); return; }
     setSaving(true);
     setError("");
     try {
       await onSubmit({ title: title.trim(), start: gap.start, end: gap.start + minutes });
     } catch {
-      setError("تعذر إضافة البلوك. تحقق من الاتصال وأعد المحاولة.");
+      setError(t(lang(), "appGapAddFailed"));
       setSaving(false);
     }
   };
@@ -30,44 +32,44 @@ export default function GapSheet({ gap, onClose, onSubmit }) {
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.layer} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="إغلاق" />
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t(lang(), "close")} />
         <View style={styles.sheet}>
           <View style={styles.grip} />
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Txt size="primary" weight={700}>استغل هذا الفراغ</Txt>
+              <Txt size="primary" weight={700}>{t(lang(), "gapSheetTitle")}</Txt>
               <Txt size="meta" color={colors.muted}>
-                {`${freeDurationText(gap.minutes)} متاحة  `}
+                {`${t(lang(), "appGapAvailable", { duration: freeDurationText(gap.minutes, lang()) })}  `}
                 <Num size="meta" color={colors.muted}>{minutesToTime(gap.start)}–{minutesToTime(gap.end)}</Num>
               </Txt>
             </View>
-            <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="إغلاق" style={styles.close}>
+            <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel={t(lang(), "close")} style={styles.close}>
               <X size={20} color={colors.muted} />
             </Pressable>
           </View>
-          <Txt weight={600}>ماذا ستفعل؟</Txt>
-          <Field value={title} onChangeText={setTitle} placeholder="مثال: مراجعة درس، مكالمة، مشي…" autoFocus maxLength={80} returnKeyType="done" onSubmitEditing={submit} />
-          <Txt weight={600}>كم من الوقت؟</Txt>
+          <Txt weight={600}>{t(lang(), "gapSheetWhat")}</Txt>
+          <Field value={title} onChangeText={setTitle} placeholder={t(lang(), "gapSheetPlaceholder")} autoFocus maxLength={80} returnKeyType="done" onSubmitEditing={submit} />
+          <Txt weight={600}>{t(lang(), "gapSheetHowLong")}</Txt>
           <View style={styles.chips}>
             {durations.map((value) => {
               const on = value === minutes;
               return (
                 <Pressable key={value} onPress={() => setMinutes(value)} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
-                  <Txt size="meta" weight={600} align="center" color={on ? colors.indigo : colors.ink}>{value === gap.minutes && durations.length > 1 ? "كل الفراغ" : freeDurationText(value)}</Txt>
+                  <Txt size="meta" weight={600} align="center" color={on ? colors.indigo : colors.ink}>{value === gap.minutes && durations.length > 1 ? t(lang(), "gapWhole") : freeDurationText(value, lang())}</Txt>
                 </Pressable>
               );
             })}
           </View>
           <Num color={colors.muted} align="center">{minutesToTime(gap.start)} – {minutesToTime(gap.start + minutes)}</Num>
           {!!error && <Txt color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
-          <Button label="أضف إلى يومي" onPress={submit} busy={saving} icon={<Plus size={18} color={colors.dawnInk} />} />
+          <Button label={t(lang(), "gapSheetAdd")} onPress={submit} busy={saving} icon={<Plus size={18} color={colors.dawnInk} />} />
         </View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   layer: { flex: 1, justifyContent: "flex-end" },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(11,19,43,0.35)" },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.dialog, borderTopRightRadius: radius.dialog, padding: 16, paddingBottom: 32, gap: 12 },

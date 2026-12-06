@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
-import { ArrowRight, Check, CheckCircle2, GripVertical, Plus, RotateCcw } from "./icons";
+import { Check, CheckCircle2, GripVertical, Plus, RotateCcw } from "./icons";
+import { ArrowBack } from "./directionIcons";
 import { t } from "@/lib/i18n";
 import { minuteOnPlanDate, timeToMinutes, dayEndMinutes } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
@@ -22,11 +23,12 @@ import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
 import { feedback } from "./feedback";
+import { lang, styleSheet } from "./lang";
 
 const STATUS = {
-  balanced: ["المسار مريح", colors.green, "#e4f0ea"],
-  tight: ["حافظ على إيقاعك", colors.goldText, colors.goldSoft],
-  overloaded: ["لا تطارد جدولًا غير واقعي", colors.coral, colors.coralSoft],
+  balanced: ["appPathBalanced", colors.green, "#e4f0ea"],
+  tight: ["appPathTight", colors.goldText, colors.goldSoft],
+  overloaded: ["appPathOverloaded", colors.coral, colors.coralSoft],
 };
 
 // The clock, ticking every 30 seconds (the website's live day does the same).
@@ -67,7 +69,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
     // On today a task is not moved before now (the website's planFrom).
     boundsFor: (block) => moveBounds(block, { dayStart: startMinutes, dayEnd: endMinutes, planFrom: day.date === day.today ? nowMinute : null }),
     onMove: day.moveInDraft,
-    onReject: (key) => { feedback("reject"); day.showMessage(t("ar", key)); },
+    onReject: (key) => { feedback("reject"); day.showMessage(t(lang(), key)); },
     onDragging: setDragging,
   } : null), [editing, startMinutes, endMinutes, day.date, day.today, Math.floor(nowMinute / 5), day.moveInDraft]);
 
@@ -76,8 +78,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
       <View style={styles.center}>
         {day.loadError ? (
           <>
-            <Txt align="center" color={colors.muted}>تعذّر جلب يومك. تحقق من الاتصال.</Txt>
-            <Button kind="secondary" label="إعادة المحاولة" onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
+            <Txt align="center" color={colors.muted}>{t(lang(), "appDayLoadFailed")}</Txt>
+            <Button kind="secondary" label={t(lang(), "reload")} onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
           </>
         ) : <ActivityIndicator color={colors.indigo} />}
       </View>
@@ -88,13 +90,13 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
       <View style={styles.center}>
         {day.prayerFailed ? (
           <>
-            <Txt align="center" color={colors.muted}>تعذّر جلب مواقيت الصلاة لهذا الشهر. بكور يحتاجها مرة واحدة كل شهر.</Txt>
-            <Button kind="secondary" label="إعادة المحاولة" onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
+            <Txt align="center" color={colors.muted}>{t(lang(), "appTimesLoadFailed")}</Txt>
+            <Button kind="secondary" label={t(lang(), "reload")} onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
           </>
         ) : (
           <>
             <ActivityIndicator color={colors.indigo} />
-            <Txt align="center" color={colors.muted}>نجلب مواقيت الصلاة لهذا الشهر…</Txt>
+            <Txt align="center" color={colors.muted}>{t(lang(), "appTimesLoading")}</Txt>
           </>
         )}
       </View>
@@ -107,7 +109,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         <ScrollView key="setup" keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
           {header}
           <Stepper step={1} />
-          <Txt weight={700} style={styles.pageTitle}>{t("ar", "prepareDayTitle")}</Txt>
+          <Txt weight={700} style={styles.pageTitle}>{t(lang(), "prepareDayTitle")}</Txt>
           <Setup day={day} onSleep={onSleep} onBuild={() => { scrolled.current = false; setStep("path"); }} />
         </ScrollView>
         {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
@@ -117,7 +119,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
   const tasksPlaced = schedule.filter((block) => block.kind === "task");
   const unscheduled = proposal?.unscheduled?.length || 0;
-  const [statusText, statusColor, statusSoft] = STATUS[dayRisk(schedule, capacity)];
+  const [statusKey, statusColor, statusSoft] = STATUS[dayRisk(schedule, capacity)];
+  const statusText = t(lang(), statusKey);
   const allDone = approved && !schedule.some((block) => ["task", "fixed"].includes(block.kind) && !completedIds.has(block.id));
 
   return (
@@ -127,12 +130,12 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         {!approved && <Stepper step={2} />}
         {!approved ? (
           <Row style={styles.pathHead}>
-            <Pressable onPress={() => setStep("setup")} accessibilityRole="button" accessibilityLabel={t("ar", "editProposal")} style={styles.iconButton}>
-              <ArrowRight size={20} color={colors.ink} />
+            <Pressable onPress={() => setStep("setup")} accessibilityRole="button" accessibilityLabel={t(lang(), "editProposal")} style={styles.iconButton}>
+              <ArrowBack size={20} color={colors.ink} />
             </Pressable>
             <View style={styles.flex}>
               <Txt size="meta" color={colors.muted}>{dayTitle(day.date)}</Txt>
-              <Txt weight={700} style={styles.pathTitle}>مسار مقترح</Txt>
+              <Txt weight={700} style={styles.pathTitle}>{t(lang(), "appSuggestedPath")}</Txt>
             </View>
           </Row>
         ) : null}
@@ -142,7 +145,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
             <Row style={{ gap: 8, alignItems: "flex-start" }}>
               <View style={styles.flex}>
                 <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>
-                <Txt size="title" weight={700}>{editing ? t("ar", "editDayPath") : day.date === day.today ? "يومك أمامك الآن" : "خطة الغد"}</Txt>
+                <Txt size="title" weight={700}>{editing ? t(lang(), "editDayPath") : day.date === day.today ? t(lang(), "appTodayAhead") : t(lang(), "appTomorrowPlan")}</Txt>
               </View>
               {!editing && !locked && <DayMenuButton onPress={() => setSheet("menu")} />}
             </Row>
@@ -150,18 +153,18 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
           {editing && (
             <Row style={styles.editHint}>
               <GripVertical size={17} color={colors.indigo} />
-              <Txt size="meta" color={colors.ink} style={styles.flex}>{t("ar", "editHint")}</Txt>
+              <Txt size="meta" color={colors.ink} style={styles.flex}>{t(lang(), "editHint")}</Txt>
             </Row>
           )}
           {!approved && (
             <Txt size="meta" color={colors.muted}>
-              {tasksPlaced.length ? `${tasksPlaced.length} من مهامك وعاداتك حول الصلوات · ${formatDuration(tasksPlaced.reduce((sum, block) => sum + block.duration, 0))}` : "لا مهام لليوم بعد. اضغط على أي فراغ لتضيف ما ستفعله."}
+              {tasksPlaced.length ? t(lang(), "appPlacedSummary", { count: tasksPlaced.length, duration: formatDuration(tasksPlaced.reduce((sum, block) => sum + block.duration, 0)) }) : t(lang(), "appNothingPlaced")}
             </Txt>
           )}
           {allDone && (
             <Row style={{ gap: 6 }}>
               <CheckCircle2 size={18} color={colors.green} />
-              <Txt size="meta" weight={600} color={colors.green}>أتممت جميع بلوكات اليوم</Txt>
+              <Txt size="meta" weight={600} color={colors.green}>{t(lang(), "allDone")}</Txt>
             </Row>
           )}
         </View>
@@ -175,7 +178,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
             <Row style={styles.ribbonHead}>
               <Row style={{ gap: 8 }}>
                 <Ring value={schedule.length ? (done / schedule.length) * 100 : 0} />
-                <Txt weight={600}>{`${done} من ${schedule.length} بلوكات`}</Txt>
+                <Txt weight={600}>{t(lang(), "appBlocksDone", { done, total: schedule.length })}</Txt>
               </Row>
               <View style={[styles.status, { backgroundColor: statusSoft }]}>
                 <Txt size="meta" weight={600} color={statusColor}>{statusText}</Txt>
@@ -183,9 +186,9 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
             </Row>
           )}
           <Row style={{ gap: 12, flexWrap: "wrap" }}>
-            <Txt size="meta" color={colors.muted}><Txt size="meta" weight={700}>مشغول </Txt>{`${capacity.busyPercent}%`}</Txt>
-            <Txt size="meta" color={colors.muted}><Txt size="meta" weight={700}>متاح </Txt>{`${capacity.freePercent}%`}</Txt>
-            {capacity.gapMinutes > 0 && <Txt size="meta" color={colors.goldText}>{`${freeDurationText(capacity.gapMinutes)} فراغ يمكن استغلاله`}</Txt>}
+            <Txt size="meta" color={colors.muted}><Txt size="meta" weight={700}>{`${t(lang(), "capacityBusy")} `}</Txt>{`${capacity.busyPercent}%`}</Txt>
+            <Txt size="meta" color={colors.muted}><Txt size="meta" weight={700}>{`${t(lang(), "capacityFree")} `}</Txt>{`${capacity.freePercent}%`}</Txt>
+            {capacity.gapMinutes > 0 && <Txt size="meta" color={colors.goldText}>{t(lang(), "appFreeToUse", { duration: freeDurationText(capacity.gapMinutes, lang()) })}</Txt>}
           </Row>
           <View style={styles.bar}>
             <View style={[styles.barFill, { width: `${approved && schedule.length ? Math.round((done / schedule.length) * 100) : capacity.busyPercent}%` }]} />
@@ -195,7 +198,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         {approved && focus && <FocusRecovery focus={focus} />}
 
         {unscheduled > 0 && (
-          <Txt size="meta" color={colors.coral}>{`لم يتسع اليوم لـ ${unscheduled} من المهام؛ تبقى في قائمتك ليوم آخر.`}</Txt>
+          <Txt size="meta" color={colors.coral}>{t(lang(), "appUnscheduled", { count: unscheduled })}</Txt>
         )}
 
         <Timeline
@@ -222,19 +225,19 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
       {editing ? (
         <View style={[styles.approveBar, { paddingBottom: bottomInset + 12 }]}>
-          <Button label={t("ar", "approvePath")} onPress={day.saveEdit} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
-          <Button kind="secondary" label={t("ar", "cancelEditing")} onPress={day.cancelEdit} disabled={day.saving} />
+          <Button label={t(lang(), "approvePath")} onPress={day.saveEdit} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+          <Button kind="secondary" label={t(lang(), "cancelEditing")} onPress={day.cancelEdit} disabled={day.saving} />
         </View>
       ) : approved ? (
         nextGap && !locked && (
-          <Pressable accessibilityRole="button" accessibilityLabel="أضف إلى يومك" onPress={() => setOpenGap(nextGap)} style={[styles.fab, { bottom: bottomInset + 16 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t(lang(), "appAddToDay")} onPress={() => setOpenGap(nextGap)} style={[styles.fab, { bottom: bottomInset + 16 }]}>
             <Plus size={24} color={colors.dawnInk} />
           </Pressable>
         )
       ) : (
         <View style={[styles.approveBar, { paddingBottom: bottomInset + 12 }]}>
-          <Button label={t("ar", "approvePath")} onPress={day.approve} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
-          <Button kind="secondary" label={t("ar", "editProposal")} onPress={() => setStep("setup")} />
+          <Button label={t(lang(), "approvePath")} onPress={day.approve} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+          <Button kind="secondary" label={t(lang(), "editProposal")} onPress={() => setStep("setup")} />
         </View>
       )}
 
@@ -253,7 +256,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 // «1 الاستعداد — 2 المسار»: where the person is in preparing the day.
 function Stepper({ step }) {
   return (
-    <Row style={styles.stepper} accessibilityLabel={`${t("ar", "step")} ${step} ${t("ar", "of")} 2`}>
+    <Row style={styles.stepper} accessibilityLabel={`${t(lang(), "step")} ${step} ${t(lang(), "of")} 2`}>
       {["prepareStep", "planStep"].map((key, index) => {
         const done = index + 1 < step;
         const on = index + 1 === step;
@@ -262,7 +265,7 @@ function Stepper({ step }) {
             <View style={[styles.stepDot, (on || done) && styles.stepDotOn]}>
               {done ? <Check size={14} color={colors.dawnInk} /> : <Txt size="meta" weight={700} align="center" color={on ? colors.dawnInk : colors.muted}>{String(index + 1)}</Txt>}
             </View>
-            <Txt size="meta" weight={on ? 700 : 600} color={on ? colors.ink : colors.muted}>{t("ar", key)}</Txt>
+            <Txt size="meta" weight={on ? 700 : 600} color={on ? colors.ink : colors.muted}>{t(lang(), key)}</Txt>
           </Row>
         );
       })}
@@ -292,14 +295,14 @@ export function Toast({ message, onClose, bottom }) {
       <Txt color={message.error ? "#ffd7dc" : colors.surface} style={styles.flex}>{message.text}</Txt>
       {message.undo && (
         <Pressable onPress={() => { onClose(); message.undo(); }} hitSlop={8} accessibilityRole="button" style={styles.undo}>
-          <Txt weight={700} color={colors.dawnAction}>تراجع</Txt>
+          <Txt weight={700} color={colors.dawnAction}>{t(lang(), "undo")}</Txt>
         </Pressable>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   content: { paddingHorizontal: 16, paddingTop: 8, gap: 16 },

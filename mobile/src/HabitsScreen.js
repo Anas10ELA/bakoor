@@ -16,6 +16,7 @@ import { feedback } from "./feedback";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
 import { Button, Field, Row, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // «العادات» (letter M): the website's habits tab (HabitsView.jsx) — one
 // summary line, a list (a result circle, the name with one line, the week as
@@ -24,7 +25,7 @@ import { Button, Field, Row, Txt } from "./ui";
 // بقالب جاهز», and sharing the habits as a template link.
 const CATEGORY_ICONS = { worship: MoonStar, health: Dumbbell, knowledge: BookOpen, family: HeartHandshake, personal: Activity };
 const categoryIcon = (category) => CATEGORY_ICONS[category] || Activity;
-const unitLabel = (unit) => habitUnitLabel(unit, "ar");
+const unitLabel = (unit) => habitUnitLabel(unit, lang());
 
 export default function HabitsScreen({ user, today, todayDay, bottomInset, author = "", refreshKey = 0, onOpenBlueprint = null }) {
   const dates = useMemo(() => weekDatesEndingOn(today), [today]);
@@ -59,7 +60,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     return [...(data?.logs || []).filter((log) => !(log.log_date === today && replaced.has(log.habit_id))), ...fromPlan];
   }, [data, planKey, today]);
   const stats = useMemo(() => weeklyStats(habits, logs, today), [habits, logs, today]);
-  const rows = useMemo(() => habits.map((habit) => habitRow(habit, { logs, today, dates })), [habits, logs, today, dates]);
+  const rows = useMemo(() => habits.map((habit) => habitRow(habit, { logs, today, dates, language: lang() })), [habits, logs, today, dates]);
   const due = habits.filter((habit) => habitBelongsToDate(habit, today));
   const doneToday = rows.filter((row) => row.done && due.some((habit) => habit.id === row.id)).length;
 
@@ -105,7 +106,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
       feedback("success");
       todayDay.reload();
     }
-    setNote({ text: t("ar", "habitResultSaved") });
+    setNote({ text: t(lang(), "habitResultSaved") });
     load();
   };
   const openCheckIn = (habit, logDate = today) => {
@@ -123,7 +124,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     try {
       await updateHabit(habit.id, { active: habit.active === false });
     } catch {
-      setNote({ text: t("ar", "habitSaveError"), error: true });
+      setNote({ text: t(lang(), "habitSaveError"), error: true });
     }
   };
 
@@ -131,7 +132,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     return (
       <View style={[styles.flex, styles.center]}>
         {loadError
-          ? <View style={{ gap: 12, alignItems: "center", padding: 24 }}><Txt align="center" color={colors.muted}>{t("ar", "habitsLoadError")}</Txt><Button kind="secondary" label={t("ar", "retry")} onPress={load} /></View>
+          ? <View style={{ gap: 12, alignItems: "center", padding: 24 }}><Txt align="center" color={colors.muted}>{t(lang(), "habitsLoadError")}</Txt><Button kind="secondary" label={t(lang(), "retry")} onPress={load} /></View>
           : <ActivityIndicator color={colors.indigo} />}
       </View>
     );
@@ -142,26 +143,26 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]} keyboardShouldPersistTaps="handled">
         <Row style={{ gap: 12 }}>
           <View style={[styles.flex, { gap: 2 }]}>
-            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "weeklyContinuity")}</Txt>
-            <Txt size="title" weight={700} accessibilityRole="header">{t("ar", "habitsTitle")}</Txt>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "weeklyContinuity")}</Txt>
+            <Txt size="title" weight={700} accessibilityRole="header">{t(lang(), "habitsTitle")}</Txt>
           </View>
           {activeCount > 0 && (
-            <Pressable onPress={() => setShare({ day: null })} accessibilityRole="button" accessibilityLabel={t("ar", "blueprintShareHabits")} style={({ pressed }) => [styles.menuButton, styles.shareButton, pressed && styles.pressed]}>
+            <Pressable onPress={() => setShare({ day: null })} accessibilityRole="button" accessibilityLabel={t(lang(), "blueprintShareHabits")} style={({ pressed }) => [styles.menuButton, styles.shareButton, pressed && styles.pressed]}>
               <Share2 size={20} color={colors.indigo} />
             </Pressable>
           )}
-          <Button label={t("ar", "newHabit")} onPress={() => { setNote(null); setComposer({ habit: null }); }} icon={<Plus size={18} color={colors.dawnInk} />} />
+          <Button label={t(lang(), "newHabit")} onPress={() => { setNote(null); setComposer({ habit: null }); }} icon={<Plus size={18} color={colors.dawnInk} />} />
         </Row>
         {habits.length > 0 && (
-          <Row style={styles.views} accessibilityRole="tablist" accessibilityLabel={t("ar", "habitsTitle")}>
+          <Row style={styles.views} accessibilityRole="tablist" accessibilityLabel={t(lang(), "habitsTitle")}>
             {["list", "week"].map((value) => (
               <Pressable key={value} onPress={() => setView(value)} accessibilityRole="tab" accessibilityState={{ selected: view === value }} style={[styles.viewTab, view === value && styles.viewTabOn]}>
-                <Txt weight={view === value ? 700 : 600} align="center" color={view === value ? colors.indigo : colors.muted}>{t("ar", value === "list" ? "habitsViewList" : "habitsViewWeek")}</Txt>
+                <Txt weight={view === value ? 700 : 600} align="center" color={view === value ? colors.indigo : colors.muted}>{t(lang(), value === "list" ? "habitsViewList" : "habitsViewWeek")}</Txt>
               </Pressable>
             ))}
           </Row>
         )}
-        {habits.length > 0 && view === "list" && <Txt size="meta" color={colors.muted}>{t("ar", "habitsSummaryLine", { done: doneToday, total: due.length, rate: stats.rate })}</Txt>}
+        {habits.length > 0 && view === "list" && <Txt size="meta" color={colors.muted}>{t(lang(), "habitsSummaryLine", { done: doneToday, total: due.length, rate: stats.rate })}</Txt>}
         {note && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
 
         {onOpenBlueprint && activeCount < 3 && view === "list" && <StarterTemplates onOpen={(template) => onOpenBlueprint(starterBlueprint(template))} />}
@@ -176,13 +177,13 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
         ) : habits.length === 0 ? (
           <View style={[styles.card, styles.empty]}>
             <Repeat2 size={28} color={colors.gold} />
-            <Txt weight={700} align="center">{t("ar", "noHabitsTitle")}</Txt>
-            <Txt size="meta" align="center" color={colors.muted}>{t("ar", "noHabitsDescription")}</Txt>
+            <Txt weight={700} align="center">{t(lang(), "noHabitsTitle")}</Txt>
+            <Txt size="meta" align="center" color={colors.muted}>{t(lang(), "noHabitsDescription")}</Txt>
             <HabitLibrary habits={habits} onAdd={addHabit} />
-            <Button kind="secondary" label={t("ar", "buildOwnHabit")} onPress={() => setComposer({ habit: null })} icon={<Pencil size={16} color={colors.indigo} />} style={{ alignSelf: "stretch" }} />
+            <Button kind="secondary" label={t(lang(), "buildOwnHabit")} onPress={() => setComposer({ habit: null })} icon={<Pencil size={16} color={colors.indigo} />} style={{ alignSelf: "stretch" }} />
           </View>
         ) : (
-          <View style={[styles.card, { paddingVertical: 4 }]} accessibilityLabel={t("ar", "habitsAndAwrad")}>
+          <View style={[styles.card, { paddingVertical: 4 }]} accessibilityLabel={t(lang(), "habitsAndAwrad")}>
             {rows.map((row, index) => {
               const habit = habits.find((item) => item.id === row.id);
               return (
@@ -201,7 +202,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
 
         {habits.length > 0 && view === "list" && (
           <View style={{ gap: 12 }}>
-            <Button kind="secondary" label={t("ar", "habitsDiscover")} onPress={() => setDiscover((value) => !value)} icon={<Sparkles size={16} color={colors.indigo} />} />
+            <Button kind="secondary" label={t(lang(), "habitsDiscover")} onPress={() => setDiscover((value) => !value)} icon={<Sparkles size={16} color={colors.indigo} />} />
             {discover && <View style={styles.card}><HabitLibrary habits={habits} onAdd={addHabit} /></View>}
           </View>
         )}
@@ -232,7 +233,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
           habit={checkIn.habit}
           existing={checkIn.existing}
           logDate={checkIn.logDate}
-          kicker={checkIn.logDate < today ? t("ar", "habitLogFor", { date: t("ar", "habitYesterday") }) : null}
+          kicker={checkIn.logDate < today ? t(lang(), "habitLogFor", { date: t(lang(), "habitYesterday") }) : null}
           onSubmit={submitResult}
           onClose={() => setCheckIn(null)}
         />
@@ -249,7 +250,7 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
       {celebrating && (
         <Row style={{ gap: 6 }} accessibilityLiveRegion="polite">
           <CircleCheckBig size={15} color={colors.green} />
-          <Txt size="meta" weight={600} color={colors.green}>{t("ar", celebrating.full ? "habitCelebrateFull" : "habitCelebrateMinimum")}</Txt>
+          <Txt size="meta" weight={600} color={colors.green}>{t(lang(), celebrating.full ? "habitCelebrateFull" : "habitCelebrateMinimum")}</Txt>
         </Row>
       )}
       <Row style={{ gap: 8 }}>
@@ -258,7 +259,7 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
           disabled={!row.canCheck}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: row.done, disabled: !row.canCheck }}
-          accessibilityLabel={t("ar", row.log ? "habitUpdateAria" : "habitCheckAria", { title: row.title })}
+          accessibilityLabel={t(lang(), row.log ? "habitUpdateAria" : "habitCheckAria", { title: row.title })}
           style={styles.checkTarget}
         >
           <View style={[styles.check, row.done && styles.checkDone, row.partial && styles.checkPartial, !row.canCheck && styles.checkIdle]}>
@@ -269,10 +270,10 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
           <Txt weight={600} numberOfLines={2} style={row.done && { color: colors.muted }}>{row.title}</Txt>
           <Txt size="meta" color={colors.muted} numberOfLines={2}>{row.meta}</Txt>
         </View>
-        <View style={styles.dots} accessibilityRole="image" accessibilityLabel={t("ar", "habitWeekDotsAria", { done: row.week.completed, expected: row.week.expected })}>
+        <View style={styles.dots} accessibilityRole="image" accessibilityLabel={t(lang(), "habitWeekDotsAria", { done: row.week.completed, expected: row.week.expected })}>
           {row.dots.map((dot) => <View key={dot.date} style={[styles.dot, styles[`dot_${dot.state}`]]} />)}
         </View>
-        <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t("ar", "habitActions", { title: row.title })} style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}>
+        <Pressable onPress={onMenu} accessibilityRole="button" accessibilityLabel={t(lang(), "habitActions", { title: row.title })} style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}>
           <Ellipsis size={20} color={colors.muted} />
         </Pressable>
       </Row>
@@ -283,12 +284,12 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
 function HabitMenu({ habit, lateDate, onLate, onEdit, onPause, onClose }) {
   const paused = habit.active === false;
   const items = [
-    ...(lateDate ? [["late", CalendarCheck2, t("ar", "habitLogYesterday"), () => onLate(lateDate)]] : []),
-    ["edit", Pencil, t("ar", "editHabit"), onEdit],
-    ["pause", paused ? Play : Pause, t("ar", paused ? "activateHabit" : "pauseHabit"), onPause],
+    ...(lateDate ? [["late", CalendarCheck2, t(lang(), "habitLogYesterday"), () => onLate(lateDate)]] : []),
+    ["edit", Pencil, t(lang(), "editHabit"), onEdit],
+    ["pause", paused ? Play : Pause, t(lang(), paused ? "activateHabit" : "pauseHabit"), onPause],
   ];
   return (
-    <Sheet title={localizeTitle(habit.title, "ar")} onClose={onClose}>
+    <Sheet title={localizeTitle(habit.title, lang())} onClose={onClose}>
       <View>
         {items.map(([key, Icon, label, onPress]) => (
           <Pressable key={key} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
@@ -313,9 +314,9 @@ function HabitLibrary({ habits, onAdd }) {
     try {
       await onAdd(habitFromLibrary(item));
       feedback("success");
-      setNotice({ text: t("ar", "habitLibraryAdded", { title: localizeTitle(item.title, "ar"), anchor: t("ar", `habitAnchor_${item.preferred_anchor}`) }) });
+      setNotice({ text: t(lang(), "habitLibraryAdded", { title: localizeTitle(item.title, lang()), anchor: t(lang(), `habitAnchor_${item.preferred_anchor}`) }) });
     } catch {
-      setNotice({ text: t("ar", "habitLibraryError"), error: true });
+      setNotice({ text: t(lang(), "habitLibraryError"), error: true });
     } finally {
       setBusy("");
     }
@@ -325,24 +326,24 @@ function HabitLibrary({ habits, onAdd }) {
       <Row style={{ gap: 10, alignItems: "flex-start" }}>
         <View style={styles.libraryIcon}><Sparkles size={18} color={colors.gold} /></View>
         <View style={[styles.flex, { gap: 2 }]}>
-          <Txt weight={700}>{t("ar", "habitLibraryTitle")}</Txt>
-          <Txt size="meta" color={colors.muted}>{t("ar", "habitLibraryDescription")}</Txt>
+          <Txt weight={700}>{t(lang(), "habitLibraryTitle")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "habitLibraryDescription")}</Txt>
         </View>
       </Row>
       {["wird", "habit"].map((group) => {
         const groupItems = items.filter((item) => item.group === group);
         if (!groupItems.length) return null;
         return (
-          <View key={group} style={{ gap: 8 }} accessibilityLabel={t("ar", `habitLibraryGroup_${group}`)}>
-            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", `habitLibraryGroup_${group}`)}</Txt>
+          <View key={group} style={{ gap: 8 }} accessibilityLabel={t(lang(), `habitLibraryGroup_${group}`)}>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), `habitLibraryGroup_${group}`)}</Txt>
             {groupItems.map((item) => {
               const Icon = categoryIcon(item.category);
               return (
                 <Pressable key={item.key} onPress={() => add(item)} disabled={Boolean(busy)} accessibilityRole="button" style={({ pressed }) => [styles.libraryItem, pressed && styles.pressed]}>
                   {busy === item.key ? <ActivityIndicator size="small" color={colors.indigo} /> : <Icon size={16} color={colors.indigo} />}
                   <View style={[styles.flex, { gap: 0 }]}>
-                    <Txt weight={600}>{localizeTitle(item.title, "ar")}</Txt>
-                    <Txt size="meta" color={colors.muted}>{`${item.amount} ${unitLabel(item.unit)} · ${t("ar", `habitAnchor_${item.preferred_anchor}`)}`}</Txt>
+                    <Txt weight={600}>{localizeTitle(item.title, lang())}</Txt>
+                    <Txt size="meta" color={colors.muted}>{`${item.amount} ${unitLabel(item.unit)} · ${t(lang(), `habitAnchor_${item.preferred_anchor}`)}`}</Txt>
                   </View>
                   <Plus size={16} color={colors.gold} />
                 </Pressable>
@@ -387,7 +388,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
   const minimumDurations = [...new Set([...HABIT_MINIMUM_DURATIONS, Number(form.minimumDuration)])].sort((a, b) => a - b);
   const submit = async () => {
     const result = habitFormFields(form, { editing });
-    if (result.error) { setError(t("ar", result.error)); return; }
+    if (result.error) { setError(t(lang(), result.error)); return; }
     setSaving(true);
     setError("");
     try {
@@ -395,56 +396,56 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
       feedback("success");
       onClose();
     } catch {
-      setError(t("ar", "habitSaveError"));
+      setError(t(lang(), "habitSaveError"));
       setSaving(false);
     }
   };
   return (
     <Sheet
-      kicker={t("ar", "measurableHabit")}
-      title={t("ar", editing ? "habitEditTitle" : "buildHabitTitle")}
+      kicker={t(lang(), "measurableHabit")}
+      title={t(lang(), editing ? "habitEditTitle" : "buildHabitTitle")}
       onClose={onClose}
-      footer={<Button label={t("ar", editing ? "saveHabitChanges" : "addHabit")} onPress={submit} busy={saving} icon={editing ? <Check size={18} color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />} />}
+      footer={<Button label={t(lang(), editing ? "saveHabitChanges" : "addHabit")} onPress={submit} busy={saving} icon={editing ? <Check size={18} color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />} />}
     >
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "habitName")}</Label>
-        <Field value={form.title} onChangeText={(title) => set({ title })} placeholder={t("ar", "habitNamePlaceholder")} maxLength={120} autoFocus={!editing} />
+        <Label>{t(lang(), "habitName")}</Label>
+        <Field value={form.title} onChangeText={(title) => set({ title })} placeholder={t(lang(), "habitNamePlaceholder")} maxLength={120} autoFocus={!editing} />
       </View>
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "habitCategory")}</Label>
+        <Label>{t(lang(), "habitCategory")}</Label>
         <View style={styles.chips}>
           {HABIT_CATEGORIES.map((value) => {
             const Icon = categoryIcon(value);
-            return <Chip key={value} label={t("ar", `habitCategory_${value}`)} on={form.category === value} onPress={() => set({ category: value })} icon={<Icon size={15} color={form.category === value ? colors.indigo : colors.muted} />} />;
+            return <Chip key={value} label={t(lang(), `habitCategory_${value}`)} on={form.category === value} onPress={() => set({ category: value })} icon={<Icon size={15} color={form.category === value ? colors.indigo : colors.muted} />} />;
           })}
         </View>
       </View>
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "habitTarget")}</Label>
+        <Label>{t(lang(), "habitTarget")}</Label>
         <Field value={form.amount} onChangeText={(text) => set({ amount: text.replace(/[^0-9.]/g, "").slice(0, 6) })} keyboardType="decimal-pad" style={styles.number} />
       </View>
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "habitUnit")}</Label>
+        <Label>{t(lang(), "habitUnit")}</Label>
         <View style={styles.chips}>
           {HABIT_UNITS.map((value) => <Chip key={value} label={unitLabel(value)} on={form.unit === value} onPress={() => set({ unit: value })} />)}
         </View>
       </View>
       {!timeIsTarget && (
         <View style={{ gap: 6 }}>
-          <Label>{t("ar", "habitTimeNeeded")}</Label>
+          <Label>{t(lang(), "habitTimeNeeded")}</Label>
           <View style={styles.chips}>
-            {durations.map((value) => <Chip key={value} label={t("ar", "minutes", { value })} on={Number(form.duration) === value} onPress={() => set({ duration: value })} />)}
+            {durations.map((value) => <Chip key={value} label={t(lang(), "minutes", { value })} on={Number(form.duration) === value} onPress={() => set({ duration: value })} />)}
           </View>
         </View>
       )}
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "habitEnergy")}</Label>
+        <Label>{t(lang(), "habitEnergy")}</Label>
         <Row style={{ gap: 8 }}>
           {HABIT_ENERGIES.map((value, index) => (
             <Chip
               key={value}
               style={styles.flex}
-              label={t("ar", value)}
+              label={t(lang(), value)}
               on={form.energy === value}
               onPress={() => set({ energy: value })}
               icon={<Row style={{ gap: 0 }}>{[0, 1, 2].map((item) => <Zap key={item} size={12} color={item <= index ? colors.gold : colors.hairline} />)}</Row>}
@@ -453,19 +454,19 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
         </Row>
       </View>
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "habitAnchor")}</Label>
+        <Label>{t(lang(), "habitAnchor")}</Label>
         <View style={styles.chips}>
-          {HABIT_ANCHORS.map((value) => <Chip key={value} label={t("ar", `habitAnchor_${value}`)} on={form.anchor === value} onPress={() => set({ anchor: value })} />)}
+          {HABIT_ANCHORS.map((value) => <Chip key={value} label={t(lang(), `habitAnchor_${value}`)} on={form.anchor === value} onPress={() => set({ anchor: value })} />)}
         </View>
       </View>
       <View style={{ gap: 6 }}>
-        <Label>{t("ar", "repeatOn")}</Label>
+        <Label>{t(lang(), "repeatOn")}</Label>
         <Row style={{ gap: 4, justifyContent: "space-between" }}>
           {WEEKDAYS.map((day) => {
             const on = form.days.includes(day);
             return (
-              <Pressable key={day} onPress={() => set({ days: toggleWeekday(form.days, day) })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={t("ar", `weekdayLong_${day}`)} style={[styles.day, on && styles.dayOn]}>
-                <Txt weight={700} align="center" color={on ? colors.surface : colors.ink}>{t("ar", `weekday_${day}`)}</Txt>
+              <Pressable key={day} onPress={() => set({ days: toggleWeekday(form.days, day) })} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={t(lang(), `weekdayLong_${day}`)} style={[styles.day, on && styles.dayOn]}>
+                <Txt weight={700} align="center" color={on ? colors.surface : colors.ink}>{t(lang(), `weekday_${day}`)}</Txt>
               </Pressable>
             );
           })}
@@ -475,19 +476,19 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
         <Row style={{ gap: 10, alignItems: "flex-start" }}>
           <Minimize2 size={17} color={colors.gold} />
           <View style={[styles.flex, { gap: 2 }]}>
-            <Txt weight={700}>{t("ar", "habitMinimumTitle")}</Txt>
-            <Txt size="meta" color={colors.muted}>{t("ar", "habitMinimumDescription")}</Txt>
+            <Txt weight={700}>{t(lang(), "habitMinimumTitle")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), "habitMinimumDescription")}</Txt>
           </View>
         </Row>
         <View style={{ gap: 6 }}>
-          <Label>{t("ar", "habitMinimumAmount")}</Label>
+          <Label>{t(lang(), "habitMinimumAmount")}</Label>
           <Field value={form.minimumAmount} onChangeText={(text) => set({ minimumAmount: text.replace(/[^0-9.]/g, "").slice(0, 6) })} keyboardType="decimal-pad" style={styles.number} />
         </View>
         {!timeIsTarget && (
           <View style={{ gap: 6 }}>
-            <Label>{t("ar", "habitMinimumTime")}</Label>
+            <Label>{t(lang(), "habitMinimumTime")}</Label>
             <View style={styles.chips}>
-              {minimumDurations.map((value) => <Chip key={value} label={t("ar", "minutes", { value })} on={Number(form.minimumDuration) === value} onPress={() => set({ minimumDuration: value })} />)}
+              {minimumDurations.map((value) => <Chip key={value} label={t(lang(), "minutes", { value })} on={Number(form.minimumDuration) === value} onPress={() => set({ minimumDuration: value })} />)}
             </View>
           </View>
         )}
@@ -495,8 +496,8 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
       <Row style={styles.preview}>
         <Sparkles size={17} color={colors.gold} />
         <View style={[styles.flex, { gap: 0 }]}>
-          <Txt size="meta" color={colors.muted}>{t("ar", "habitWillAppearAs")}</Txt>
-          <Txt weight={600}>{`${form.title.trim() || t("ar", "habitPreviewFallback")} · ${form.amount || 0} ${unitLabel(form.unit)}`}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "habitWillAppearAs")}</Txt>
+          <Txt weight={600}>{`${form.title.trim() || t(lang(), "habitPreviewFallback")} · ${form.amount || 0} ${unitLabel(form.unit)}`}</Txt>
         </View>
       </Row>
       {!!error && <Txt color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
@@ -504,7 +505,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { PRAYER_KEYS, dayCell, monthTitle, prayerDay, readCalendar, weekDates, weekStartsOn, writeCalendar } from "@/lib/weekStrip";
 import { CalendarDays } from "./icons";
 import { weekStore } from "./useDay";
 import { colors } from "./theme";
 import { Row, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // The week at a glance (the website's WeekStrip): seven days, the chosen one
 // in a gold capsule, today with a ring, five prayer dots under each day.
@@ -13,7 +14,7 @@ import { Row, Txt } from "./ui";
 // open (they are the days Bakoor plans).
 export default function WeekStrip({ userId, today, tomorrow, selected, onSelect }) {
   const [calendar, setCalendar] = useState(() => readCalendar(weekStore));
-  const week = weekDates(today, weekStartsOn("ar"));
+  const week = weekDates(today, weekStartsOn(lang()));
   const dates = week.includes(tomorrow) ? week : [...week.slice(1), tomorrow];
   const hijri = calendar === "hijri";
   const switchCalendar = () => {
@@ -23,20 +24,20 @@ export default function WeekStrip({ userId, today, tomorrow, selected, onSelect 
   };
 
   return (
-    <View style={styles.strip} accessibilityLabel={t("ar", "weekStripLabel")}>
-      <Pressable onPress={switchCalendar} accessibilityRole="button" accessibilityLabel={t("ar", hijri ? "weekStripToGregorian" : "weekStripToHijri")} style={styles.title}>
+    <View style={styles.strip} accessibilityLabel={t(lang(), "weekStripLabel")}>
+      <Pressable onPress={switchCalendar} accessibilityRole="button" accessibilityLabel={t(lang(), hijri ? "weekStripToGregorian" : "weekStripToHijri")} style={styles.title}>
         <CalendarDays size={20} color={colors.gold} />
-        <Txt weight={700} align="center">{monthTitle(dates, "ar", calendar)}</Txt>
-        <View style={styles.chip}><Txt size="meta" weight={600} align="center" color={colors.indigo}>{t("ar", hijri ? "calendarHijri" : "calendarGregorian")}</Txt></View>
+        <Txt weight={700} align="center">{monthTitle(dates, lang(), calendar)}</Txt>
+        <View style={styles.chip}><Txt size="meta" weight={600} align="center" color={colors.indigo}>{t(lang(), hijri ? "calendarHijri" : "calendarGregorian")}</Txt></View>
       </Pressable>
       <Row style={styles.days}>
         {dates.map((date) => {
-          const { weekday, day } = dayCell(date, "ar", calendar);
+          const { weekday, day } = dayCell(date, lang(), calendar);
           const done = prayerDay(weekStore, userId, date) || [];
           const canOpen = date === today || date === tomorrow;
           const isSelected = date === selected;
           const isToday = date === today;
-          const label = [`${weekday} ${day}`, isToday ? t("ar", "today") : date === tomorrow ? t("ar", "tomorrow") : ""].filter(Boolean).join("، ");
+          const label = [`${weekday} ${day}`, isToday ? t(lang(), "today") : date === tomorrow ? t(lang(), "tomorrow") : ""].filter(Boolean).join(t(lang(), "listComma"));
           return (
             <Pressable
               key={date}
@@ -62,7 +63,7 @@ export default function WeekStrip({ userId, today, tomorrow, selected, onSelect 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   strip: { gap: 0 },
   title: { alignSelf: "center", height: 48, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 12, borderRadius: 24 },
   chip: { backgroundColor: colors.indigoSoft, borderRadius: 12, paddingHorizontal: 8, height: 24, justifyContent: "center" },

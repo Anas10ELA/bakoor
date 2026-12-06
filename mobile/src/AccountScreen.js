@@ -5,7 +5,6 @@ import { prayerMinutes } from "@/lib/dayClock";
 import { PRAYER_LEADS } from "@/lib/reminders";
 import { FAJR_ALARM_LEADS } from "@/lib/fajrAlarm";
 import { eveningSetting } from "@/lib/reminderPlan";
-import { clock12 } from "@/lib/timeWheel";
 import { prayerMethods } from "@/lib/prayerMethods";
 import { prayerRequest } from "@/lib/liveDay";
 import { JUMUAH_LEADS, OFFSET_LIMIT, OFFSET_PRAYERS, hasOffsets, normalizeRules } from "@/lib/prayerRules";
@@ -13,7 +12,8 @@ import { greetingKey, profileName, profileStats } from "@/lib/profile";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { exportFileName, exportRecordCount } from "@/lib/accountExport";
 import { SITE_ORIGIN } from "@/lib/weekRoutine";
-import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, ChevronLeft, Download, Fingerprint, LifeBuoy, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Pencil, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
+import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
+import { ChevronForward } from "./directionIcons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
@@ -25,6 +25,7 @@ import { Avatar, ProfileSheet } from "./Profile";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
+import { lang, setLang, styleSheet, clockText } from "./lang";
 
 // «حسابي» (the website's SettingsView): the person, then the prayer settings
 // the day is built on, each saved to the account (UserPreference) the moment
@@ -49,9 +50,9 @@ export default function AccountScreen({ user, preference, timings = null, today,
       const document = await exportAccount(user);
       const saved = await saveJson(document, exportFileName(new Date(), Boolean(user.demo)));
       if (!saved) return { ok: true, text: "" };
-      return { ok: true, text: t("ar", Platform.OS === "web" ? "exportDone" : "exportSaved", { count: exportRecordCount(document) }) };
+      return { ok: true, text: t(lang(), Platform.OS === "web" ? "exportDone" : "exportSaved", { count: exportRecordCount(document) }) };
     } catch (issue) {
-      return { ok: false, text: t("ar", issue?.code === "OFFLINE" ? "exportOffline" : "exportFailed") };
+      return { ok: false, text: t(lang(), issue?.code === "OFFLINE" ? "exportOffline" : "exportFailed") };
     }
   };
   const exportData = async () => {
@@ -101,25 +102,25 @@ export default function AccountScreen({ user, preference, timings = null, today,
   const togglePrayers = async () => {
     if (prayersOn) {
       changeReminders({ prayers: false });
-      setNote({ text: t("ar", "prayerRemindersDisabled"), section: "reminders" });
+      setNote({ text: t(lang(), "prayerRemindersDisabled"), section: "reminders" });
       return;
     }
-    if (!(await askPermission())) { setNote({ text: t("ar", "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
+    if (!(await askPermission())) { setNote({ text: t(lang(), "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
     changeReminders({ prayers: true });
     feedback("success");
-    setNote({ text: t("ar", "phonePrayerRemindersEnabled"), section: "reminders" });
+    setNote({ text: t(lang(), "phonePrayerRemindersEnabled"), section: "reminders" });
   };
   const toggleEvening = async () => {
     const next = !evening.enabled;
     if (next) await askPermission();
-    save({ evening_planning_enabled: next }, t("ar", next ? "reminderEnabled" : "reminderDisabled"), "reminders");
+    save({ evening_planning_enabled: next }, t(lang(), next ? "reminderEnabled" : "reminderDisabled"), "reminders");
   };
   // «العدّ التنازلي في شريط الإشعارات» (letter J): this phone's setting.
   const [live, setLive] = useState(liveSetting);
   const liveOn = live && permission === "granted";
   const toggleLive = async () => {
     const next = !liveOn;
-    if (next && !(await askPermission())) { setNote({ text: t("ar", "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
+    if (next && !(await askPermission())) { setNote({ text: t(lang(), "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
     saveLiveSetting(next);
     setLive(next);
     onLiveChange();
@@ -135,13 +136,13 @@ export default function AccountScreen({ user, preference, timings = null, today,
   const toggleAlarm = async () => {
     if (alarmOn) {
       changeAlarm({ on: false });
-      setNote({ text: t("ar", "fajrAlarmDisabled"), section: "reminders" });
+      setNote({ text: t(lang(), "fajrAlarmDisabled"), section: "reminders" });
       return;
     }
-    if (!(await askPermission())) { setNote({ text: t("ar", "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
+    if (!(await askPermission())) { setNote({ text: t(lang(), "phonePrayerRemindersDenied"), error: true, section: "reminders" }); return; }
     changeAlarm({ on: true });
     feedback("success");
-    setNote({ text: t("ar", "fajrAlarmEnabled"), section: "reminders" });
+    setNote({ text: t(lang(), "fajrAlarmEnabled"), section: "reminders" });
   };
   const nextAlarm = alarmOn ? nextFajrAlarmText(readInputs()) : null;
   const allowExact = async () => {
@@ -150,11 +151,11 @@ export default function AccountScreen({ user, preference, timings = null, today,
     if (granted) syncReminders({ force: true }).catch(() => {});
   };
   const method = prayerMethods.find(([id]) => id === current.method);
-  const place = [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join("، ") || t("ar", "settingsLocationMissing");
-  const name = user.name || preference?.display_name || "صديق بكور";
+  const place = [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join(t(lang(), "listComma")) || t(lang(), "settingsLocationMissing");
+  const name = user.name || preference?.display_name || t(lang(), "appFriendName");
   // The card (letter O): the chosen name and picture, then today's prayers,
   // the week's habits and the days with Bakoor (the website's profile card).
-  const shownName = profileName({ preference, user, isDemo: Boolean(user.demo), guest: t("ar", "profileGuest") });
+  const shownName = profileName({ preference, user, isDemo: Boolean(user.demo), guest: t(lang(), "profileGuest") });
   const [profileOpen, setProfileOpen] = useState(false);
   const [week, setWeek] = useState(null);
   useEffect(() => {
@@ -165,26 +166,26 @@ export default function AccountScreen({ user, preference, timings = null, today,
   }, [today]);
   const createdDate = user.$createdAt || user.created_date || null;
   const stats = profileStats({ schedule, completedIds, week, createdDate });
-  const greeting = t("ar", greetingKey({ createdDate, seenBefore: true }));
+  const greeting = t(lang(), greetingKey({ createdDate, seenBefore: true }));
   const saveProfile = async (changes) => {
-    const saved = await savePreference(user, preference, preference ? changes : { ...changes, language: "ar" });
+    const saved = await savePreference(user, preference, preference ? changes : { ...changes, language: lang() });
     onSaved(saved);
   };
   const fingerprintHint = preference?.onboarding_complete && preference?.planning_style
-    ? [t("ar", `commitment_${preference.commitment_type || "none"}`), t("ar", `planningStyle_${preference.planning_style}`), `${clock12(timeMinute(preference.day_start_time || "04:00"))} – ${clock12(timeMinute(preference.day_end_time || "23:00"))}`].join(" · ")
-    : t("ar", "fingerprintDescription");
+    ? [t(lang(), `commitment_${preference.commitment_type || "none"}`), t(lang(), `planningStyle_${preference.planning_style}`), `${clockText(timeMinute(preference.day_start_time || "04:00"))} – ${clockText(timeMinute(preference.day_end_time || "23:00"))}`].join(" · ")
+    : t(lang(), "fingerprintDescription");
 
   // One change, saved at once; a new settings record also needs the name.
-  const save = async (changes, done = "حُفظ. يُبنى يومك القادم على هذا.", section = "prayer") => {
+  const save = async (changes, done = t(lang(), "appSaved"), section = "prayer") => {
     setSaving(true);
     setNote(null);
     try {
-      const saved = await savePreference(user, preference, preference ? changes : { ...changes, display_name: name, language: "ar" });
+      const saved = await savePreference(user, preference, preference ? changes : { ...changes, display_name: name, language: lang() });
       setNote({ text: done, section });
       onSaved(saved);
       return true;
     } catch {
-      setNote({ text: "لم يُحفظ التغيير. تحقق من الاتصال وأعد المحاولة.", error: true, section });
+      setNote({ text: t(lang(), "appSaveFailed"), error: true, section });
       return false;
     } finally {
       setSaving(false);
@@ -193,16 +194,16 @@ export default function AccountScreen({ user, preference, timings = null, today,
   const saveRules = (next) => save({ prayer_rules: normalizeRules(next) });
 
   const savePlace = async () => {
-    if (!city.trim() || !country.trim()) { setNote({ text: "اكتب المدينة والدولة.", error: true }); return; }
+    if (!city.trim() || !country.trim()) { setNote({ text: t(lang(), "appPlaceMissing"), error: true }); return; }
     if (await save({ city: city.trim(), country: country.trim(), location_source: "manual" })) setEditingPlace(false);
   };
 
   const offsetsHint = hasOffsets(rules)
-    ? OFFSET_PRAYERS.filter((key) => rules.offsets[key]).map((key) => `${t("ar", `prayer${key}`)} ${rules.offsets[key] > 0 ? "+" : ""}${rules.offsets[key]}`).join(" · ")
-    : t("ar", "offsetsNone");
+    ? OFFSET_PRAYERS.filter((key) => rules.offsets[key]).map((key) => `${t(lang(), `prayer${key}`)} ${rules.offsets[key] > 0 ? "+" : ""}${rules.offsets[key]}`).join(" · ")
+    : t(lang(), "offsetsNone");
   const jumuahHint = rules.jumuah.enabled
-    ? t("ar", rules.jumuah.lead ? "jumuahHintLead" : "jumuahHintAdhan", { lead: rules.jumuah.lead })
-    : t("ar", "jumuahHintOff");
+    ? t(lang(), rules.jumuah.lead ? "jumuahHintLead" : "jumuahHintAdhan", { lead: rules.jumuah.lead })
+    : t(lang(), "jumuahHintOff");
   const latitude = current.latitudeAdjustment === null ? 3 : current.latitudeAdjustment;
 
   return (
@@ -216,165 +217,177 @@ export default function AccountScreen({ user, preference, timings = null, today,
               <Txt weight={700} style={styles.name} numberOfLines={1}>{shownName}</Txt>
               <Row style={{ gap: 4 }}>
                 <MapPin size={14} color={colors.muted} />
-                <Txt size="meta" color={colors.muted} style={styles.flex} numberOfLines={2}>{`${place}${method ? ` · ${method[2]}` : ""}`}</Txt>
+                <Txt size="meta" color={colors.muted} style={styles.flex} numberOfLines={2}>{`${place}${method ? ` · ${method[lang() === "en" ? 1 : 2]}` : ""}`}</Txt>
               </Row>
             </View>
-            <Pressable onPress={() => setProfileOpen(true)} accessibilityRole="button" accessibilityLabel={t("ar", "profileEdit")} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
+            <Pressable onPress={() => setProfileOpen(true)} accessibilityRole="button" accessibilityLabel={t(lang(), "profileEdit")} style={({ pressed }) => [styles.edit, pressed && styles.pressed]}>
               <Pencil size={20} color={colors.ink} />
             </Pressable>
           </Row>
           {(stats.prayersDone !== null || stats.habitRate !== null || stats.days !== null) && (
             <Row style={styles.stats}>
-              {stats.prayersDone !== null && <Stat label={t("ar", "profilePrayersToday")} value={`${stats.prayersDone}/${stats.prayersTotal}`} />}
-              {stats.habitRate !== null && <Stat label={t("ar", "profileHabitsWeek")} value={`${stats.habitRate}%`} />}
-              {stats.days !== null && <Stat label={t("ar", "profileDays")} value={String(stats.days)} />}
+              {stats.prayersDone !== null && <Stat label={t(lang(), "profilePrayersToday")} value={`${stats.prayersDone}/${stats.prayersTotal}`} />}
+              {stats.habitRate !== null && <Stat label={t(lang(), "profileHabitsWeek")} value={`${stats.habitRate}%`} />}
+              {stats.days !== null && <Stat label={t(lang(), "profileDays")} value={String(stats.days)} />}
             </Row>
           )}
         </View>
 
         {(onSleep || onFingerprint) && (
-          <Section Icon={CalendarDays} title={t("ar", "settingsYourDay")}>
+          <Section Icon={CalendarDays} title={t(lang(), "settingsYourDay")}>
             {onFingerprint && (
-              <SettingRow label={t("ar", "navFingerprint")} hint={fingerprintHint} first>
-                <Secondary label={t("ar", preference?.onboarding_complete && preference?.planning_style ? "settingsChange" : "fingerprintTitle")} icon={<Fingerprint size={16} color={colors.ink} />} onPress={onFingerprint} />
+              <SettingRow label={t(lang(), "navFingerprint")} hint={fingerprintHint} first>
+                <Secondary label={t(lang(), preference?.onboarding_complete && preference?.planning_style ? "settingsChange" : "fingerprintTitle")} icon={<Fingerprint size={16} color={colors.ink} />} onPress={onFingerprint} />
               </SettingRow>
             )}
             {onSleep && <SettingRow
-              label={t("ar", "navSleep")}
-              hint={preference?.sleep_start_time && preference?.sleep_wake_time ? t("ar", "settingsSleepSaved", { bed: clock12(timeMinute(preference.sleep_start_time)), wake: clock12(timeMinute(preference.sleep_wake_time)) }) : t("ar", "settingsSleepHint")}
+              label={t(lang(), "navSleep")}
+              hint={preference?.sleep_start_time && preference?.sleep_wake_time ? t(lang(), "settingsSleepSaved", { bed: clockText(timeMinute(preference.sleep_start_time)), wake: clockText(timeMinute(preference.sleep_wake_time)) }) : t(lang(), "settingsSleepHint")}
               first={!onFingerprint}
             >
-              <Secondary label={t("ar", "settingsSleepOpen")} icon={<BedDouble size={16} color={colors.ink} />} onPress={onSleep} />
+              <Secondary label={t(lang(), "settingsSleepOpen")} icon={<BedDouble size={16} color={colors.ink} />} onPress={onSleep} />
             </SettingRow>}
           </Section>
         )}
 
-        <Section Icon={MapPin} title={t("ar", "settingsPrayer")}>
-          <SettingRow label={t("ar", "settingsLocation")} hint={place} first>
+        <Section Icon={MapPin} title={t(lang(), "settingsPrayer")}>
+          <SettingRow label={t(lang(), "settingsLocation")} hint={place} first>
             {editingPlace ? (
               <View style={{ gap: 8 }}>
-                <Field value={city} onChangeText={setCity} placeholder="المدينة (بالإنجليزية، مثل Cairo)" autoCapitalize="words" />
-                <Field value={country} onChangeText={setCountry} placeholder="الدولة (بالإنجليزية، مثل Egypt)" autoCapitalize="words" />
-                <Txt size="meta" color={colors.muted}>تُكتب بالإنجليزية كما في الموقع، لأن خدمة المواقيت تبحث بها.</Txt>
+                <Field value={city} onChangeText={setCity} placeholder={t(lang(), "appCityPlaceholder")} autoCapitalize="words" />
+                <Field value={country} onChangeText={setCountry} placeholder={t(lang(), "appCountryPlaceholder")} autoCapitalize="words" />
+                <Txt size="meta" color={colors.muted}>{t(lang(), "appPlaceEnglishHint")}</Txt>
                 <Row style={{ gap: 8 }}>
-                  <Button label="احفظ" onPress={savePlace} busy={saving} style={styles.flex} />
-                  <Button kind="secondary" label="إلغاء" onPress={() => { setEditingPlace(false); setCity(preference?.city || current.city); setCountry(preference?.country || current.country); }} style={styles.flex} />
+                  <Button label={t(lang(), "profileSave")} onPress={savePlace} busy={saving} style={styles.flex} />
+                  <Button kind="secondary" label={t(lang(), "appCancel")} onPress={() => { setEditingPlace(false); setCity(preference?.city || current.city); setCountry(preference?.country || current.country); }} style={styles.flex} />
                 </Row>
               </View>
             ) : (
-              <Secondary label={t("ar", "settingsEditLocation")} icon={<MapPin size={16} color={colors.ink} />} onPress={() => setEditingPlace(true)} />
+              <Secondary label={t(lang(), "settingsEditLocation")} icon={<MapPin size={16} color={colors.ink} />} onPress={() => setEditingPlace(true)} />
             )}
           </SettingRow>
 
-          <SettingRow label={t("ar", "prayerMethodLabel")} hint={method ? method[2] : t("ar", "prayerMethodRequired")}>
-            <Secondary label={t("ar", "settingsChange")} onPress={() => setSheet("method")} />
+          <SettingRow label={t(lang(), "prayerMethodLabel")} hint={method ? method[lang() === "en" ? 1 : 2] : t(lang(), "prayerMethodRequired")}>
+            <Secondary label={t(lang(), "settingsChange")} onPress={() => setSheet("method")} />
           </SettingRow>
 
-          <SettingRow label={t("ar", "asrSchoolLabel")} hint={t("ar", "asrSchoolHint")}>
-            <Select value={t("ar", `asrSchool_${current.asrSchool === 1 ? 1 : 0}`)} label={t("ar", "asrSchoolLabel")} onPress={() => setSheet("asr")} />
+          <SettingRow label={t(lang(), "asrSchoolLabel")} hint={t(lang(), "asrSchoolHint")}>
+            <Select value={t(lang(), `asrSchool_${current.asrSchool === 1 ? 1 : 0}`)} label={t(lang(), "asrSchoolLabel")} onPress={() => setSheet("asr")} />
           </SettingRow>
 
-          <SettingRow label={t("ar", "latitudeRuleLabel")} hint={t("ar", "latitudeRuleHint")}>
-            <Select value={t("ar", latitude === 3 ? "latitudeRule_default" : `latitudeRule_${latitude}`)} label={t("ar", "latitudeRuleLabel")} onPress={() => setSheet("latitude")} />
+          <SettingRow label={t(lang(), "latitudeRuleLabel")} hint={t(lang(), "latitudeRuleHint")}>
+            <Select value={t(lang(), latitude === 3 ? "latitudeRule_default" : `latitudeRule_${latitude}`)} label={t(lang(), "latitudeRuleLabel")} onPress={() => setSheet("latitude")} />
           </SettingRow>
 
-          <SettingRow label={t("ar", "offsetsLabel")} hint={offsetsHint}>
-            <Secondary label={t("ar", "settingsChange")} onPress={() => setSheet("offsets")} />
+          <SettingRow label={t(lang(), "offsetsLabel")} hint={offsetsHint}>
+            <Secondary label={t(lang(), "settingsChange")} onPress={() => setSheet("offsets")} />
           </SettingRow>
 
-          <SettingRow label={t("ar", "jumuahLabel")} hint={jumuahHint} inline>
-            <Switch checked={rules.jumuah.enabled} label={t("ar", "jumuahLabel")} disabled={saving} onChange={() => saveRules({ ...rules, jumuah: { ...rules.jumuah, enabled: !rules.jumuah.enabled } })} />
+          <SettingRow label={t(lang(), "jumuahLabel")} hint={jumuahHint} inline>
+            <Switch checked={rules.jumuah.enabled} label={t(lang(), "jumuahLabel")} disabled={saving} onChange={() => saveRules({ ...rules, jumuah: { ...rules.jumuah, enabled: !rules.jumuah.enabled } })} />
           </SettingRow>
           {rules.jumuah.enabled && (
-            <SettingRow label={t("ar", "jumuahLeadLabel")}>
-              <Select value={rules.jumuah.lead ? t("ar", "jumuahLeadMinutes", { lead: rules.jumuah.lead }) : t("ar", "jumuahLeadAtAdhan")} label={t("ar", "jumuahLeadLabel")} onPress={() => setSheet("jumuah")} />
+            <SettingRow label={t(lang(), "jumuahLeadLabel")}>
+              <Select value={rules.jumuah.lead ? t(lang(), "jumuahLeadMinutes", { lead: rules.jumuah.lead }) : t(lang(), "jumuahLeadAtAdhan")} label={t(lang(), "jumuahLeadLabel")} onPress={() => setSheet("jumuah")} />
             </SettingRow>
           )}
 
-          <SettingRow label={t("ar", "ramadanLabel")} hint={t("ar", "ramadanHint")}>
-            <Select value={t("ar", rules.ramadan === "off" ? "ramadanOff" : "ramadanAuto")} label={t("ar", "ramadanLabel")} onPress={() => setSheet("ramadan")} />
+          <SettingRow label={t(lang(), "ramadanLabel")} hint={t(lang(), "ramadanHint")}>
+            <Select value={t(lang(), rules.ramadan === "off" ? "ramadanOff" : "ramadanAuto")} label={t(lang(), "ramadanLabel")} onPress={() => setSheet("ramadan")} />
           </SettingRow>
           {note && note.section !== "reminders" && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
         </Section>
 
-        <Section Icon={BellRing} title={t("ar", "settingsReminders")}>
+        <Section Icon={BellRing} title={t(lang(), "settingsReminders")}>
           <SettingRow
-            label={t("ar", "prayerRemindersLabel")}
-            hint={t("ar", permission === "denied" ? "phonePrayerRemindersBlocked" : reminders.prayers && permission === "granted" ? "phonePrayerRemindersOn" : "prayerRemindersOff")}
+            label={t(lang(), "prayerRemindersLabel")}
+            hint={t(lang(), permission === "denied" ? "phonePrayerRemindersBlocked" : reminders.prayers && permission === "granted" ? "phonePrayerRemindersOn" : "prayerRemindersOff")}
             first
             inline
           >
-            <Switch checked={prayersOn} label={t("ar", "prayerRemindersLabel")} onChange={togglePrayers} />
+            <Switch checked={prayersOn} label={t(lang(), "prayerRemindersLabel")} onChange={togglePrayers} />
           </SettingRow>
           {permission === "denied" && (
             <View style={{ paddingBottom: 12 }}>
-              <Secondary label={t("ar", "phoneOpenSettings")} icon={<SlidersHorizontal size={16} color={colors.ink} />} onPress={notify.openSettings} />
+              <Secondary label={t(lang(), "phoneOpenSettings")} icon={<SlidersHorizontal size={16} color={colors.ink} />} onPress={notify.openSettings} />
             </View>
           )}
           {reminders.prayers && permission === "granted" && (
-            <SettingRow label={t("ar", "prayerLeadLabel")} hint={t("ar", "prayerLeadHint")}>
-              <Select value={reminders.lead ? t("ar", "prayerLeadMinutes", { minutes: reminders.lead }) : t("ar", "prayerLeadAtAdhan")} label={t("ar", "prayerLeadLabel")} onPress={() => setSheet("lead")} />
+            <SettingRow label={t(lang(), "prayerLeadLabel")} hint={t(lang(), "prayerLeadHint")}>
+              <Select value={reminders.lead ? t(lang(), "prayerLeadMinutes", { minutes: reminders.lead }) : t(lang(), "prayerLeadAtAdhan")} label={t(lang(), "prayerLeadLabel")} onPress={() => setSheet("lead")} />
             </SettingRow>
           )}
           {alarmSupported && (
-            <SettingRow label={t("ar", "fajrAlarmLabel")} hint={t("ar", "fajrAlarmHint")} inline>
-              <Switch checked={alarmOn} label={t("ar", "fajrAlarmLabel")} onChange={toggleAlarm} />
+            <SettingRow label={t(lang(), "fajrAlarmLabel")} hint={t(lang(), "fajrAlarmHint")} inline>
+              <Switch checked={alarmOn} label={t(lang(), "fajrAlarmLabel")} onChange={toggleAlarm} />
             </SettingRow>
           )}
           {alarmSupported && alarmOn && (
-            <SettingRow label={t("ar", "fajrAlarmLeadLabel")} hint={nextAlarm}>
-              <Select value={alarm.lead ? t("ar", "fajrAlarmBefore", { minutes: alarm.lead }) : t("ar", "fajrAlarmAtAdhan")} label={t("ar", "fajrAlarmLeadLabel")} onPress={() => setSheet("alarmLead")} />
+            <SettingRow label={t(lang(), "fajrAlarmLeadLabel")} hint={nextAlarm}>
+              <Select value={alarm.lead ? t(lang(), "fajrAlarmBefore", { minutes: alarm.lead }) : t(lang(), "fajrAlarmAtAdhan")} label={t(lang(), "fajrAlarmLeadLabel")} onPress={() => setSheet("alarmLead")} />
             </SettingRow>
           )}
           {(prayersOn || alarmOn) && !exact && (
-            <SettingRow label={t("ar", "exactAlarmLabel")} hint={t("ar", "exactAlarmHint")}>
-              <Secondary label={t("ar", "exactAlarmAllow")} icon={<Timer size={16} color={colors.ink} />} onPress={allowExact} />
+            <SettingRow label={t(lang(), "exactAlarmLabel")} hint={t(lang(), "exactAlarmHint")}>
+              <Secondary label={t(lang(), "exactAlarmAllow")} icon={<Timer size={16} color={colors.ink} />} onPress={allowExact} />
             </SettingRow>
           )}
           {liveSupported && (
-            <SettingRow label={t("ar", "liveLabel")} hint={t("ar", "liveHint")} inline>
-              <Switch checked={liveOn} label={t("ar", "liveLabel")} onChange={toggleLive} />
+            <SettingRow label={t(lang(), "liveLabel")} hint={t(lang(), "liveHint")} inline>
+              <Switch checked={liveOn} label={t(lang(), "liveLabel")} onChange={toggleLive} />
             </SettingRow>
           )}
-          <SettingRow label={t("ar", "eveningReminder")} hint={isha !== null ? t("ar", "afterIshaAt", { time: clock12(isha + evening.offset) }) : null} inline>
-            <Switch checked={evening.enabled} label={t("ar", "eveningReminder")} disabled={saving} onChange={toggleEvening} />
+          <SettingRow label={t(lang(), "eveningReminder")} hint={isha !== null ? t(lang(), "afterIshaAt", { time: clockText(isha + evening.offset) }) : null} inline>
+            <Switch checked={evening.enabled} label={t(lang(), "eveningReminder")} disabled={saving} onChange={toggleEvening} />
           </SettingRow>
-          <SettingRow label={t("ar", "feedbackHaptics")} hint={t("ar", "feedbackHapticsHint")} inline>
-            <Switch checked={haptics} label={t("ar", "feedbackHaptics")} onChange={toggleHaptics} />
+          <SettingRow label={t(lang(), "feedbackHaptics")} hint={t(lang(), "feedbackHapticsHint")} inline>
+            <Switch checked={haptics} label={t(lang(), "feedbackHaptics")} onChange={toggleHaptics} />
           </SettingRow>
           {note?.section === "reminders" && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
           <Row style={styles.scope}>
             <MoonStar size={15} color={colors.muted} />
-            <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "phoneRemindersScope")}</Txt>
+            <Txt size="meta" color={colors.muted} style={styles.flex}>{t(lang(), "phoneRemindersScope")}</Txt>
           </Row>
         </Section>
 
-        <Section Icon={ShieldCheck} title={t("ar", "exportTitle")}>
+        {/* Letter S: the whole app in Arabic or English, kept on this phone (as the website keeps it in the browser). */}
+        <Section Icon={Palette} title={t(lang(), "settingsAppearance")}>
+          <SettingRow label={t(lang(), "settingsLanguage")} first>
+            <Segment
+              label={t(lang(), "settingsLanguage")}
+              options={[["ar", t(lang(), "languageArabic")], ["en", t(lang(), "languageEnglish")]]}
+              value={lang()}
+              onPick={setLang}
+            />
+          </SettingRow>
+        </Section>
+
+        <Section Icon={ShieldCheck} title={t(lang(), "exportTitle")}>
           <View style={styles.row}>
-            <Txt color={colors.muted} style={styles.rowHint}>{t("ar", "exportDescription")}</Txt>
-            <Secondary label={t("ar", exporting ? "exportWorking" : "exportButton")} icon={<Download size={16} color={colors.ink} />} onPress={exportData} />
+            <Txt color={colors.muted} style={styles.rowHint}>{t(lang(), "exportDescription")}</Txt>
+            <Secondary label={t(lang(), exporting ? "exportWorking" : "exportButton")} icon={<Download size={16} color={colors.ink} />} onPress={exportData} />
             {exportResult ? <Txt size="meta" color={exportResult.ok ? colors.muted : colors.coral} accessibilityLiveRegion="polite">{exportResult.text}</Txt> : null}
           </View>
         </Section>
 
-        <Section Icon={LifeBuoy} title={t("ar", "settingsSupport")}>
-          <LinkRow Icon={MessageSquareText} title={t("ar", "noteOpen")} hint={t("ar", "noteOpenHint")} onPress={() => setSupport("note")} first />
-          <LinkRow Icon={ShieldCheck} title={t("ar", "privacyOpen")} hint={t("ar", "privacyOpenHint")} onPress={() => Linking.openURL(`${SITE_ORIGIN}/privacy.html`)} />
+        <Section Icon={LifeBuoy} title={t(lang(), "settingsSupport")}>
+          <LinkRow Icon={MessageSquareText} title={t(lang(), "noteOpen")} hint={t(lang(), "noteOpenHint")} onPress={() => setSupport("note")} first />
+          <LinkRow Icon={ShieldCheck} title={t(lang(), "privacyOpen")} hint={t(lang(), "privacyOpenHint")} onPress={() => Linking.openURL(`${SITE_ORIGIN}/privacy.html`)} />
         </Section>
 
-        <Section Icon={UserRound} title={t("ar", "settingsAccount")}>
+        <Section Icon={UserRound} title={t(lang(), "settingsAccount")}>
           {user.demo ? (
             // The demo (letter Q): nothing leaves this phone; leaving keeps it for the account made next.
-            <SettingRow label={t("ar", "demoAccountLabel")} hint={t("ar", "demoBanner")} first>
-              <Secondary label={t("ar", "createAccount")} icon={<UserRound size={16} color={colors.ink} />} onPress={onSignOut} />
+            <SettingRow label={t(lang(), "demoAccountLabel")} hint={t(lang(), "demoBanner")} first>
+              <Secondary label={t(lang(), "createAccount")} icon={<UserRound size={16} color={colors.ink} />} onPress={onSignOut} />
             </SettingRow>
           ) : (
             <>
-              <SettingRow label={t("ar", "settingsSignedInAs")} hint={user.email} first>
-                <Secondary label={t("ar", "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
+              <SettingRow label={t(lang(), "settingsSignedInAs")} hint={user.email} first>
+                <Secondary label={t(lang(), "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
               </SettingRow>
               {/* Google Play asks for a way to ask for deletion inside the app. */}
-              <LinkRow Icon={Trash2} title={t("ar", "deleteOpen")} hint={t("ar", "deleteOpenHint")} onPress={() => setSupport("delete")} tone={colors.coral} />
+              <LinkRow Icon={Trash2} title={t(lang(), "deleteOpen")} hint={t(lang(), "deleteOpenHint")} onPress={() => setSupport("delete")} tone={colors.coral} />
             </>
           )}
         </Section>
@@ -382,20 +395,20 @@ export default function AccountScreen({ user, preference, timings = null, today,
 
       {sheet === "method" && (
         <ChoiceSheet
-          title={t("ar", "prayerMethodLabel")}
-          options={prayerMethods.map(([id, , arabic]) => [id, arabic])}
+          title={t(lang(), "prayerMethodLabel")}
+          options={prayerMethods.map(([id, english, arabic]) => [id, lang() === "en" ? english : arabic])}
           value={current.method}
           onPick={(id) => save({ calculation_method: id })}
           onClose={() => setSheet(null)}
         />
       )}
       {sheet === "asr" && (
-        <ChoiceSheet title={t("ar", "asrSchoolLabel")} options={[[0, t("ar", "asrSchool_0")], [1, t("ar", "asrSchool_1")]]} value={current.asrSchool === 1 ? 1 : 0} onPick={(school) => save({ asr_school: school })} onClose={() => setSheet(null)} />
+        <ChoiceSheet title={t(lang(), "asrSchoolLabel")} options={[[0, t(lang(), "asrSchool_0")], [1, t(lang(), "asrSchool_1")]]} value={current.asrSchool === 1 ? 1 : 0} onPick={(school) => save({ asr_school: school })} onClose={() => setSheet(null)} />
       )}
       {sheet === "latitude" && (
         <ChoiceSheet
-          title={t("ar", "latitudeRuleLabel")}
-          options={[[3, t("ar", "latitudeRule_default")], ...[1, 2, 0].map((rule) => [rule, t("ar", `latitudeRule_${rule}`)])]}
+          title={t(lang(), "latitudeRuleLabel")}
+          options={[[3, t(lang(), "latitudeRule_default")], ...[1, 2, 0].map((rule) => [rule, t(lang(), `latitudeRule_${rule}`)])]}
           value={latitude}
           onPick={(rule) => save({ latitude_adjustment_method: rule })}
           onClose={() => setSheet(null)}
@@ -403,20 +416,20 @@ export default function AccountScreen({ user, preference, timings = null, today,
       )}
       {sheet === "jumuah" && (
         <ChoiceSheet
-          title={t("ar", "jumuahLeadLabel")}
-          options={JUMUAH_LEADS.map((lead) => [lead, lead ? t("ar", "jumuahLeadMinutes", { lead }) : t("ar", "jumuahLeadAtAdhan")])}
+          title={t(lang(), "jumuahLeadLabel")}
+          options={JUMUAH_LEADS.map((lead) => [lead, lead ? t(lang(), "jumuahLeadMinutes", { lead }) : t(lang(), "jumuahLeadAtAdhan")])}
           value={rules.jumuah.lead}
           onPick={(lead) => saveRules({ ...rules, jumuah: { ...rules.jumuah, lead } })}
           onClose={() => setSheet(null)}
         />
       )}
       {sheet === "ramadan" && (
-        <ChoiceSheet title={t("ar", "ramadanLabel")} options={[["auto", t("ar", "ramadanAuto")], ["off", t("ar", "ramadanOff")]]} value={rules.ramadan} onPick={(ramadan) => saveRules({ ...rules, ramadan })} onClose={() => setSheet(null)} />
+        <ChoiceSheet title={t(lang(), "ramadanLabel")} options={[["auto", t(lang(), "ramadanAuto")], ["off", t(lang(), "ramadanOff")]]} value={rules.ramadan} onPick={(ramadan) => saveRules({ ...rules, ramadan })} onClose={() => setSheet(null)} />
       )}
       {sheet === "lead" && (
         <ChoiceSheet
-          title={t("ar", "prayerLeadLabel")}
-          options={PRAYER_LEADS.map((minutes) => [minutes, minutes ? t("ar", "prayerLeadMinutes", { minutes }) : t("ar", "prayerLeadAtAdhan")])}
+          title={t(lang(), "prayerLeadLabel")}
+          options={PRAYER_LEADS.map((minutes) => [minutes, minutes ? t(lang(), "prayerLeadMinutes", { minutes }) : t(lang(), "prayerLeadAtAdhan")])}
           value={reminders.lead}
           onPick={(lead) => changeReminders({ lead })}
           onClose={() => setSheet(null)}
@@ -424,8 +437,8 @@ export default function AccountScreen({ user, preference, timings = null, today,
       )}
       {sheet === "alarmLead" && (
         <ChoiceSheet
-          title={t("ar", "fajrAlarmLeadLabel")}
-          options={FAJR_ALARM_LEADS.map((minutes) => [minutes, minutes ? t("ar", "fajrAlarmBefore", { minutes }) : t("ar", "fajrAlarmAtAdhan")])}
+          title={t(lang(), "fajrAlarmLeadLabel")}
+          options={FAJR_ALARM_LEADS.map((minutes) => [minutes, minutes ? t(lang(), "fajrAlarmBefore", { minutes }) : t(lang(), "fajrAlarmAtAdhan")])}
           value={alarm.lead}
           onPick={(lead) => changeAlarm({ lead })}
           onClose={() => setSheet(null)}
@@ -433,7 +446,7 @@ export default function AccountScreen({ user, preference, timings = null, today,
       )}
       {support === "note" && <FeedbackSheet isDemo={Boolean(user.demo)} onSend={(record) => sendFeedback(user, record)} onCreateAccount={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
       {support === "delete" && <DeleteAccountSheet onSend={(record) => sendFeedback(user, record)} onExport={async () => (await runExport()).text} onSignOut={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
-      {profileOpen && <ProfileSheet name={shownName === t("ar", "profileGuest") ? "" : shownName} avatarKey={preference?.avatar_key} onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
+      {profileOpen && <ProfileSheet name={shownName === t(lang(), "profileGuest") ? "" : shownName} avatarKey={preference?.avatar_key} onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
       {sheet === "offsets" && <OffsetsSheet offsets={rules.offsets} onSave={(offsets) => saveRules({ ...rules, offsets })} onClose={() => setSheet(null)} />}
     </View>
   );
@@ -480,13 +493,13 @@ function SettingRow({ label, hint, children, first = false, inline = false }) {
 // its line, and a chevron toward the reading direction.
 function LinkRow({ Icon, title, hint, onPress, first = false, tone = colors.ink }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}، ${hint}`} style={({ pressed }) => [styles.link, !first && styles.rowLine, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}${t(lang(), "listComma")}${hint}`} style={({ pressed }) => [styles.link, !first && styles.rowLine, pressed && styles.pressed]}>
       <Icon size={18} color={colors.ink} />
       <View style={[styles.flex, { gap: 2 }]}>
         <Txt weight={700} color={tone} style={styles.rowLabel}>{title}</Txt>
         <Txt color={colors.muted} style={styles.rowHint}>{hint}</Txt>
       </View>
-      <ChevronLeft size={18} color={colors.muted} />
+      <ChevronForward size={18} color={colors.muted} />
     </Pressable>
   );
 }
@@ -497,6 +510,23 @@ function Secondary({ label, icon = null, onPress }) {
       {icon}
       <Txt style={styles.controlText}>{label}</Txt>
     </Pressable>
+  );
+}
+
+// The website's settings-segment: two or three side-by-side choices.
+function Segment({ label, options, value, onPick }) {
+  return (
+    <View style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map(([key, text]) => {
+        const on = key === value;
+        return (
+          <Pressable key={key} onPress={() => onPick(key)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={({ pressed }) => [styles.segmentItem, on && styles.segmentOn, pressed && styles.pressed]}>
+            <Languages size={15} color={on ? colors.indigo : colors.muted} />
+            <Txt weight={on ? 700 : 600} color={on ? colors.indigo : colors.ink} style={styles.controlText}>{text}</Txt>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -542,25 +572,25 @@ function OffsetsSheet({ offsets, onSave, onClose }) {
   const [draft, setDraft] = useState(() => ({ ...offsets }));
   const step = (key, by) => setDraft((value) => ({ ...value, [key]: Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, (value[key] || 0) + by)) }));
   return (
-    <Sheet title={t("ar", "offsetsTitle")} lead={t("ar", "offsetsLead")} onClose={onClose}>
+    <Sheet title={t(lang(), "offsetsTitle")} lead={t(lang(), "offsetsLead")} onClose={onClose}>
       {OFFSET_PRAYERS.map((key) => {
         const value = draft[key] || 0;
-        const prayer = t("ar", `prayer${key}`);
+        const prayer = t(lang(), `prayer${key}`);
         return (
           <Row key={key} style={styles.offsetRow}>
             <Txt weight={700} style={styles.flex}>{prayer}</Txt>
             <View style={styles.offsetStepper} accessibilityLabel={prayer}>
-              <StepButton icon={<Minus size={18} color={colors.ink} />} label={t("ar", "offsetEarlier", { prayer })} disabled={value <= -OFFSET_LIMIT} onPress={() => step(key, -1)} />
+              <StepButton icon={<Minus size={18} color={colors.ink} />} label={t(lang(), "offsetEarlier", { prayer })} disabled={value <= -OFFSET_LIMIT} onPress={() => step(key, -1)} />
               <Txt align="center" style={styles.offsetValue} accessibilityLiveRegion="polite">
-                <Num weight={700}>{value > 0 ? `+${value}` : String(value)}</Num>{` ${t("ar", "offsetUnit")}`}
+                <Num weight={700}>{value > 0 ? `+${value}` : String(value)}</Num>{` ${t(lang(), "offsetUnit")}`}
               </Txt>
-              <StepButton icon={<Plus size={18} color={colors.ink} />} label={t("ar", "offsetLater", { prayer })} disabled={value >= OFFSET_LIMIT} onPress={() => step(key, 1)} />
+              <StepButton icon={<Plus size={18} color={colors.ink} />} label={t(lang(), "offsetLater", { prayer })} disabled={value >= OFFSET_LIMIT} onPress={() => step(key, 1)} />
             </View>
           </Row>
         );
       })}
-      <Button kind="text" label={t("ar", "offsetsReset")} icon={<RotateCcw size={15} color={colors.indigo} />} onPress={() => setDraft(Object.fromEntries(OFFSET_PRAYERS.map((key) => [key, 0])))} />
-      <Button label={t("ar", "noteDone")} icon={<Check size={18} color={colors.dawnInk} />} onPress={() => { onSave(draft); onClose(); }} />
+      <Button kind="text" label={t(lang(), "offsetsReset")} icon={<RotateCcw size={15} color={colors.indigo} />} onPress={() => setDraft(Object.fromEntries(OFFSET_PRAYERS.map((key) => [key, 0])))} />
+      <Button label={t(lang(), "noteDone")} icon={<Check size={18} color={colors.dawnInk} />} onPress={() => { onSave(draft); onClose(); }} />
     </Sheet>
   );
 }
@@ -573,7 +603,7 @@ function StepButton({ icon, label, disabled, onPress }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, ...shadow },
@@ -593,6 +623,9 @@ const styles = StyleSheet.create({
   secondary: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
   select: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 12 },
   pressed: { opacity: 0.7 },
+  segment: { flexDirection: "row-reverse", gap: 4, padding: 4, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
+  segmentItem: { flex: 1, minHeight: 48, borderRadius: 10, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
+  segmentOn: { backgroundColor: colors.surface, ...shadow },
   link: { minHeight: 64, paddingVertical: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12 },
   switch: { width: 50, height: 30, borderRadius: 15, backgroundColor: colors.hairline, padding: 3, alignItems: "flex-end", justifyContent: "center" },
   switchOn: { backgroundColor: colors.indigo, alignItems: "flex-start" },

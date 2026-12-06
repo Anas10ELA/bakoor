@@ -6,6 +6,7 @@ import { copyDayChanges, habitDaysList, weekDay, weekOrder } from "@/lib/weekRou
 import { Copy, Plus, Share2 } from "./icons";
 import { colors, radius } from "./theme";
 import { Button, Row, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // «أسبوعي» (the website's WeeklyRoutine): the week day by day. Each day shows
 // the habits that repeat on it, by prayer; a day can get its own habit, be
@@ -32,12 +33,12 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
     try {
       const changes = copyDayChanges(habits, day, targets);
       await onSaveChanges(changes);
-      const list = ORDER.filter((value) => targets.includes(value)).map((value) => names[value]).join("، ");
-      setNotice({ text: changes.length ? t("ar", "weekCopied", { day: names[day], targets: list }) : t("ar", "weekCopyNothing") });
+      const list = ORDER.filter((value) => targets.includes(value)).map((value) => names[value]).join(t(lang(), "listComma"));
+      setNotice({ text: changes.length ? t(lang(), "weekCopied", { day: names[day], targets: list }) : t(lang(), "weekCopyNothing") });
       setCopyOpen(false);
       setTargets([]);
     } catch {
-      setNotice({ text: t("ar", "weekCopyError"), error: true });
+      setNotice({ text: t(lang(), "weekCopyError"), error: true });
     } finally {
       setBusy(false);
     }
@@ -45,7 +46,7 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
 
   return (
     <View style={{ gap: 14 }}>
-      <Row style={styles.track} accessibilityRole="tablist" accessibilityLabel={t("ar", "habitsViewWeek")}>
+      <Row style={styles.track} accessibilityRole="tablist" accessibilityLabel={t(lang(), "habitsViewWeek")}>
         {ORDER.map((value) => {
           const count = weekDay(habits, value).habits.length;
           const on = value === day;
@@ -55,10 +56,10 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
               onPress={() => choose(value)}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${names[value]}، ${count ? habitCount(count, "ar") : t("ar", "weekNoHabits")}`}
+              accessibilityLabel={`${names[value]}${t(lang(), "listComma")}${count ? habitCount(count, lang()) : t(lang(), "weekNoHabits")}`}
               style={[styles.day, on && styles.dayOn, !on && !count && { opacity: 0.6 }]}
             >
-              <Txt weight={on ? 700 : 600} align="center" color={on ? colors.dawnInk : count ? colors.ink : colors.muted}>{t("ar", `weekday_${value}`)}</Txt>
+              <Txt weight={on ? 700 : 600} align="center" color={on ? colors.dawnInk : count ? colors.ink : colors.muted}>{t(lang(), `weekday_${value}`)}</Txt>
               {value === todayDay && <View style={[styles.today, on && { backgroundColor: colors.dawnInk }]} />}
             </Pressable>
           );
@@ -66,21 +67,21 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
       </Row>
 
       <View style={{ gap: 2 }}>
-        <Txt size="primary" weight={700} accessibilityRole="header">{t("ar", "weekRoutineTitle", { day: names[day] })}</Txt>
-        <Txt size="meta" color={colors.muted}>{shown.habits.length ? t("ar", "weekRoutineCount", { items: habitCount(shown.habits.length, "ar"), minutes: shown.minutes }) : t("ar", "weekRoutineEmpty", { day: names[day] })}</Txt>
+        <Txt size="primary" weight={700} accessibilityRole="header">{t(lang(), "weekRoutineTitle", { day: names[day] })}</Txt>
+        <Txt size="meta" color={colors.muted}>{shown.habits.length ? t(lang(), "weekRoutineCount", { items: habitCount(shown.habits.length, lang()), minutes: shown.minutes }) : t(lang(), "weekRoutineEmpty", { day: names[day] })}</Txt>
       </View>
 
       {shown.groups.length > 0 && (
         <View style={styles.card}>
           {shown.groups.map((group, groupIndex) => (
             <View key={group.anchor} style={[{ gap: 4 }, groupIndex > 0 && styles.groupLine]}>
-              <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", `habitAnchor_${group.anchor}`)}</Txt>
+              <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), `habitAnchor_${group.anchor}`)}</Txt>
               {group.habits.map((habit) => {
                 const days = habitDaysList(habit, ORDER);
                 return (
                   <View key={habit.id} style={styles.habit}>
-                    <Txt weight={600}>{localizeTitle(habit.title, "ar")}</Txt>
-                    <Txt size="meta" color={colors.muted}>{`${t("ar", "zaidMinutes", { value: habit.duration_minutes || 0 })} · ${days ? days.map((value) => names[value]).join("، ") : t("ar", "weekEveryDay")}`}</Txt>
+                    <Txt weight={600}>{localizeTitle(habit.title, lang())}</Txt>
+                    <Txt size="meta" color={colors.muted}>{`${t(lang(), "zaidMinutes", { value: habit.duration_minutes || 0 })} · ${days ? days.map((value) => names[value]).join(t(lang(), "listComma")) : t(lang(), "weekEveryDay")}`}</Txt>
                   </View>
                 );
               })}
@@ -90,13 +91,13 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
       )}
 
       <View style={{ gap: 8 }}>
-        <Button kind="secondary" label={t("ar", "weekAddForDay", { day: names[day] })} onPress={() => onAddForDay(day)} icon={<Plus size={17} color={colors.indigo} />} />
-        <Button kind="secondary" label={t("ar", "weekCopy")} onPress={() => { setCopyOpen((open) => !open); setNotice(null); }} disabled={!shown.habits.length} icon={<Copy size={17} color={colors.indigo} />} />
+        <Button kind="secondary" label={t(lang(), "weekAddForDay", { day: names[day] })} onPress={() => onAddForDay(day)} icon={<Plus size={17} color={colors.indigo} />} />
+        <Button kind="secondary" label={t(lang(), "weekCopy")} onPress={() => { setCopyOpen((open) => !open); setNotice(null); }} disabled={!shown.habits.length} icon={<Copy size={17} color={colors.indigo} />} />
       </View>
       {copyOpen && (
         <View style={styles.copy}>
-          <Txt size="meta" color={colors.muted}>{t("ar", "weekCopyHint", { day: names[day] })}</Txt>
-          <View style={styles.chips} accessibilityLabel={t("ar", "weekCopy")}>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "weekCopyHint", { day: names[day] })}</Txt>
+          <View style={styles.chips} accessibilityLabel={t(lang(), "weekCopy")}>
             {ORDER.filter((value) => value !== day).map((value) => {
               const on = targets.includes(value);
               return (
@@ -106,22 +107,22 @@ export default function WeekRoutine({ habits, today, onAddForDay, onSaveChanges,
               );
             })}
           </View>
-          <Button label={t("ar", "weekCopyAction", { count: targets.length })} onPress={copy} busy={busy} disabled={!targets.length} icon={<Copy size={17} color={colors.dawnInk} />} />
+          <Button label={t(lang(), "weekCopyAction", { count: targets.length })} onPress={copy} busy={busy} disabled={!targets.length} icon={<Copy size={17} color={colors.dawnInk} />} />
         </View>
       )}
       {notice && <Txt size="meta" color={notice.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{notice.text}</Txt>}
 
       {anyActive && (
         <View>
-          <Button kind="text" label={t("ar", "weekShareDay", { day: names[day] })} onPress={() => onShare(day)} disabled={!shown.habits.length} icon={<Share2 size={16} color={colors.indigo} />} />
-          <Button kind="text" label={t("ar", "weekShareWeek")} onPress={() => onShare(null)} icon={<Share2 size={16} color={colors.indigo} />} />
+          <Button kind="text" label={t(lang(), "weekShareDay", { day: names[day] })} onPress={() => onShare(day)} disabled={!shown.habits.length} icon={<Share2 size={16} color={colors.indigo} />} />
+          <Button kind="text" label={t(lang(), "weekShareWeek")} onPress={() => onShare(null)} icon={<Share2 size={16} color={colors.indigo} />} />
         </View>
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   // The website's day track (src/spacing.css .week-routine-days): the chosen
   // day a gold pill, today a short gold line, an empty day dimmed.

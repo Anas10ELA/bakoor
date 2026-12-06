@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { t } from "@/lib/i18n";
-import { formatTime, from12, minuteOptions, pad, parseTime, snapIndex, to12 } from "@/lib/timeWheel";
+import {formatTime, from12, minuteOptions, pad, parseTime, snapIndex, to12} from "@/lib/timeWheel";
 import { Check, Clock3, Keyboard } from "./icons";
 import Sheet from "./Sheet";
 import { colors, radius } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // The website's TimeField (DESIGN.md, Time fields): never the system clock
 // dialog. The field shows «10:30 م»; a tap opens a sheet with hour and
@@ -100,44 +101,44 @@ export function TimeWheelSheet({ value, title, step = 5, onDone, onClose }) {
     if (CLOCK.test(clean)) { const next = parseTime(clean); setHours(next.hours); setMinutes(next.minutes); }
   };
   const shown = `${hour12}:${pad(minutes)}`;
-  const period = t("ar", pm ? "timePickerPm" : "timePickerAm");
+  const period = t(lang(), pm ? "timePickerPm" : "timePickerAm");
   return (
-    <Sheet title={title || t("ar", "timePickerTitle")} onClose={onClose}>
+    <Sheet title={title || t(lang(), "timePickerTitle")} onClose={onClose}>
       {typing ? (
         <View style={{ gap: 6 }}>
-          <Txt weight={600} style={styles.small14}>{t("ar", "timePickerType")}</Txt>
+          <Txt weight={600} style={styles.small14}>{t(lang(), "timePickerType")}</Txt>
           <Field
             value={typed}
             onChangeText={type}
             keyboardType="numbers-and-punctuation"
             maxLength={5}
             autoFocus
-            accessibilityLabel={t("ar", "timePickerType")}
+            accessibilityLabel={t(lang(), "timePickerType")}
             style={[styles.typed, !CLOCK.test(typed) && { borderColor: colors.coral }]}
           />
         </View>
       ) : (
         <View style={styles.wheels}>
           <View style={styles.band} pointerEvents="none" />
-          <Wheel values={[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]} value={hour12} onChange={setHour12} label={t("ar", "timePickerHours")} format={(item) => String(item)} />
+          <Wheel values={[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]} value={hour12} onChange={setHour12} label={t(lang(), "timePickerHours")} format={(item) => String(item)} />
           <Txt weight={700} color={colors.gold} style={styles.colon} importantForAccessibility="no">:</Txt>
-          <Wheel values={minuteOptions(step, minutes)} value={minutes} onChange={setMinutes} label={t("ar", "timePickerMinutes")} />
+          <Wheel values={minuteOptions(step, minutes)} value={minutes} onChange={setMinutes} label={t(lang(), "timePickerMinutes")} />
         </View>
       )}
-      <Row style={styles.meridiem} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "timePickerPeriod")}>
+      <Row style={styles.meridiem} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "timePickerPeriod")}>
         {[false, true].map((option) => {
           const on = pm === option;
           return (
             <Pressable key={String(option)} onPress={() => setPm(option)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.meridiemItem, on && styles.meridiemOn]}>
-              <Txt weight={600} color={on ? colors.ink : colors.muted}>{t("ar", option ? "timePickerPm" : "timePickerAm")}</Txt>
+              <Txt weight={600} color={on ? colors.ink : colors.muted}>{t(lang(), option ? "timePickerPm" : "timePickerAm")}</Txt>
             </Pressable>
           );
         })}
       </Row>
-      <Button label={`${t("ar", "timePickerDone")} ${shown} ${period}`} onPress={() => onDone(formatTime(hours, minutes))} icon={<Check size={20} color={colors.dawnInk} />} />
+      <Button label={`${t(lang(), "timePickerDone")} ${shown} ${period}`} onPress={() => onDone(formatTime(hours, minutes))} icon={<Check size={20} color={colors.dawnInk} />} />
       <Pressable onPress={() => { setTyped(formatTime(hours, minutes)); setTyping((on) => !on); }} accessibilityRole="button" style={styles.toggle}>
         {typing ? <Clock3 size={16} color={colors.green} /> : <Keyboard size={16} color={colors.green} />}
-        <Txt weight={600} color={colors.green}>{t("ar", typing ? "timePickerWheels" : "timePickerType")}</Txt>
+        <Txt weight={600} color={colors.green}>{t(lang(), typing ? "timePickerWheels" : "timePickerType")}</Txt>
       </Pressable>
     </Sheet>
   );
@@ -149,7 +150,7 @@ export default function TimeField({ value, onChange, label, title = "", step = 5
   const hasValue = /^\d{1,2}:\d{2}/.test(String(value || ""));
   const { hours, minutes } = parseTime(value);
   const { hour12, pm } = to12(hours);
-  const period = t("ar", pm ? "timePickerPm" : "timePickerAm");
+  const period = t(lang(), pm ? "timePickerPm" : "timePickerAm");
   return (
     <>
       <Pressable
@@ -169,7 +170,7 @@ export default function TimeField({ value, onChange, label, title = "", step = 5
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   small14: { fontSize: 14, lineHeight: 22 },
   field: { flexDirection: "row-reverse", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   wheels: { flexDirection: "row", alignItems: "center", height: HEIGHT, paddingHorizontal: 24, overflow: "hidden" },

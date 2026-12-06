@@ -5,7 +5,7 @@
 // their boundaries by itself, so this list is all it needs. No browser APIs.
 import { t } from "./i18n.js";
 import { dateAtMinute } from "./reminders.js";
-import { clock12 } from "./timeWheel.js";
+import { clockIn } from "./timeWheel.js";
 
 export const LIVE_SETTING_KEY = "bakoor-live-countdown";
 const MIN_GAP_MS = 60 * 1000;
@@ -46,7 +46,7 @@ export function liveSegments({ schedule = [], completedIds = new Set(), planDate
         id: `gap-${item.block.id}`,
         kind: "gap",
         title: t(language, "liveGapTitle"),
-        text: t(language, "liveNextAt", { title: item.block.title, time: clock12(item.block.start) }),
+        text: t(language, "liveNextAt", { title: item.block.title, time: clockIn(item.block.start, language) }),
         start: previousEnd,
         end: item.start,
       });
@@ -56,8 +56,8 @@ export function liveSegments({ schedule = [], completedIds = new Set(), planDate
       kind: item.block.kind || "task",
       title: item.block.title,
       text: next
-        ? t(language, "liveUntilNext", { time: clock12(item.block.end), title: next.block.title })
-        : t(language, "liveUntil", { time: clock12(item.block.end) }),
+        ? t(language, "liveUntilNext", { time: clockIn(item.block.end, language), title: next.block.title })
+        : t(language, "liveUntil", { time: clockIn(item.block.end, language) }),
       start: Math.max(item.start, nowMs),
       end: item.end,
     });

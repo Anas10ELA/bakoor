@@ -3,9 +3,9 @@ import { getLocalDate, getTomorrowDate } from "@/lib/dayPath";
 import { fajrAlarmLabels, fajrAlarms, readFajrAlarm, writeFajrAlarm } from "@/lib/fajrAlarm";
 import { reminderDates } from "@/lib/reminderPlan";
 import { t } from "@/lib/i18n";
-import { clock12 } from "@/lib/timeWheel";
 import * as BakoorAlarm from "../modules/bakoor-alarm";
 import { storage, todayTimes } from "./prayerTimes";
+import { lang, clockText } from "./lang";
 
 // The Fajr alarm (letter L) through the local native module
 // (modules/bakoor-alarm, Android). The web preview keeps the alarms that
@@ -27,7 +27,7 @@ function upcoming(inputs) {
   const setting = fajrAlarmSetting();
   if (!setting.on || !inputs?.request) return [];
   const days = reminderDates(getLocalDate()).map((date) => ({ date, ...(todayTimes(inputs.request, date) || {}) }));
-  return fajrAlarms({ days, rules: inputs.rules, lead: setting.lead, now: Date.now() });
+  return fajrAlarms({ days, rules: inputs.rules, lead: setting.lead, now: Date.now(), language: lang() });
 }
 
 let set = null;
@@ -39,7 +39,7 @@ export function syncFajrAlarm(inputs, allowed) {
   set = key;
   if (web) { globalThis.__bakoorAlarm = alarms; return alarms[0]?.at || 0; }
   try {
-    if (alarms.length) return BakoorAlarm.setAlarms(alarms, fajrAlarmLabels());
+    if (alarms.length) return BakoorAlarm.setAlarms(alarms, fajrAlarmLabels(lang()));
     BakoorAlarm.clear();
   } catch { /* the adhan reminder still comes */ }
   return 0;
@@ -55,6 +55,6 @@ export function stopFajrAlarm() {
 export function nextFajrAlarmText(inputs) {
   const next = upcoming(inputs)[0];
   if (!next) return null;
-  const day = next.date === getLocalDate() ? t("ar", "fajrAlarmToday") : next.date === getTomorrowDate() ? t("ar", "fajrAlarmTomorrow") : next.date;
-  return t("ar", "fajrAlarmNext", { day, time: clock12(next.minute) });
+  const day = next.date === getLocalDate() ? t(lang(), "fajrAlarmToday") : next.date === getTomorrowDate() ? t(lang(), "fajrAlarmTomorrow") : next.date;
+  return t(lang(), "fajrAlarmNext", { day, time: clockText(next.minute) });
 }

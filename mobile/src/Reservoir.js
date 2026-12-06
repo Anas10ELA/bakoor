@@ -1,6 +1,7 @@
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { taskLook } from "./day/Timeline";
 import { colors } from "./theme";
+import { styleSheet } from "./lang";
 
 // The time reservoir: a tall track that drains as the block runs, the
 // block's icon under it (shared with focus mode).
@@ -17,7 +18,7 @@ export default function Reservoir({ block, fraction, moving, done = false, label
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   reservoir: { width: 28, minHeight: 280 },
   reservoirTrack: { position: "absolute", top: 0, bottom: 40, left: 2, width: 24, borderRadius: 3, backgroundColor: "#e4e8ed", overflow: "visible" },
   reservoirFill: { position: "absolute", bottom: 0, left: 0, right: 0, borderRadius: 3 },

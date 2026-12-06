@@ -8,6 +8,7 @@ import { colors, radius } from "../theme";
 import { Num, Row, Txt } from "../ui";
 import { formatDuration } from "./format";
 import { taskLook } from "./Timeline";
+import { lang, styleSheet } from "../lang";
 
 const RISK = {
   balanced: { Icon: ShieldCheck, title: "capacityBalanced", description: "capacityBalancedDescription", color: colors.green },
@@ -26,26 +27,26 @@ export default function PlanOptions({ day }) {
     <View style={styles.fold}>
       <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.summary}>
         <SlidersHorizontal size={18} color={colors.ink} />
-        <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", "choosePlanVariant")}</Txt>
-        <Txt size="meta" weight={600} color={colors.goldText}>{t("ar", current.title)}</Txt>
+        <Txt weight={700} style={[styles.small14, styles.flex]}>{t(lang(), "choosePlanVariant")}</Txt>
+        <Txt size="meta" weight={600} color={colors.goldText}>{t(lang(), current.title)}</Txt>
         <ChevronDown size={16} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
       </Pressable>
       {open && (
         <View style={styles.body}>
-          <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "choosePlanVariant")}>
+          <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "choosePlanVariant")}>
             {PLAN_VARIANTS.map((plan) => {
               const on = plan.id === day.variant;
               const line = variantSummary(day.variants[plan.id]);
               return (
                 <Pressable key={plan.id} onPress={() => day.chooseVariant(plan.id)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.plan, on && styles.planOn]}>
                   <Row style={{ gap: 8 }}>
-                    <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", plan.title)}</Txt>
-                    {day.recommendation?.id === plan.id && <Txt size="meta" weight={700} color={colors.goldText} style={styles.badge}>{t("ar", "recommended")}</Txt>}
+                    <Txt weight={700} style={[styles.small14, styles.flex]}>{t(lang(), plan.title)}</Txt>
+                    {day.recommendation?.id === plan.id && <Txt size="meta" weight={700} color={colors.goldText} style={styles.badge}>{t(lang(), "recommended")}</Txt>}
                     {on && <Check size={16} color={colors.indigo} />}
                   </Row>
-                  <Txt size="meta" color={colors.muted}>{t("ar", plan.description)}</Txt>
-                  <Txt size="meta" weight={700}>{`${formatDuration(line.taskMinutes)} · ${line.outside} ${t("ar", "outsideTodayShort")}`}</Txt>
-                  {line.shortenedMinutes > 0 && <Txt size="meta" color={colors.goldText}>{t("ar", "shortenedTotal", { value: formatDuration(line.shortenedMinutes) })}</Txt>}
+                  <Txt size="meta" color={colors.muted}>{t(lang(), plan.description)}</Txt>
+                  <Txt size="meta" weight={700}>{`${formatDuration(line.taskMinutes)} · ${line.outside} ${t(lang(), "outsideTodayShort")}`}</Txt>
+                  {line.shortenedMinutes > 0 && <Txt size="meta" color={colors.goldText}>{t(lang(), "shortenedTotal", { value: formatDuration(line.shortenedMinutes) })}</Txt>}
                 </Pressable>
               );
             })}
@@ -54,8 +55,8 @@ export default function PlanOptions({ day }) {
             <Row style={styles.strip}>
               <BrainCircuit size={19} color={colors.indigo} />
               <View style={styles.flex}>
-                <Txt weight={700} style={styles.small14}>{t("ar", "recommendationTitle")}</Txt>
-                <Txt size="meta" color={colors.muted}>{t("ar", day.recommendation.reasonKey)}</Txt>
+                <Txt weight={700} style={styles.small14}>{t(lang(), "recommendationTitle")}</Txt>
+                <Txt size="meta" color={colors.muted}>{t(lang(), day.recommendation.reasonKey)}</Txt>
               </View>
             </Row>
           )}
@@ -77,19 +78,19 @@ function Capacity({ proposal }) {
       <Row style={{ gap: 12, alignItems: "flex-start" }}>
         <risk.Icon size={20} color={risk.color} />
         <View style={[styles.flex, { gap: 2 }]}>
-          <Txt size="meta" color={colors.muted}>{t("ar", "dayFeasibility")}</Txt>
-          <Txt weight={700} style={styles.small14}>{t("ar", risk.title)}</Txt>
-          <Txt size="meta" color={colors.muted}>{t("ar", risk.description)}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "dayFeasibility")}</Txt>
+          <Txt weight={700} style={styles.small14}>{t(lang(), risk.title)}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), risk.description)}</Txt>
         </View>
         <Num weight={700} color={risk.color}>{`${load}%`}</Num>
       </Row>
-      <View style={styles.meter} accessible accessibilityLabel={t("ar", "dayLoadPercent", { value: load })}>
+      <View style={styles.meter} accessible accessibilityLabel={t(lang(), "dayLoadPercent", { value: load })}>
         <View style={[styles.meterFill, { width: `${Math.min(100, load)}%`, backgroundColor: risk.color }]} />
       </View>
       <Row style={{ gap: 8 }}>
         {[["requestedWork", capacity.requestedMinutes], ["flexibleCapacity", capacity.availableMinutes], ["breathingRoom", capacity.bufferMinutes]].map(([key, value]) => (
           <View key={key} style={[styles.flex, styles.stat]}>
-            <Txt size="meta" color={colors.muted}>{t("ar", key)}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), key)}</Txt>
             <Txt size="meta" weight={700}>{formatDuration(Math.round(value || 0))}</Txt>
           </View>
         ))}
@@ -109,16 +110,16 @@ function Decisions({ schedule }) {
     <View style={styles.card}>
       <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.decisionsHead}>
         <BrainCircuit size={18} color={colors.ink} />
-        <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", "decisionTitle")}</Txt>
+        <Txt weight={700} style={[styles.small14, styles.flex]}>{t(lang(), "decisionTitle")}</Txt>
         <ChevronDown size={16} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
       </Pressable>
       {open && (
         <View style={{ gap: 10 }}>
-          <Txt size="meta" color={colors.muted}>{t("ar", "decisionDescription")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "decisionDescription")}</Txt>
           <Row style={{ gap: 8 }}>
             {[["decisionAverageFit", `${summary.averageFit}%`], ["decisionEnergyAligned", `${summary.energyAligned}/${summary.decisions.length}`], ["decisionLearnedTasks", String(summary.learnedTasks)]].map(([key, value]) => (
               <View key={key} style={[styles.flex, styles.stat]}>
-                <Txt size="meta" color={colors.muted}>{t("ar", key)}</Txt>
+                <Txt size="meta" color={colors.muted}>{t(lang(), key)}</Txt>
                 <Num size="meta" weight={700}>{value}</Num>
               </View>
             ))}
@@ -138,26 +139,26 @@ function Decisions({ schedule }) {
                   </View>
                   <View style={{ alignItems: "center" }}>
                     <Num weight={700} color={scoreColor}>{`${decision.fitScore}%`}</Num>
-                    <Txt size="meta" color={colors.muted}>{t("ar", `decisionConfidence_${decision.confidence}`)}</Txt>
+                    <Txt size="meta" color={colors.muted}>{t(lang(), `decisionConfidence_${decision.confidence}`)}</Txt>
                   </View>
                 </Pressable>
                 {expanded && (
                   <View style={styles.decisionBody}>
-                    <Txt size="meta" weight={700}>{t("ar", "decisionFactors")}</Txt>
+                    <Txt size="meta" weight={700}>{t(lang(), "decisionFactors")}</Txt>
                     {(decision.factors || []).map((factor, index) => (
                       <Row key={`${block.id}-${index}`} style={{ gap: 6, alignItems: "flex-start" }}>
                         <Check size={13} color={colors.green} style={{ marginTop: 2 }} />
                         <Txt size="meta" style={styles.flex}>{factor}</Txt>
                       </Row>
                     ))}
-                    <Txt size="meta" weight={700}>{t("ar", "decisionEstimate")}</Txt>
+                    <Txt size="meta" weight={700}>{t(lang(), "decisionEstimate")}</Txt>
                     <Row style={{ gap: 6 }}>
                       <Clock3 size={14} color={colors.muted} />
-                      <Txt size="meta" style={styles.flex}>{decision.learningSamples > 0 ? t("ar", "decisionLearnedEstimate", { value: decision.learnedEstimate, count: decision.learningSamples }) : t("ar", "decisionUserEstimate", { value: decision.userEstimate })}</Txt>
+                      <Txt size="meta" style={styles.flex}>{decision.learningSamples > 0 ? t(lang(), "decisionLearnedEstimate", { value: decision.learnedEstimate, count: decision.learningSamples }) : t(lang(), "decisionUserEstimate", { value: decision.userEstimate })}</Txt>
                     </Row>
-                    <Txt size="meta" color={colors.muted}>{decision.learningSamples > 0 ? t("ar", "decisionUserEstimate", { value: decision.userEstimate }) : t("ar", "decisionLearningPending")}</Txt>
-                    <Txt size="meta" weight={700}>{decision.alternativeStart !== null ? t("ar", "decisionAlternative", { time: minutesToTime(decision.alternativeStart % 1440) }) : t("ar", "decisionNoAlternative")}</Txt>
-                    {decision.alternativeDelta !== null && <Txt size="meta" color={colors.muted}>{t("ar", "decisionAlternativeDifference", { value: decision.alternativeDelta })}</Txt>}
+                    <Txt size="meta" color={colors.muted}>{decision.learningSamples > 0 ? t(lang(), "decisionUserEstimate", { value: decision.userEstimate }) : t(lang(), "decisionLearningPending")}</Txt>
+                    <Txt size="meta" weight={700}>{decision.alternativeStart !== null ? t(lang(), "decisionAlternative", { time: minutesToTime(decision.alternativeStart % 1440) }) : t(lang(), "decisionNoAlternative")}</Txt>
+                    {decision.alternativeDelta !== null && <Txt size="meta" color={colors.muted}>{t(lang(), "decisionAlternativeDifference", { value: decision.alternativeDelta })}</Txt>}
                   </View>
                 )}
               </View>
@@ -169,7 +170,7 @@ function Decisions({ schedule }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   small14: { fontSize: 14, lineHeight: 22 },
   fold: { backgroundColor: colors.surface, borderRadius: radius.card, borderWidth: 1, borderColor: colors.hairline },

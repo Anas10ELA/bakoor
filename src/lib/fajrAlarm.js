@@ -7,7 +7,7 @@ import { prayerMinutes } from "./dayClock.js";
 import { t } from "./i18n.js";
 import { applyOffsets, normalizeRules } from "./prayerRules.js";
 import { dateAtMinute } from "./reminders.js";
-import { clock12 } from "./timeWheel.js";
+import { clockIn } from "./timeWheel.js";
 
 export const FAJR_ALARM_KEY = "bakoor-fajr-alarm-v1";
 // Minutes before the adhan it rings (0 = at the adhan).
@@ -40,7 +40,7 @@ export function fajrAlarms({ days = [], rules = null, lead = 0, now = Date.now()
     if (fajr === null) continue;
     const at = dateAtMinute(day.date, fajr - early, day.timezone || null).getTime();
     if (at <= nowMs) continue;
-    const time = clock12(fajr);
+    const time = clockIn(fajr, language);
     alarms.push({
       id: `${day.date}:fajr-alarm`,
       date: day.date,

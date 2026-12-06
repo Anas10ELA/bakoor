@@ -6,20 +6,22 @@ import { parseQuickTask } from "@/lib/quickAdd";
 import { LINK_OFFSETS, planningHelperMessage } from "@/lib/planOptions";
 import { suggestTaskSetup } from "@/lib/taskAssist";
 import { inferTaskCategory, inferTaskIcon } from "@/lib/taskIcons";
-import { ArrowLeft, BedDouble, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
+import { BedDouble, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus, MoonStar, Plus, SlidersHorizontal, Target, WandSparkles, X, Zap } from "../icons";
+import { ArrowForward } from "../directionIcons";
 import { taskLook } from "./Timeline";
 import TimeField from "../TimeField";
 import { CarryOverTasks, OverdueReview, TaskSuggestions } from "./TaskCarry";
 import { formatDuration } from "./format";
 import { colors, fonts, radius, shadow } from "../theme";
 import { Num, Row, Txt } from "../ui";
+import { lang, styleSheet } from "../lang";
 
 const ENERGY = ["low", "medium", "high"];
 const QUICK_DURATIONS = [15, 30, 45, 60, 90];
 const MINIMUM_DURATIONS = [5, 10, 15, 20, 30, 45];
 const TASK_ANCHORS = ["flexible", "after_fajr", "after_dhuhr", "after_asr", "after_maghrib", "after_isha"];
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-const anchorLabel = (value) => t("ar", value === "flexible" ? "taskAnchorAny" : `habitAnchor_${value}`);
+const anchorLabel = (value) => t(lang(), value === "flexible" ? "taskAnchorAny" : `habitAnchor_${value}`);
 
 // «إعداد يومك» (the website's step 1, TaskComposer + the day's bounds): what
 // the person wants done today, in one line or with details, and the times
@@ -37,8 +39,8 @@ export default function Setup({ day, onBuild, onSleep = null }) {
       <Composer day={day} tasks={tasks} />
       <View style={styles.entered}>
         <Row style={styles.enteredHead}>
-          <Txt size="meta" weight={700}>{t("ar", "entered")}</Txt>
-          <Txt size="meta" color={colors.muted}>{`${count} ${t("ar", "blocks")}`}</Txt>
+          <Txt size="meta" weight={700}>{t(lang(), "entered")}</Txt>
+          <Txt size="meta" color={colors.muted}>{`${count} ${t(lang(), "blocks")}`}</Txt>
         </Row>
         {tasks.map((task) => <EnteredTask key={task.id} task={task} onRemove={() => day.removeTask(task.id)} />)}
         {fixed.map((block) => <EnteredBlock key={block.id} block={block} />)}
@@ -55,10 +57,10 @@ export default function Setup({ day, onBuild, onSleep = null }) {
           accessibilityState={{ disabled: !count || !boundsValid || !day.timings }}
           style={({ pressed }) => [styles.primary, (!count || !boundsValid || !day.timings) && styles.disabled, pressed && styles.pressed]}
         >
-          <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{t("ar", "buildProposal")}</Txt>
-          <ArrowLeft size={18} color={colors.dawnInk} />
+          <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{t(lang(), "buildProposal")}</Txt>
+          <ArrowForward size={18} color={colors.dawnInk} />
         </Pressable>
-        <Txt size="meta" align="center" color={colors.muted}>{`${count} ${t("ar", "blocks")}`}</Txt>
+        <Txt size="meta" align="center" color={colors.muted}>{`${count} ${t(lang(), "blocks")}`}</Txt>
       </View>
     </View>
   );
@@ -101,19 +103,19 @@ function Composer({ day, tasks }) {
   const { Icon, color } = taskLook(icon, type);
   const startMinute = CLOCK.test(start) ? timeToMinutes(start) : null;
   const endMinute = CLOCK.test(end) ? timeToMinutes(end) : null;
-  const booking = type === "fixed" && startMinute !== null && endMinute > startMinute ? bookingAroundPrayers(startMinute, endMinute, day.timings, "ar", { date: day.date, rules: day.rules }) : null;
+  const booking = type === "fixed" && startMinute !== null && endMinute > startMinute ? bookingAroundPrayers(startMinute, endMinute, day.timings, lang(), { date: day.date, rules: day.rules }) : null;
 
   const submit = async () => {
     if (!title.trim() || saving) return;
-    if (type === "task" && !taskTitle) { setError(t("ar", "quickTitleMissing")); return; }
-    if (type === "task" && quick && !quick.durationValid) { setError(t("ar", "taskDurationInvalid")); return; }
-    if (type === "task" && (!Number.isInteger(Number(duration)) || Number(duration) < 5 || Number(duration) > 480)) { setError(t("ar", "taskDurationInvalid")); return; }
-    if (type === "task" && minimumOn && !minimumVersion.trim()) { setError(t("ar", "minimumVersionLabel")); return; }
+    if (type === "task" && !taskTitle) { setError(t(lang(), "quickTitleMissing")); return; }
+    if (type === "task" && quick && !quick.durationValid) { setError(t(lang(), "taskDurationInvalid")); return; }
+    if (type === "task" && (!Number.isInteger(Number(duration)) || Number(duration) < 5 || Number(duration) > 480)) { setError(t(lang(), "taskDurationInvalid")); return; }
+    if (type === "task" && minimumOn && !minimumVersion.trim()) { setError(t(lang(), "minimumVersionLabel")); return; }
     if (type === "fixed") {
-      if (startMinute === null || endMinute === null || endMinute <= startMinute) { setError(t("ar", "endAfterStart")); return; }
+      if (startMinute === null || endMinute === null || endMinute <= startMinute) { setError(t(lang(), "endAfterStart")); return; }
       if (booking && !booking.pieces.length) {
         const prayer = booking.prayers[0];
-        setError(t("ar", "blockOverlapsPrayer", { prayer: prayer.title, start: clockOf(prayer.start), end: clockOf(prayer.end) }));
+        setError(t(lang(), "blockOverlapsPrayer", { prayer: prayer.title, start: clockOf(prayer.start), end: clockOf(prayer.end) }));
         return;
       }
     }
@@ -147,7 +149,7 @@ function Composer({ day, tasks }) {
       setMinimumVersion("");
       setMinimumDuration(15);
     } catch {
-      setError(t("ar", "blockError"));
+      setError(t(lang(), "blockError"));
     } finally {
       setSaving(false);
     }
@@ -161,32 +163,32 @@ function Composer({ day, tasks }) {
           return (
             <Pressable key={value} onPress={() => { setType(value); setError(""); }} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.tab, on && styles.tabOn]}>
               <TabIcon size={16} color={on ? colors.surface : colors.muted} />
-              <Txt weight={700} color={on ? colors.surface : colors.muted} style={styles.tabText}>{t("ar", key)}</Txt>
+              <Txt weight={700} color={on ? colors.surface : colors.muted} style={styles.tabText}>{t(lang(), key)}</Txt>
             </Pressable>
           );
         })}
       </Row>
 
       <View style={styles.field}>
-        <Txt weight={600} style={styles.label}>{t("ar", type === "task" ? "taskName" : "blockName")}</Txt>
+        <Txt weight={600} style={styles.label}>{t(lang(), type === "task" ? "taskName" : "blockName")}</Txt>
         <Row style={styles.inputShell}>
           <Icon size={20} color={color} />
           <TextInput
             value={title}
             onChangeText={(value) => { setTitle(value); setError(""); }}
-            placeholder={t("ar", type === "task" ? "quickTaskPlaceholder" : "blockPlaceholder")}
+            placeholder={t(lang(), type === "task" ? "quickTaskPlaceholder" : "blockPlaceholder")}
             placeholderTextColor={colors.muted}
             returnKeyType="done"
             onSubmitEditing={submit}
-            accessibilityLabel={t("ar", type === "task" ? "taskName" : "blockName")}
+            accessibilityLabel={t(lang(), type === "task" ? "taskName" : "blockName")}
             style={styles.input}
           />
         </Row>
         {quick && (quick.duration || quick.anchor || quick.essential) && (
           <Row style={styles.quickChips} accessibilityLiveRegion="polite">
             {quick.duration && <Chip icon={<Clock3 size={13} color={quick.durationValid ? colors.indigo : colors.coral} />} label={formatDuration(quick.duration)} invalid={!quick.durationValid} />}
-            {quick.anchor && <Chip icon={<MoonStar size={13} color={colors.indigo} />} label={t("ar", `habitAnchor_${quick.anchor}`)} />}
-            {quick.essential && <Chip icon={<Target size={13} color={colors.indigo} />} label={t("ar", "taskEssential")} />}
+            {quick.anchor && <Chip icon={<MoonStar size={13} color={colors.indigo} />} label={t(lang(), `habitAnchor_${quick.anchor}`)} />}
+            {quick.essential && <Chip icon={<Target size={13} color={colors.indigo} />} label={t(lang(), "taskEssential")} />}
           </Row>
         )}
       </View>
@@ -195,13 +197,13 @@ function Composer({ day, tasks }) {
         <Row style={styles.helper} accessibilityLiveRegion="polite">
           <BrainCircuit size={19} color={colors.indigo} />
           <View style={styles.flex}>
-            <Txt weight={700} style={styles.small14}>{t("ar", "taskHelperTitle")}</Txt>
-            <Txt size="meta" color={colors.muted}>{t("ar", `taskHelper_${suggestion.source}`, { count: suggestion.samples })}</Txt>
-            <Txt size="meta" weight={700}>{`${formatDuration(suggestion.duration)} · ${t("ar", suggestion.energy)}`}</Txt>
+            <Txt weight={700} style={styles.small14}>{t(lang(), "taskHelperTitle")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), `taskHelper_${suggestion.source}`, { count: suggestion.samples })}</Txt>
+            <Txt size="meta" weight={700}>{`${formatDuration(suggestion.duration)} · ${t(lang(), suggestion.energy)}`}</Txt>
           </View>
           <Pressable onPress={() => { setDuration(suggestion.duration); setEnergy(suggestion.energy); }} disabled={suggestionApplied} accessibilityRole="button" accessibilityState={{ disabled: Boolean(suggestionApplied) }} style={[styles.helperButton, suggestionApplied && styles.disabled]}>
             {suggestionApplied ? <Check size={15} color={colors.indigo} /> : <WandSparkles size={15} color={colors.indigo} />}
-            <Txt size="meta" weight={700} color={colors.indigo}>{t("ar", suggestionApplied ? "taskHelperApplied" : "taskHelperApply")}</Txt>
+            <Txt size="meta" weight={700} color={colors.indigo}>{t(lang(), suggestionApplied ? "taskHelperApplied" : "taskHelperApply")}</Txt>
           </Pressable>
         </Row>
       )}
@@ -210,33 +212,33 @@ function Composer({ day, tasks }) {
         <View style={styles.details}>
           <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.detailsSummary}>
             <SlidersHorizontal size={16} color={colors.ink} />
-            <Txt weight={600} style={styles.small14}>{t("ar", "quickDetails")}</Txt>
-            <Txt size="meta" color={colors.muted} style={styles.flex} numberOfLines={1}>{`${formatDuration(Number(duration) || 0)} · ${anchorLabel(anchor)} · ${t("ar", energy)}`}</Txt>
+            <Txt weight={600} style={styles.small14}>{t(lang(), "quickDetails")}</Txt>
+            <Txt size="meta" color={colors.muted} style={styles.flex} numberOfLines={1}>{`${formatDuration(Number(duration) || 0)} · ${anchorLabel(anchor)} · ${t(lang(), energy)}`}</Txt>
             <ChevronDown size={16} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
           </Pressable>
           {open && (
             <View style={styles.detailsBody}>
-              <Txt weight={600} style={styles.label}>{t("ar", "requiredEnergy")}</Txt>
+              <Txt weight={600} style={styles.label}>{t(lang(), "requiredEnergy")}</Txt>
               <Row style={styles.segment}>
                 {ENERGY.map((value) => (
                   <Pressable key={value} onPress={() => setEnergy(value)} accessibilityRole="button" accessibilityState={{ selected: energy === value }} style={[styles.segmentItem, energy === value && styles.segmentOn]}>
                     <Bolts value={value} />
-                    <Txt size="meta" weight={600} color={energy === value ? colors.ink : colors.muted}>{t("ar", value)}</Txt>
+                    <Txt size="meta" weight={600} color={energy === value ? colors.ink : colors.muted}>{t(lang(), value)}</Txt>
                   </Pressable>
                 ))}
               </Row>
 
-              <Txt weight={600} style={styles.label}>{`${t("ar", "estimatedDuration")} (${t("ar", "minuteShort")})`}</Txt>
+              <Txt weight={600} style={styles.label}>{`${t(lang(), "estimatedDuration")} (${t(lang(), "minuteShort")})`}</Txt>
               <View style={styles.stepper}>
-                <StepButton icon={<Minus size={19} color={colors.ink} />} label={t("ar", "decreaseDuration")} disabled={Number(duration) <= 5} onPress={() => setDuration(Math.max(5, (Number(duration) || 30) - 5))} />
-                <TextInput value={String(duration)} onChangeText={(value) => setDuration(value.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={3} accessibilityLabel={t("ar", "estimatedDuration")} style={styles.stepperInput} />
-                <StepButton icon={<Plus size={19} color={colors.ink} />} label={t("ar", "increaseDuration")} disabled={Number(duration) >= 480} onPress={() => setDuration(Math.min(480, (Number(duration) || 30) + 5))} />
+                <StepButton icon={<Minus size={19} color={colors.ink} />} label={t(lang(), "decreaseDuration")} disabled={Number(duration) <= 5} onPress={() => setDuration(Math.max(5, (Number(duration) || 30) - 5))} />
+                <TextInput value={String(duration)} onChangeText={(value) => setDuration(value.replace(/\D/g, ""))} keyboardType="number-pad" maxLength={3} accessibilityLabel={t(lang(), "estimatedDuration")} style={styles.stepperInput} />
+                <StepButton icon={<Plus size={19} color={colors.ink} />} label={t(lang(), "increaseDuration")} disabled={Number(duration) >= 480} onPress={() => setDuration(Math.min(480, (Number(duration) || 30) + 5))} />
               </View>
               <Row style={styles.chips}>
                 {QUICK_DURATIONS.map((value) => <Chip key={value} label={formatDuration(value)} on={Number(duration) === value} onPress={() => setDuration(value)} />)}
               </Row>
 
-              <Txt weight={600} style={styles.label}>{t("ar", "taskAnchorLabel")}</Txt>
+              <Txt weight={600} style={styles.label}>{t(lang(), "taskAnchorLabel")}</Txt>
               <Row style={styles.chips}>
                 {TASK_ANCHORS.map((value) => <Chip key={value} label={anchorLabel(value)} on={anchor === value} onPress={() => setAnchor(value)} />)}
               </Row>
@@ -244,13 +246,13 @@ function Composer({ day, tasks }) {
               <Pressable onPress={() => setEssential((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: essential }} style={[styles.essential, essential && styles.essentialOn]}>
                 <Target size={16} color={essential ? colors.goldText : colors.muted} />
                 <View style={styles.flex}>
-                  <Txt weight={700} style={styles.small14}>{t("ar", "taskEssential")}</Txt>
-                  <Txt size="meta" color={colors.muted}>{t("ar", "taskEssentialHint")}</Txt>
+                  <Txt weight={700} style={styles.small14}>{t(lang(), "taskEssential")}</Txt>
+                  <Txt size="meta" color={colors.muted}>{t(lang(), "taskEssentialHint")}</Txt>
                 </View>
               </Pressable>
 
               <Pressable onPress={() => setAdvanced((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: advanced }} style={styles.advancedSummary}>
-                <Txt weight={600} color={colors.muted} style={[styles.small14, styles.flex]}>{t("ar", "taskAdvanced")}</Txt>
+                <Txt weight={600} color={colors.muted} style={[styles.small14, styles.flex]}>{t(lang(), "taskAdvanced")}</Txt>
                 <ChevronDown size={16} color={colors.muted} style={advanced && { transform: [{ rotate: "180deg" }] }} />
               </Pressable>
               {advanced && (
@@ -258,15 +260,15 @@ function Composer({ day, tasks }) {
                   <Pressable onPress={() => setMinimumOn((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: minimumOn }} style={[styles.essential, minimumOn && styles.essentialOn]}>
                     <View style={[styles.toggle, minimumOn && styles.toggleOn]}><View style={[styles.knob, minimumOn && styles.knobOn]} /></View>
                     <View style={styles.flex}>
-                      <Txt weight={700} style={styles.small14}>{t("ar", "minimumPlanToggle")}</Txt>
-                      <Txt size="meta" color={colors.muted}>{t("ar", "minimumPlanHint")}</Txt>
+                      <Txt weight={700} style={styles.small14}>{t(lang(), "minimumPlanToggle")}</Txt>
+                      <Txt size="meta" color={colors.muted}>{t(lang(), "minimumPlanHint")}</Txt>
                     </View>
                   </Pressable>
                   {minimumOn && (
                     <>
-                      <Txt weight={600} style={styles.label}>{t("ar", "minimumVersionLabel")}</Txt>
-                      <TextInput value={minimumVersion} onChangeText={setMinimumVersion} placeholder={t("ar", "minimumVersionPlaceholder")} placeholderTextColor={colors.muted} style={[styles.inputShell, styles.input]} />
-                      <Txt weight={600} style={styles.label}>{t("ar", "minimumDurationLabel")}</Txt>
+                      <Txt weight={600} style={styles.label}>{t(lang(), "minimumVersionLabel")}</Txt>
+                      <TextInput value={minimumVersion} onChangeText={setMinimumVersion} placeholder={t(lang(), "minimumVersionPlaceholder")} placeholderTextColor={colors.muted} style={[styles.inputShell, styles.input]} />
+                      <Txt weight={600} style={styles.label}>{t(lang(), "minimumDurationLabel")}</Txt>
                       <Row style={styles.chips}>
                         {MINIMUM_DURATIONS.map((value) => <Chip key={value} label={formatDuration(value)} on={minimumDuration === value} onPress={() => setMinimumDuration(value)} />)}
                       </Row>
@@ -280,30 +282,30 @@ function Composer({ day, tasks }) {
       ) : (
         <View style={{ gap: 12 }}>
           <Row style={{ gap: 12 }}>
-            <ClockField label={t("ar", "from")} value={start} onChange={setStart} />
-            <ClockField label={t("ar", "to")} value={end} onChange={setEnd} />
+            <ClockField label={t(lang(), "from")} value={start} onChange={setStart} />
+            <ClockField label={t(lang(), "to")} value={end} onChange={setEnd} />
           </Row>
           {booking?.prayers.length > 0 && booking.pieces.length > 0 && (
-            <Txt size="meta" color={colors.goldText}>{t("ar", "blockAcrossPrayer", {
-              prayers: booking.prayers.map((prayer) => `${prayer.title} (${clockOf(prayer.start)} – ${clockOf(prayer.end)})`).join(t("ar", "listAnd")),
-              pieces: booking.pieces.map((piece) => `${clockOf(piece.start)} – ${clockOf(piece.end)}`).join(t("ar", "listComma")),
+            <Txt size="meta" color={colors.goldText}>{t(lang(), "blockAcrossPrayer", {
+              prayers: booking.prayers.map((prayer) => `${prayer.title} (${clockOf(prayer.start)} – ${clockOf(prayer.end)})`).join(t(lang(), "listAnd")),
+              pieces: booking.pieces.map((piece) => `${clockOf(piece.start)} – ${clockOf(piece.end)}`).join(t(lang(), "listComma")),
             })}</Txt>
           )}
           {tasks.length > 0 && (
             <View style={styles.link}>
               <Row style={{ gap: 8 }}>
                 <Link2 size={17} color={colors.muted} />
-                <Txt weight={600} style={styles.label}>{t("ar", "linkTask")}</Txt>
+                <Txt weight={600} style={styles.label}>{t(lang(), "linkTask")}</Txt>
               </Row>
               <Row style={styles.chips}>
-                <Chip label={t("ar", "noLink")} on={!linked} onPress={() => setLinked("")} />
+                <Chip label={t(lang(), "noLink")} on={!linked} onPress={() => setLinked("")} />
                 {tasks.map((task) => <Chip key={task.id} label={task.title} on={linked === task.id} onPress={() => setLinked(task.id)} />)}
               </Row>
               {!!linked && (
                 <>
-                  <Txt weight={600} style={styles.label}>{t("ar", "startsAfter")}</Txt>
+                  <Txt weight={600} style={styles.label}>{t(lang(), "startsAfter")}</Txt>
                   <Row style={styles.chips}>
-                    {LINK_OFFSETS.map(([value, key]) => <Chip key={value} label={t("ar", key)} on={offset === value} onPress={() => setOffset(value)} />)}
+                    {LINK_OFFSETS.map(([value, key]) => <Chip key={value} label={t(lang(), key)} on={offset === value} onPress={() => setOffset(value)} />)}
                   </Row>
                 </>
               )}
@@ -315,7 +317,7 @@ function Composer({ day, tasks }) {
       {error ? <Txt size="meta" color={colors.coral} accessibilityRole="alert">{error}</Txt> : null}
       <Pressable onPress={submit} disabled={saving} accessibilityRole="button" style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
         {saving ? <ActivityIndicator color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />}
-        <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{t("ar", "addToDay")}</Txt>
+        <Txt weight={700} color={colors.dawnInk} style={styles.buttonText}>{t(lang(), "addToDay")}</Txt>
       </Pressable>
     </View>
   );
@@ -341,7 +343,7 @@ function Chip({ label, icon = null, on = false, invalid = false, onPress }) {
 export function Bolts({ value, size = 15 }) {
   const count = { low: 1, medium: 2, high: 3 }[value] || 2;
   return (
-    <Row style={{ gap: 0 }} accessible accessibilityLabel={`${t("ar", "requiredEnergy")} ${t("ar", value)}`}>
+    <Row style={{ gap: 0 }} accessible accessibilityLabel={`${t(lang(), "requiredEnergy")} ${t(lang(), value)}`}>
       {[1, 2, 3].map((item) => <Zap key={item} size={size} color={item <= count ? colors.gold : colors.hairline} fill={item <= count ? colors.gold : "none"} />)}
     </Row>
   );
@@ -377,7 +379,7 @@ function EnteredTask({ task, onRemove }) {
         {task.minimum_version ? <Txt size="meta" color={colors.gold}>{`${task.minimum_version} · ${formatDuration(task.minimum_duration_minutes || 15)}`}</Txt> : null}
       </View>
       <Bolts value={task.energy_required} size={12} />
-      <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`${t("ar", "removeTask")}: ${task.title}`} style={styles.remove}>
+      <Pressable onPress={onRemove} accessibilityRole="button" accessibilityLabel={`${t(lang(), "removeTask")}: ${task.title}`} style={styles.remove}>
         <X size={15} color={colors.muted} />
       </Pressable>
     </Row>
@@ -413,19 +415,19 @@ function DayBounds({ day }) {
     <View style={styles.fold}>
       <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.foldSummary}>
         <SlidersHorizontal size={19} color={colors.ink} />
-        <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", "daySettings")}</Txt>
+        <Txt weight={700} style={[styles.small14, styles.flex]}>{t(lang(), "daySettings")}</Txt>
         <Num size="meta" color={colors.muted}>{shown}</Num>
         <ChevronDown size={17} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
       </Pressable>
       {open && (
         <View style={styles.foldBody}>
           <Row style={{ gap: 12 }}>
-            <ClockField label={t("ar", "dayStart")} value={start} onChange={(value) => { setStart(value); apply(value, end); }} />
-            <ClockField label={t("ar", "dayEnd")} value={end} onChange={(value) => { setEnd(value); apply(start, value); }} />
+            <ClockField label={t(lang(), "dayStart")} value={start} onChange={(value) => { setStart(value); apply(value, end); }} />
+            <ClockField label={t(lang(), "dayEnd")} value={end} onChange={(value) => { setEnd(value); apply(start, value); }} />
           </Row>
-          {crossesMidnight(start, end) && <Txt size="meta" color={colors.muted}>{t("ar", "dayEndsNextMorning", { time: end })}</Txt>}
-          {CLOCK.test(start) && CLOCK.test(end) && !validDayBounds(start, end) && <Txt size="meta" color={colors.coral}>{t("ar", "dayBoundsInvalid")}</Txt>}
-          <Txt size="meta" color={colors.muted}>{t("ar", "fixedRhythmDescription")}</Txt>
+          {crossesMidnight(start, end) && <Txt size="meta" color={colors.muted}>{t(lang(), "dayEndsNextMorning", { time: end })}</Txt>}
+          {CLOCK.test(start) && CLOCK.test(end) && !validDayBounds(start, end) && <Txt size="meta" color={colors.coral}>{t(lang(), "dayBoundsInvalid")}</Txt>}
+          <Txt size="meta" color={colors.muted}>{t(lang(), "fixedRhythmDescription")}</Txt>
         </View>
       )}
     </View>
@@ -441,16 +443,16 @@ function PlanningHelper({ day, taskCount, onSleep }) {
     <View style={styles.fold}>
       <Pressable onPress={() => setOpen((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.foldSummary}>
         <BrainCircuit size={19} color={colors.ink} />
-        <Txt weight={700} style={[styles.small14, styles.flex]}>{t("ar", "planningHelperTitle")}</Txt>
+        <Txt weight={700} style={[styles.small14, styles.flex]}>{t(lang(), "planningHelperTitle")}</Txt>
         <ChevronDown size={17} color={colors.muted} style={open && { transform: [{ rotate: "180deg" }] }} />
       </Pressable>
       {open && (
         <View style={styles.foldBody}>
-          <Txt color={colors.muted} style={styles.small14}>{t("ar", message.key, message.params)}</Txt>
+          <Txt color={colors.muted} style={styles.small14}>{t(lang(), message.key, message.params)}</Txt>
           {onSleep && (
             <Pressable onPress={onSleep} accessibilityRole="button" style={({ pressed }) => [styles.sleepButton, pressed && { opacity: 0.8 }]}>
               <BedDouble size={17} color={colors.ink} />
-              <Txt weight={600} style={styles.small14}>{t("ar", "navSleep")}</Txt>
+              <Txt weight={600} style={styles.small14}>{t(lang(), "navSleep")}</Txt>
             </Pressable>
           )}
         </View>
@@ -459,7 +461,7 @@ function PlanningHelper({ day, taskCount, onSleep }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   page: { gap: 24 },
   small14: { fontSize: 14, lineHeight: 22 },

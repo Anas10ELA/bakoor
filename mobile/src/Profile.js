@@ -7,6 +7,7 @@ import { BookOpen, Check, Coffee, Moon, Mountain, Sprout, Star, Sunrise } from "
 import Sheet from "./Sheet";
 import { colors } from "./theme";
 import { Button, Field, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // The person's picture in Bakoor (the website's ProfileSheet / Avatar,
 // letter O): one of Bakoor's own, in its colours, or the name's first letter.
@@ -48,37 +49,37 @@ export function ProfileSheet({ name, avatarKey, onSave, onClose }) {
   const [error, setError] = useState("");
   const save = async () => {
     const clean = cleanName(draft);
-    if (!clean) { setError(t("ar", "profileNameRequired")); return; }
+    if (!clean) { setError(t(lang(), "profileNameRequired")); return; }
     setBusy(true);
     setError("");
     try {
       await onSave({ display_name: clean, avatar_key: chosen });
       onClose();
     } catch {
-      setError(t("ar", "profileSaveError"));
+      setError(t(lang(), "profileSaveError"));
       setBusy(false);
     }
   };
   return (
     <Sheet
-      title={t("ar", "profileSheetTitle")}
+      title={t(lang(), "profileSheetTitle")}
       onClose={onClose}
-      footer={<Button label={t("ar", "profileSave")} onPress={save} busy={busy} icon={<Check size={18} color={colors.dawnInk} />} />}
+      footer={<Button label={t(lang(), "profileSave")} onPress={save} busy={busy} icon={<Check size={18} color={colors.dawnInk} />} />}
     >
       <View style={{ alignItems: "center", paddingTop: 4 }}>
         <Avatar avatarKey={chosen} name={draft} size={80} />
       </View>
       <View style={{ gap: 6 }}>
-        <Txt weight={700}>{t("ar", "profileNameLabel")}</Txt>
-        <Field value={draft} onChangeText={(value) => { setDraft(value); setError(""); }} placeholder={t("ar", "profileNamePlaceholder")} maxLength={NAME_MAX} autoComplete="name" accessibilityLabel={t("ar", "profileNameLabel")} />
+        <Txt weight={700}>{t(lang(), "profileNameLabel")}</Txt>
+        <Field value={draft} onChangeText={(value) => { setDraft(value); setError(""); }} placeholder={t(lang(), "profileNamePlaceholder")} maxLength={NAME_MAX} autoComplete="name" accessibilityLabel={t(lang(), "profileNameLabel")} />
       </View>
       <View style={{ gap: 8 }}>
-        <Txt weight={700}>{t("ar", "profileAvatarLabel")}</Txt>
-        <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "profileAvatarLabel")}>
+        <Txt weight={700}>{t(lang(), "profileAvatarLabel")}</Txt>
+        <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "profileAvatarLabel")}>
           {AVATARS.map((avatar) => {
             const on = avatar.key === chosen;
             return (
-              <Pressable key={avatar.key} onPress={() => setChosen(avatar.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t("ar", `avatar_${avatar.key}`)} style={[styles.choice, on && styles.choiceOn]}>
+              <Pressable key={avatar.key} onPress={() => setChosen(avatar.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={t(lang(), `avatar_${avatar.key}`)} style={[styles.choice, on && styles.choiceOn]}>
                 <Avatar avatarKey={avatar.key} name={draft} size={52} ring={false} />
               </Pressable>
             );
@@ -90,7 +91,7 @@ export function ProfileSheet({ name, avatarKey, onSave, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   ring: { borderWidth: 3, borderColor: "rgba(185,129,31,0.7)", overflow: "hidden" },
   grid: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 10, justifyContent: "center" },
   choice: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },

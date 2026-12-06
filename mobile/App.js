@@ -41,18 +41,24 @@ import QuickStart from "./src/QuickStart";
 import FingerprintScreen from "./src/FingerprintScreen";
 import { colors } from "./src/theme";
 import { Row, Txt } from "./src/ui";
+import { lang, styleSheet, useLang } from "./src/lang";
 
 // The app shell (DESIGN.md, Layout): a 56 header with the mark, the screen,
 // and the floating bottom bar (the website's workspace nav). M2 so far:
 // «الآن», «يومي» and «حسابي»; «العادات» joins the bar when it is built
 // (docs/native-app-plan.md §4).
 export default function App() {
+  // A new language (letter S) redraws everything, in its words and direction.
+  const language = useLang();
   return (
     <SafeAreaProvider>
-      <Root />
+      <Root key={language} />
     </SafeAreaProvider>
   );
 }
+
+// The tab open when the language changed, so the redraw stays there.
+let lastTab = "now";
 
 function Root() {
   const insets = useSafeAreaInsets();
@@ -83,7 +89,7 @@ function Root() {
     // Launch: the icon centred on the dawn ink, like the website's first paint.
     return (
       <View style={[styles.flex, styles.launch]}>
-        <Image source={require("./assets/bakoor-icon.png")} style={styles.launchIcon} accessibilityLabel="بكور" />
+        <Image source={require("./assets/bakoor-icon.png")} style={styles.launchIcon} accessibilityLabel={t(lang(), "appName")} />
         <StatusBar style="light" />
       </View>
     );
@@ -91,7 +97,7 @@ function Root() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <ErrorBoundary>
-      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => setUser(null)))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
       <StatusBar style="dark" />
     </View>
@@ -101,11 +107,12 @@ function Root() {
 // Device flags the website's demo carry-over reads and writes (MMKV).
 const flags = { getItem: (key) => storage.getString(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.remove(key) };
 
+// Labels are read when drawn, in the language of the moment (letter S).
 const TABS = [
-  { key: "now", label: t("ar", "navNow"), Icon: Focus },
-  { key: "day", label: t("ar", "navDayShort"), Icon: CalendarDays },
-  { key: "habits", label: t("ar", "navHabitsShort"), Icon: Repeat2 },
-  { key: "account", label: t("ar", "navAccount"), Icon: UserRound },
+  { key: "now", label: "navNow", Icon: Focus },
+  { key: "day", label: "navDayShort", Icon: CalendarDays },
+  { key: "habits", label: "navHabitsShort", Icon: Repeat2 },
+  { key: "account", label: "navAccount", Icon: UserRound },
 ];
 
 function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onSignOut }) {
@@ -119,7 +126,8 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   const day = date === today ? todayDay : otherDay;
   // Focus mode belongs to today, whichever tab it was started from.
   const focus = useFocus(user, todayDay);
-  const [tab, setTab] = useState("now");
+  const [tab, setTab] = useState(lastTab);
+  useEffect(() => { lastTab = tab; }, [tab]);
   const barHeight = 82 + Math.max(insets.bottom, 8) + 8;
   const openToday = () => { setSelected(today); setTab("day"); };
   // After «راجع يومي»: tomorrow's setup (the website's planTomorrow).
@@ -132,7 +140,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   const openSleep = () => setSleepOpen(true);
   const saveSleep = async (changes) => {
     const current = todayDay.data?.preference || null;
-    await savePreference(user, current, current ? changes : { ...changes, display_name: user.name || "صديق بكور", language: "ar" });
+    await savePreference(user, current, current ? changes : { ...changes, display_name: user.name || t(lang(), "appFriendName"), language: lang() });
     todayDay.reload();
     if (date !== today) otherDay.reload();
   };
@@ -174,7 +182,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     notify.permission().then((state) => {
       if (cancelled) return;
       if (!todayDay.head || todayDay.conflicts.length || !saved || !liveSetting() || state !== "granted") { stopLive(); return; }
-      showLive(liveSegments({ schedule: saved, completedIds: todayDay.completedIds, planDate: today, zone: todayDay.snapshot?.timezone || null }));
+      showLive(liveSegments({ schedule: saved, completedIds: todayDay.completedIds, planDate: today, zone: todayDay.snapshot?.timezone || null, language: lang() }));
     });
     return () => { cancelled = true; };
   }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, saved, todayDay.completedIds, today, liveTick]);
@@ -197,24 +205,24 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
       const kept = todayTimes(prayerRequest(preference), forDate);
       return kept ? applyOffsets(kept.timings, normalizeRules(preference?.prayer_rules).offsets) : null;
     })();
-    return forkPreviewFor(items, { date: forDate, today, data: todayDay.data, timings, preference, rules: todayDay.rules, dayStart: preference?.day_start_time || "04:00", dayEnd: preference?.day_end_time || "23:00" });
+    return forkPreviewFor(items, { date: forDate, today, data: todayDay.data, timings, preference, rules: todayDay.rules, dayStart: preference?.day_start_time || "04:00", dayEnd: preference?.day_end_time || "23:00", language: lang() });
   }, [today, todayDay.data, todayDay.timings, todayDay.rules, preference]);
   const refreshAll = () => { todayDay.reload(); if (date !== today) otherDay.reload(); setHabitsVersion((value) => value + 1); };
   const addBlueprint = async (items, when) => {
     setForkBusy(true);
     setForkError("");
     try {
-      const records = blueprintRecords(items, when);
+      const records = blueprintRecords(items, when, lang());
       const created = await Promise.all(records.map(({ entity, record }) => createRecord(entity, user, record)));
       feedback("success");
       onBlueprintDone();
-      setToast({ text: t("ar", "blueprintAdded", { items: habitCount(created.length, "ar") }), undo: { entity: records[0]?.entity, ids: created.map((record) => record?.id).filter(Boolean) } });
+      setToast({ text: t(lang(), "blueprintAdded", { items: habitCount(created.length, lang()) }), undo: { entity: records[0]?.entity, ids: created.map((record) => record?.id).filter(Boolean) } });
       refreshAll();
       // Show where it went: the habits, or that day in «يومي».
       if (when.mode === "date" && (when.date === today || when.date === tomorrow)) { setSelected(when.date); setTab("day"); }
       else if (when.mode !== "date") setTab("habits");
     } catch {
-      setForkError(t("ar", "blueprintAddError"));
+      setForkError(t(lang(), "blueprintAddError"));
     } finally {
       setForkBusy(false);
     }
@@ -225,9 +233,9 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     if (!pending) return;
     try {
       for (const id of pending.ids) await deleteRecord(pending.entity, id);
-      setToast({ text: t("ar", "blueprintUndone") });
+      setToast({ text: t(lang(), "blueprintUndone") });
     } catch {
-      setToast({ text: t("ar", "blueprintAddError"), error: true });
+      setToast({ text: t(lang(), "blueprintAddError"), error: true });
     }
     refreshAll();
   };
@@ -238,7 +246,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   const [quickLater, setQuickLater] = useState(false);
   const showQuickStart = loaded && needsQuickStart(preference) && !quickLater;
   const finishQuickStart = async ({ profile, habits, reminders }) => {
-    const first = preference ? {} : { display_name: user.name || "صديق بكور", evening_planning_enabled: true, evening_planning_offset_minutes: 30 };
+    const first = preference ? {} : { display_name: user.name || t(lang(), "appFriendName"), evening_planning_enabled: true, evening_planning_offset_minutes: 30 };
     await savePreference(user, preference, { ...first, ...profile });
     for (const habit of habits) await createRecord("Habit", user, habit);
     if (reminders) saveReminderSettings({ prayers: true });
@@ -247,7 +255,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     refreshAll();
     setSelected(today);
     setTab("day");
-    todayDay.notify(t("ar", "welcomeDone"));
+    todayDay.notify(t(lang(), "welcomeDone"));
   };
   // Back from the demo (letter Q): once per account on this phone, what was
   // built in it is offered (the website's demoCarry), after the welcome.
@@ -280,10 +288,10 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   };
   const [fingerprintOpen, setFingerprintOpen] = useState(false);
   const saveFingerprint = async (changes) => {
-    await savePreference(user, preference, preference ? changes : { ...changes, display_name: user.name || "صديق بكور", language: "ar" });
+    await savePreference(user, preference, preference ? changes : { ...changes, display_name: user.name || t(lang(), "appFriendName"), language: lang() });
     todayDay.reload();
     if (date !== today) otherDay.reload();
-    todayDay.notify(t("ar", "fingerprintSaved"));
+    todayDay.notify(t(lang(), "fingerprintSaved"));
   };
 
   // A tap on a reminder opens its screen; «تم» on an adhan marks that prayer
@@ -305,20 +313,20 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     setTab("now");
     notify.dismiss(response.notification.request.identifier);
     const block = todayDay.schedule.find((item) => item.id === done.blockId);
-    if (!todayDay.head || !block || todayDay.conflicts.length) todayDay.notify(t("ar", "reminderNeedsPlan"));
-    else if (todayDay.completedIds.has(block.id)) todayDay.notify(t("ar", "reminderPrayerAlready", { prayer: block.title }));
+    if (!todayDay.head || !block || todayDay.conflicts.length) todayDay.notify(t(lang(), "reminderNeedsPlan"));
+    else if (todayDay.completedIds.has(block.id)) todayDay.notify(t(lang(), "reminderPrayerAlready", { prayer: block.title }));
     else todayDay.completeRoutineStep(block, {}).then((result) => { if (!result.ok && result.text) todayDay.showMessage(result.text); });
   }, [response, todayDay.ready, todayDay.schedule]);
   return (
     <View style={styles.flex}>
       <View style={styles.header}>
-        <Pressable style={styles.brandRow} onPress={() => setTab("now")} accessibilityRole="button" accessibilityLabel="بكور، إلى الآن">
+        <Pressable style={styles.brandRow} onPress={() => setTab("now")} accessibilityRole="button" accessibilityLabel={t(lang(), "appHomeLabel")}>
           <Image source={require("./assets/bakoor-icon.png")} style={styles.mark} />
-          <Txt weight={700} color={colors.ink} style={styles.brand}>بكور</Txt>
+          <Txt weight={700} color={colors.ink} style={styles.brand}>{t(lang(), "appName")}</Txt>
         </Pressable>
         {user.demo && (
-          <Pressable onPress={() => setTab("account")} accessibilityRole="button" accessibilityLabel={t("ar", "demoBanner")} hitSlop={8} style={styles.demoBadge}>
-            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "demoBadge")}</Txt>
+          <Pressable onPress={() => setTab("account")} accessibilityRole="button" accessibilityLabel={t(lang(), "demoBanner")} hitSlop={8} style={styles.demoBadge}>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "demoBadge")}</Txt>
           </Pressable>
         )}
       </View>
@@ -340,7 +348,8 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
         {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} today={today} schedule={todayDay.snapshot?.schedule || null} completedIds={todayDay.completedIds} onFingerprint={() => setFingerprintOpen(true)} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
-        {TABS.map(({ key, label, Icon }) => {
+        {TABS.map(({ key, label: labelKey, Icon }) => {
+          const label = t(lang(), labelKey);
           const on = tab === key;
           return (
             <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={styles.tab}>
@@ -357,7 +366,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
           <Txt size="meta" weight={600} color={toast.error ? "#ffd7dc" : colors.surface} style={styles.flex}>{toast.text}</Txt>
           {toast.undo && (
             <Pressable onPress={undoBlueprint} accessibilityRole="button" style={styles.toastUndo}>
-              <Txt weight={700} color={colors.dawnAction}>{t("ar", "undo")}</Txt>
+              <Txt weight={700} color={colors.dawnAction}>{t(lang(), "undo")}</Txt>
             </Pressable>
           )}
         </Row>
@@ -384,7 +393,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   launch: { backgroundColor: "#0b132b", alignItems: "center", justifyContent: "center" },
   launchIcon: { width: 96, height: 96, borderRadius: 24 },

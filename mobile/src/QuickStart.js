@@ -7,8 +7,8 @@ import { prayerMethods, validPrayerMethod } from "@/lib/prayerMethods";
 import { guessRegion, methodForCountry } from "@/lib/regionDefaults";
 import { INTENTION_KEYS, WAKE_CHOICES, parseClock, quickStartDay, quickStartProfile, validQuickStartPlace } from "@/lib/quickStart";
 import { prayerRequest } from "@/lib/liveDay";
-import { clock12 } from "@/lib/timeWheel";
-import { ArrowLeft, ArrowRight, BedDouble, BellRing, Check, ChevronDown, MapPin, MoonStar, ShieldCheck, Sparkles } from "./icons";
+import { BedDouble, BellRing, Check, ChevronDown, MapPin, MoonStar, ShieldCheck, Sparkles } from "./icons";
+import { ArrowForward, ArrowBack } from "./directionIcons";
 import { Switch } from "./AccountScreen";
 import { Choices } from "./FingerprintScreen";
 import { refreshMonths, todayTimes } from "./prayerTimes";
@@ -16,6 +16,7 @@ import { notify } from "./reminders";
 import Sheet from "./Sheet";
 import { colors, radius, shadow } from "./theme";
 import { Button, Field, Num, Row, Txt } from "./ui";
+import { lang, styleSheet, clockText } from "./lang";
 
 // The first run (the website's QuickStart, letter O): three short screens,
 // the place and today's prayer times, wake and sleep, one intention, and the
@@ -27,9 +28,9 @@ const STEPS = 3;
 function deviceZone() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; }
 }
-const shown = (value) => { const minutes = parseClock(value); return minutes === null ? "—" : clock12(minutes); };
+const shown = (value) => { const minutes = parseClock(value); return minutes === null ? "—" : clockText(minutes); };
 // "17:00" → ["5:00", "م"], for the prayer tiles (the number keeps its own order).
-const parts = (value) => { const minutes = parseClock(value); return minutes === null ? ["—", ""] : clock12(minutes).split(" "); };
+const parts = (value) => { const minutes = parseClock(value); return minutes === null ? ["—", ""] : clockText(minutes).split(" "); };
 
 export default function QuickStart({ preference, habits = [], today, onFinish, onSkip }) {
   const insets = useSafeAreaInsets();
@@ -85,7 +86,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
   const next = () => {
     if (step === 1 && (!valid || !validPrayerMethod(place.calculation_method))) {
       setEditingPlace(true);
-      setError(t("ar", "quickPlaceRequired"));
+      setError(t(lang(), "quickPlaceRequired"));
       return;
     }
     setError("");
@@ -98,22 +99,22 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
     let state = await notify.permission();
     if (state !== "granted") state = await notify.requestPermission();
     if (state === "granted") setReminders(true);
-    else setReminderNote(t("ar", "phonePrayerRemindersDenied"));
+    else setReminderNote(t(lang(), "phonePrayerRemindersDenied"));
   };
   const finish = async () => {
     setSaving(true);
     setError("");
     try {
-      const profile = quickStartProfile({ place: { ...place, location_source: "manual", latitude: null, longitude: null }, day, language: "ar", timezone: times.timezone || deviceZone() });
+      const profile = quickStartProfile({ place: { ...place, location_source: "manual", latitude: null, longitude: null }, day, language: lang(), timezone: times.timezone || deviceZone() });
       const item = intention ? libraryItem(intention) : null;
       const newHabits = item && !libraryItemAdded(item, habits) ? [habitFromLibrary(item)] : [];
       await onFinish({ profile, habits: newHabits, reminders });
     } catch {
-      setError(t("ar", "fingerprintSaveError"));
+      setError(t(lang(), "fingerprintSaveError"));
       setSaving(false);
     }
   };
-  const placeLabel = [place.city, place.country].map((value) => String(value || "").trim()).filter(Boolean).join("، ");
+  const placeLabel = [place.city, place.country].map((value) => String(value || "").trim()).filter(Boolean).join(t(lang(), "listComma"));
 
   return (
     <Modal visible animationType="fade" onRequestClose={() => { if (step > 1) setStep(step - 1); }} statusBarTranslucent>
@@ -121,11 +122,11 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
         <Row style={styles.top}>
           <View style={styles.mark}><Sparkles size={22} color={colors.dawnAction} /></View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt size="meta" weight={700} color={colors.goldText}>{t("ar", "quickStep", { step, total: STEPS })}</Txt>
-            <Txt weight={700} style={styles.title} accessibilityRole="header">{t("ar", `quickTitle_${step}`)}</Txt>
+            <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "quickStep", { step, total: STEPS })}</Txt>
+            <Txt weight={700} style={styles.title} accessibilityRole="header">{t(lang(), `quickTitle_${step}`)}</Txt>
           </View>
           <Pressable onPress={onSkip} accessibilityRole="button" style={styles.skip}>
-            <Txt weight={600} color={colors.muted}>{t("ar", "welcomeSkip")}</Txt>
+            <Txt weight={600} color={colors.muted}>{t(lang(), "welcomeSkip")}</Txt>
           </Pressable>
         </Row>
         <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -133,44 +134,44 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
         </View>
 
         <ScrollView ref={scroller} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Txt color={colors.muted} style={styles.lead}>{t("ar", `quickDescription_${step}`)}</Txt>
+          <Txt color={colors.muted} style={styles.lead}>{t(lang(), `quickDescription_${step}`)}</Txt>
 
           {step === 1 && (
             <View style={styles.card}>
               <Row style={{ gap: 8 }}>
                 <MapPin size={18} color={colors.goldText} />
                 <View style={[styles.flex, { gap: 0 }]}>
-                  <Txt weight={700}>{placeLabel || t("ar", "quickPlaceUnknown")}</Txt>
-                  {method && <Txt size="meta" color={colors.muted}>{method[2]}</Txt>}
+                  <Txt weight={700}>{placeLabel || t(lang(), "quickPlaceUnknown")}</Txt>
+                  {method && <Txt size="meta" color={colors.muted}>{method[lang() === "en" ? 1 : 2]}</Txt>}
                 </View>
               </Row>
-              <Row style={styles.prayers} accessibilityLabel={t("ar", "quickTodayTimes")}>
+              <Row style={styles.prayers} accessibilityLabel={t(lang(), "quickTodayTimes")}>
                 {PRAYERS.map((key) => (
                   <View key={key} style={styles.prayer}>
-                    <Txt size="meta" align="center" color={colors.muted}>{t("ar", `prayer${key}`)}</Txt>
+                    <Txt size="meta" align="center" color={colors.muted}>{t(lang(), `prayer${key}`)}</Txt>
                     <Num weight={700} align="center" style={styles.prayerTime}>{times.state === "ready" ? parts(times.timings?.[key])[0] : "--:--"}</Num>
                     {times.state === "ready" && <Txt size="meta" align="center" color={colors.muted}>{parts(times.timings?.[key])[1]}</Txt>}
                   </View>
                 ))}
               </Row>
-              {times.state === "loading" && valid && <Txt size="meta" color={colors.muted} accessibilityLiveRegion="polite">{t("ar", "quickTimesLoading")}</Txt>}
-              {times.state === "unavailable" && valid && <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{t("ar", "quickTimesUnavailable")}</Txt>}
-              <Button kind="secondary" label={t("ar", "quickChangePlace")} icon={<MapPin size={16} color={colors.indigo} />} onPress={() => setEditingPlace((open) => !open)} />
+              {times.state === "loading" && valid && <Txt size="meta" color={colors.muted} accessibilityLiveRegion="polite">{t(lang(), "quickTimesLoading")}</Txt>}
+              {times.state === "unavailable" && valid && <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{t(lang(), "quickTimesUnavailable")}</Txt>}
+              <Button kind="secondary" label={t(lang(), "quickChangePlace")} icon={<MapPin size={16} color={colors.indigo} />} onPress={() => setEditingPlace((open) => !open)} />
               {editingPlace && (
                 <View style={{ gap: 10 }}>
                   <View style={{ gap: 6 }}>
-                    <Txt weight={700} style={styles.label}>{t("ar", "fingerprintCity")}</Txt>
-                    <Field value={place.city} onChangeText={(city) => { setPlace((current) => ({ ...current, city })); setError(""); }} placeholder="Cairo" autoCapitalize="words" accessibilityLabel={t("ar", "fingerprintCity")} />
+                    <Txt weight={700} style={styles.label}>{t(lang(), "fingerprintCity")}</Txt>
+                    <Field value={place.city} onChangeText={(city) => { setPlace((current) => ({ ...current, city })); setError(""); }} placeholder="Cairo" autoCapitalize="words" accessibilityLabel={t(lang(), "fingerprintCity")} />
                   </View>
                   <View style={{ gap: 6 }}>
-                    <Txt weight={700} style={styles.label}>{t("ar", "fingerprintCountry")}</Txt>
-                    <Field value={place.country} onChangeText={(country) => { setCountry(country); setError(""); }} placeholder="Egypt" autoCapitalize="words" accessibilityLabel={t("ar", "fingerprintCountry")} />
+                    <Txt weight={700} style={styles.label}>{t(lang(), "fingerprintCountry")}</Txt>
+                    <Field value={place.country} onChangeText={(country) => { setCountry(country); setError(""); }} placeholder="Egypt" autoCapitalize="words" accessibilityLabel={t(lang(), "fingerprintCountry")} />
                   </View>
-                  <Txt size="meta" color={colors.muted}>تُكتب بالإنجليزية كما في الموقع، لأن خدمة المواقيت تبحث بها.</Txt>
+                  <Txt size="meta" color={colors.muted}>{t(lang(), "appPlaceEnglishHint")}</Txt>
                   <View style={{ gap: 6 }}>
-                    <Txt weight={700} style={styles.label}>{t("ar", "prayerMethodLabel")}</Txt>
-                    <Pressable onPress={() => setMethodOpen(true)} accessibilityRole="button" accessibilityLabel={`${t("ar", "prayerMethodLabel")}: ${method ? method[2] : ""}`} style={styles.select}>
-                      <Txt style={styles.flex} numberOfLines={1}>{method ? method[2] : t("ar", "prayerMethodRequired")}</Txt>
+                    <Txt weight={700} style={styles.label}>{t(lang(), "prayerMethodLabel")}</Txt>
+                    <Pressable onPress={() => setMethodOpen(true)} accessibilityRole="button" accessibilityLabel={`${t(lang(), "prayerMethodLabel")}: ${method ? method[lang() === "en" ? 1 : 2] : ""}`} style={styles.select}>
+                      <Txt style={styles.flex} numberOfLines={1}>{method ? method[lang() === "en" ? 1 : 2] : t(lang(), "prayerMethodRequired")}</Txt>
                       <ChevronDown size={18} color={colors.muted} />
                     </Pressable>
                   </View>
@@ -178,22 +179,22 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
               )}
               <Row style={{ gap: 8 }}>
                 <ShieldCheck size={16} color={colors.green} />
-                <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "quickTrust")}</Txt>
+                <Txt size="meta" color={colors.muted} style={styles.flex}>{t(lang(), "quickTrust")}</Txt>
               </Row>
             </View>
           )}
 
           {step === 2 && (
             <View style={styles.card}>
-              <Row style={{ gap: 8 }}><MoonStar size={18} color={colors.goldText} /><Txt weight={700} style={styles.flex}>{t("ar", "quickWakeTitle")}</Txt></Row>
-              <Choices label={t("ar", "quickWakeTitle")} options={WAKE_CHOICES} value={wake} text={(value) => t("ar", `quickWake_${value}`)} onChange={setWake} hideLabel columns={1} />
-              <Row style={{ gap: 8 }}><BedDouble size={18} color={colors.goldText} /><Txt weight={700} style={styles.flex}>{t("ar", "welcomeSleepTitle")}</Txt></Row>
-              <Choices label={t("ar", "welcomeSleepTitle")} options={SLEEP_GOALS} value={sleepMinutes} text={(value) => t("ar", "welcomeSleepHours", { value: value / 60 })} onChange={setSleepMinutes} hideLabel compact columns={2} />
+              <Row style={{ gap: 8 }}><MoonStar size={18} color={colors.goldText} /><Txt weight={700} style={styles.flex}>{t(lang(), "quickWakeTitle")}</Txt></Row>
+              <Choices label={t(lang(), "quickWakeTitle")} options={WAKE_CHOICES} value={wake} text={(value) => t(lang(), `quickWake_${value}`)} onChange={setWake} hideLabel columns={1} />
+              <Row style={{ gap: 8 }}><BedDouble size={18} color={colors.goldText} /><Txt weight={700} style={styles.flex}>{t(lang(), "welcomeSleepTitle")}</Txt></Row>
+              <Choices label={t(lang(), "welcomeSleepTitle")} options={SLEEP_GOALS} value={sleepMinutes} text={(value) => t(lang(), "welcomeSleepHours", { value: value / 60 })} onChange={setSleepMinutes} hideLabel compact columns={2} />
               <View style={styles.result} accessibilityLiveRegion="polite">
                 <Txt weight={600}>
                   {day.fromPrayers
-                    ? t("ar", "quickDayResult", { wake: shown(day.sleep_wake_time), bed: shown(day.sleep_start_time), start: shown(day.day_start_time), end: shown(day.day_end_time) })
-                    : t("ar", "quickDayFallback", { start: shown(day.day_start_time), end: shown(day.day_end_time) })}
+                    ? t(lang(), "quickDayResult", { wake: shown(day.sleep_wake_time), bed: shown(day.sleep_start_time), start: shown(day.day_start_time), end: shown(day.day_end_time) })
+                    : t(lang(), "quickDayFallback", { start: shown(day.day_start_time), end: shown(day.day_end_time) })}
                 </Txt>
               </View>
             </View>
@@ -203,18 +204,18 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
             <>
               <View style={styles.card}>
                 <View style={{ gap: 2 }}>
-                  <Txt weight={700}>{t("ar", "quickIntentionTitle")}</Txt>
-                  <Txt size="meta" color={colors.muted}>{t("ar", "quickIntentionHint")}</Txt>
+                  <Txt weight={700}>{t(lang(), "quickIntentionTitle")}</Txt>
+                  <Txt size="meta" color={colors.muted}>{t(lang(), "quickIntentionHint")}</Txt>
                 </View>
-                <View accessibilityRole="radiogroup" accessibilityLabel={t("ar", "quickIntentionTitle")} style={{ gap: 8 }}>
+                <View accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "quickIntentionTitle")} style={{ gap: 8 }}>
                   {INTENTION_KEYS.map((key) => {
                     const item = HABIT_LIBRARY.find((entry) => entry.key === key);
                     const added = libraryItemAdded(item, habits);
                     const on = intention === key;
-                    const title = localizeTitle(item.title, "ar");
-                    const minimum = t("ar", "quickMinimum", { value: item.minimum_amount, unit: t("ar", `habitUnit_${item.unit}`) });
+                    const title = localizeTitle(item.title, lang());
+                    const minimum = t(lang(), "quickMinimum", { value: item.minimum_amount, unit: t(lang(), `habitUnit_${item.unit}`) });
                     return (
-                      <Pressable key={key} onPress={() => setIntention(on ? "" : key)} disabled={added} accessibilityRole="radio" accessibilityState={{ checked: on || added, disabled: added }} accessibilityLabel={`${title}، ${minimum}`} style={[styles.intention, (on || added) && styles.intentionOn, added && { opacity: 0.6 }]}>
+                      <Pressable key={key} onPress={() => setIntention(on ? "" : key)} disabled={added} accessibilityRole="radio" accessibilityState={{ checked: on || added, disabled: added }} accessibilityLabel={`${title}${t(lang(), "listComma")}${minimum}`} style={[styles.intention, (on || added) && styles.intentionOn, added && { opacity: 0.6 }]}>
                         <View style={[styles.flex, { gap: 0 }]}>
                           <Txt weight={700} color={on ? colors.indigo : colors.ink}>{title}</Txt>
                           <Txt size="meta" color={colors.muted}>{minimum}</Txt>
@@ -229,10 +230,10 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
                 <Row style={{ gap: 12 }}>
                   <BellRing size={18} color={colors.goldText} />
                   <View style={[styles.flex, { gap: 2 }]}>
-                    <Txt weight={700}>{t("ar", "prayerRemindersLabel")}</Txt>
-                    <Txt size="meta" color={colors.muted}>{t("ar", "quickRemindersHint")}</Txt>
+                    <Txt weight={700}>{t(lang(), "prayerRemindersLabel")}</Txt>
+                    <Txt size="meta" color={colors.muted}>{t(lang(), "quickRemindersHint")}</Txt>
                   </View>
-                  <Switch checked={reminders} label={t("ar", "prayerRemindersLabel")} onChange={toggleReminders} />
+                  <Switch checked={reminders} label={t(lang(), "prayerRemindersLabel")} onChange={toggleReminders} />
                 </Row>
                 {reminderNote ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{reminderNote}</Txt> : null}
               </View>
@@ -243,21 +244,21 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
           {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}
           <Row style={{ gap: 8 }}>
-            {step > 1 && <Button kind="secondary" label={t("ar", "back")} onPress={() => { setError(""); setStep((current) => current - 1); }} disabled={saving} icon={<ArrowRight size={17} color={colors.indigo} />} style={styles.flex} />}
+            {step > 1 && <Button kind="secondary" label={t(lang(), "back")} onPress={() => { setError(""); setStep((current) => current - 1); }} disabled={saving} icon={<ArrowBack size={17} color={colors.indigo} />} style={styles.flex} />}
             {step < STEPS
-              ? <Button label={t("ar", step === 1 ? "quickConfirmPlace" : "fingerprintContinue")} onPress={next} icon={<ArrowLeft size={17} color={colors.dawnInk} />} style={styles.grow} />
-              : <Button label={t("ar", "quickBuildDay")} onPress={finish} busy={saving} icon={<Check size={18} color={colors.dawnInk} />} style={styles.grow} />}
+              ? <Button label={t(lang(), step === 1 ? "quickConfirmPlace" : "fingerprintContinue")} onPress={next} icon={<ArrowForward size={17} color={colors.dawnInk} />} style={styles.grow} />
+              : <Button label={t(lang(), "quickBuildDay")} onPress={finish} busy={saving} icon={<Check size={18} color={colors.dawnInk} />} style={styles.grow} />}
           </Row>
         </View>
 
         {methodOpen && (
-          <Sheet title={t("ar", "prayerMethodLabel")} onClose={() => setMethodOpen(false)}>
+          <Sheet title={t(lang(), "prayerMethodLabel")} onClose={() => setMethodOpen(false)}>
             <View>
-              {prayerMethods.map(([id, , arabic]) => {
+              {prayerMethods.map(([id, english, arabic]) => {
                 const on = id === Number(place.calculation_method);
                 return (
                   <Pressable key={id} onPress={() => { setMethodChosen(true); setPlace((current) => ({ ...current, calculation_method: id })); setMethodOpen(false); }} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.option, on && styles.optionOn]}>
-                    <Txt style={styles.flex} weight={on ? 700 : 400} color={on ? colors.indigo : colors.ink}>{arabic}</Txt>
+                    <Txt style={styles.flex} weight={on ? 700 : 400} color={on ? colors.indigo : colors.ink}>{lang() === "en" ? english : arabic}</Txt>
                     {on && <Check size={18} color={colors.indigo} />}
                   </Pressable>
                 );
@@ -270,7 +271,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   grow: { flex: 2 },
   screen: { flex: 1, backgroundColor: colors.canvas },

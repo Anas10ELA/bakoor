@@ -92,3 +92,6 @@ export { default as Send } from "lucide-react-native/icons/send";
 export { default as Trash2 } from "lucide-react-native/icons/trash-2";
 export { default as Download } from "lucide-react-native/icons/download";
 export { default as ChevronLeft } from "lucide-react-native/icons/chevron-left";
+export { default as ChevronRight } from "lucide-react-native/icons/chevron-right";
+export { default as Languages } from "lucide-react-native/icons/languages";
+export { default as Palette } from "lucide-react-native/icons/palette";

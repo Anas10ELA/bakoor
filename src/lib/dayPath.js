@@ -227,7 +227,9 @@ export function buildHabitTasks(habits = [], habitLogs = [], date = getLocalDate
     .map((habit) => {
       const amount = Number(habit.amount || 1);
       const minimumAmount = Math.min(amount, Number(habit.minimum_amount || 1));
-      const unit = t(language, `habitUnit_${habit.unit}`);
+      // A known unit is translated; one the person typed is shown as written.
+      const unitKey = `habitUnit_${habit.unit}`;
+      const unit = t(language, unitKey) === unitKey ? String(habit.unit || "") : t(language, unitKey);
       return {
         id: `habit-${habit.id}-${date}`,
         // Shown in the person's language (stored titles are Arabic); habit_title keeps the stored one.

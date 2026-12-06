@@ -6,6 +6,7 @@ import { ArrowDownToLine, Check } from "./icons";
 import Sheet from "./Sheet";
 import { colors } from "./theme";
 import { Button, Txt } from "./ui";
+import { lang } from "./lang";
 
 // Once, after signing in on a phone where the demo was tried (letter Q, the
 // website's DemoCarrySheet): what was built in it, «انقلها إلى حسابي» or
@@ -14,11 +15,11 @@ export default function DemoCarrySheet({ offer, onCarry, onDecline }) {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const items = [...offer.habits, ...offer.tasks, ...offer.blocks].map(({ record }) => localizeTitle(record.title, "ar"));
+  const items = [...offer.habits, ...offer.tasks, ...offer.blocks].map(({ record }) => localizeTitle(record.title, lang()));
   const parts = [
-    offer.habits.length && t("ar", "demoCarryHabits", { count: offer.habits.length }),
-    offer.tasks.length && t("ar", "demoCarryTasks", { count: offer.tasks.length }),
-    offer.blocks.length && t("ar", "demoCarryBlocks", { count: offer.blocks.length }),
+    offer.habits.length && t(lang(), "demoCarryHabits", { count: offer.habits.length }),
+    offer.tasks.length && t(lang(), "demoCarryTasks", { count: offer.tasks.length }),
+    offer.blocks.length && t(lang(), "demoCarryBlocks", { count: offer.blocks.length }),
   ].filter(Boolean);
 
   const carry = async () => {
@@ -29,7 +30,7 @@ export default function DemoCarrySheet({ offer, onCarry, onDecline }) {
       await onCarry(offer);
       setDone(true);
     } catch (issue) {
-      setError(t("ar", /network/i.test(String(issue?.message || "")) ? "demoCarryOffline" : "demoCarryError"));
+      setError(t(lang(), /network/i.test(String(issue?.message || "")) ? "demoCarryOffline" : "demoCarryError"));
     } finally {
       setWorking(false);
     }
@@ -37,15 +38,15 @@ export default function DemoCarrySheet({ offer, onCarry, onDecline }) {
 
   return (
     <Sheet
-      title={t("ar", done ? "demoCarryDoneTitle" : "demoCarryTitle")}
-      lead={done ? t("ar", "demoCarryDoneBody", { count: carryCount(offer) }) : t("ar", "demoCarryLead", { what: parts.join(t("ar", "listComma")) })}
+      title={t(lang(), done ? "demoCarryDoneTitle" : "demoCarryTitle")}
+      lead={done ? t(lang(), "demoCarryDoneBody", { count: carryCount(offer) }) : t(lang(), "demoCarryLead", { what: parts.join(t(lang(), "listComma")) })}
       onClose={() => { if (!working) onDecline(); }}
       footer={done ? (
-        <Button label={t("ar", "noteDone")} onPress={onDecline} icon={<Check size={18} color={colors.dawnInk} />} />
+        <Button label={t(lang(), "noteDone")} onPress={onDecline} icon={<Check size={18} color={colors.dawnInk} />} />
       ) : (
         <View style={{ gap: 8 }}>
-          <Button label={t("ar", working ? "demoCarryWorking" : error ? "demoCarryRetry" : "demoCarryAccept")} onPress={carry} busy={working} icon={<ArrowDownToLine size={18} color={colors.dawnInk} />} />
-          <Button kind="secondary" label={t("ar", "demoCarryDecline")} onPress={onDecline} disabled={working} />
+          <Button label={t(lang(), working ? "demoCarryWorking" : error ? "demoCarryRetry" : "demoCarryAccept")} onPress={carry} busy={working} icon={<ArrowDownToLine size={18} color={colors.dawnInk} />} />
+          <Button kind="secondary" label={t(lang(), "demoCarryDecline")} onPress={onDecline} disabled={working} />
         </View>
       )}
     >
@@ -54,7 +55,7 @@ export default function DemoCarrySheet({ offer, onCarry, onDecline }) {
           {items.slice(0, 6).map((title, index) => (
             <Txt key={`${title}-${index}`} weight={600}>{`• ${title}`}</Txt>
           ))}
-          {items.length > 6 && <Txt size="meta" color={colors.muted}>{t("ar", "demoCarryMore", { count: items.length - 6 })}</Txt>}
+          {items.length > 6 && <Txt size="meta" color={colors.muted}>{t(lang(), "demoCarryMore", { count: items.length - 6 })}</Txt>}
         </View>
       )}
       {error ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt> : null}

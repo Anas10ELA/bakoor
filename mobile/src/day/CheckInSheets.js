@@ -5,12 +5,14 @@ import { buildHabitResultPayload, clearedHabitResult, habitOutcome, habitQuickAm
 import { localizeTitle, t } from "@/lib/i18n";
 import { habitUnitLabel } from "@/lib/habitForm";
 import { recoverySuggestions } from "@/lib/liveDay";
-import { ArrowLeft, CalendarDays, Check, CircleCheckBig, Clock3, Gauge, Lightbulb, Minimize2, Minus, MoonStar, Plus, X } from "../icons";
+import { CalendarDays, Check, CircleCheckBig, Clock3, Gauge, Lightbulb, Minimize2, Minus, MoonStar, Plus, X } from "../icons";
+import { ArrowForward } from "../directionIcons";
 import Sheet from "../Sheet";
 import { colors, radius } from "../theme";
 import { Button, Field, Num, Row, Txt } from "../ui";
 import { formatDuration } from "./format";
 import { taskLook } from "./Timeline";
+import { lang, styleSheet } from "../lang";
 
 // The questions a tick can open (the website's dialogs): «كم أخذت؟» after a
 // task, the habit's real result, and «لم أستطع» (where the block goes now).
@@ -57,44 +59,44 @@ function ActualTimeSheet({ day, block }) {
 
   return (
     <Sheet
-      kicker={t("ar", "actualTimeKicker")}
-      title={t("ar", "actualTimeTitle")}
-      lead={t("ar", "actualTimeDescription")}
+      kicker={t(lang(), "actualTimeKicker")}
+      title={t(lang(), "actualTimeTitle")}
+      lead={t(lang(), "actualTimeDescription")}
       onClose={day.closeCheckIn}
-      footer={<Principle text={t("ar", "actualTimePrinciple")} />}
+      footer={<Principle text={t(lang(), "actualTimePrinciple")} />}
     >
       <Row style={[styles.task, { backgroundColor: soft }]}>
         <View style={styles.taskIcon}><Icon size={18} color={color} /></View>
         <View style={styles.flex}>
           <Txt weight={600} numberOfLines={2}>{block.title}</Txt>
-          <Txt size="meta" color={colors.muted}>{t("ar", "actualTimePlanned", { value: formatDuration(block.duration) })}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "actualTimePlanned", { value: formatDuration(block.duration) })}</Txt>
         </View>
       </Row>
-      <Txt weight={600}>{t("ar", "actualTimeMinutes")}</Txt>
+      <Txt weight={600}>{t(lang(), "actualTimeMinutes")}</Txt>
       <Row style={styles.stepper}>
-        <StepButton label={t("ar", "decreaseTime")} onPress={() => change(-5)}><Minus size={20} color={colors.indigo} /></StepButton>
+        <StepButton label={t(lang(), "decreaseTime")} onPress={() => change(-5)}><Minus size={20} color={colors.indigo} /></StepButton>
         <Row style={styles.stepValue}>
           <Field
             value={String(minutes)}
             onChangeText={(text) => setMinutes(Math.max(1, Math.min(720, Number(text.replace(/[^0-9]/g, "")) || 1)))}
             keyboardType="number-pad"
             maxLength={3}
-            accessibilityLabel={t("ar", "actualTimeMinutes")}
+            accessibilityLabel={t(lang(), "actualTimeMinutes")}
             style={styles.stepInput}
           />
-          <Txt color={colors.muted}>{t("ar", "minuteShort")}</Txt>
+          <Txt color={colors.muted}>{t(lang(), "minuteShort")}</Txt>
         </Row>
-        <StepButton label={t("ar", "increaseTime")} onPress={() => change(5)}><Plus size={20} color={colors.indigo} /></StepButton>
+        <StepButton label={t(lang(), "increaseTime")} onPress={() => change(5)}><Plus size={20} color={colors.indigo} /></StepButton>
       </Row>
       {block.isMinimum && (
         <View style={{ gap: 8 }}>
-          <Txt weight={600}>{t("ar", "minimumDoneQuestion")}</Txt>
-          <Segment options={[[false, t("ar", "minimumDoneRest")], [true, t("ar", "minimumDoneAll")]]} value={finished} onChange={setFinished} />
-          {!finished && <Txt size="meta" color={colors.muted}>{t("ar", "minimumDoneHint")}</Txt>}
+          <Txt weight={600}>{t(lang(), "minimumDoneQuestion")}</Txt>
+          <Segment options={[[false, t(lang(), "minimumDoneRest")], [true, t(lang(), "minimumDoneAll")]]} value={finished} onChange={setFinished} />
+          {!finished && <Txt size="meta" color={colors.muted}>{t(lang(), "minimumDoneHint")}</Txt>}
         </View>
       )}
-      <Button label={t("ar", "saveTimeAndComplete")} onPress={() => day.completeTask(block, minutes, finished)} icon={<Check size={18} color={colors.dawnInk} />} />
-      <Button kind="secondary" label={t("ar", "completeWithoutTime")} onPress={() => day.completeTask(block, undefined, finished)} />
+      <Button label={t(lang(), "saveTimeAndComplete")} onPress={() => day.completeTask(block, minutes, finished)} icon={<Check size={18} color={colors.dawnInk} />} />
+      <Button kind="secondary" label={t(lang(), "completeWithoutTime")} onPress={() => day.completeTask(block, undefined, finished)} />
     </Sheet>
   );
 }
@@ -119,7 +121,7 @@ export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, k
   const quick = habitQuickAmounts(habit);
   const actual = Number(amount || 0);
   const status = habitOutcome({ actual_amount: actual }, habit);
-  const unit = habitUnitLabel(habit.unit, "ar");
+  const unit = habitUnitLabel(habit.unit, lang());
   const canClear = Number(existing?.actual_amount || 0) > 0;
 
   const save = async (payload) => {
@@ -129,7 +131,7 @@ export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, k
       await onSubmit(payload, habit);
       onClose();
     } catch {
-      setError(t("ar", "habitResultSaveError"));
+      setError(t(lang(), "habitResultSaveError"));
       setSaving(false);
     }
   };
@@ -138,15 +140,15 @@ export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, k
     save(buildHabitResultPayload({ habit, logDate, actualAmount: actual, durationMinutes: duration, note }));
   };
   const chips = [
-    ["full", t("ar", "habitQuickFull"), `${quick.full} ${unit}`, status === "full", () => setAmount(String(quick.full))],
-    ...(quick.hasDistinctMinimum ? [["minimum", t("ar", "habitQuickMinimum"), `${quick.minimum} ${unit}`, status === "minimum" && actual === quick.minimum, () => setAmount(String(quick.minimum))]] : []),
-    ["some", t("ar", "habitQuickSome"), t("ar", "habitActualAmount"), status === "partial", () => { if (actual >= quick.minimum) setAmount(""); }],
+    ["full", t(lang(), "habitQuickFull"), `${quick.full} ${unit}`, status === "full", () => setAmount(String(quick.full))],
+    ...(quick.hasDistinctMinimum ? [["minimum", t(lang(), "habitQuickMinimum"), `${quick.minimum} ${unit}`, status === "minimum" && actual === quick.minimum, () => setAmount(String(quick.minimum))]] : []),
+    ["some", t(lang(), "habitQuickSome"), t(lang(), "habitActualAmount"), status === "partial", () => { if (actual >= quick.minimum) setAmount(""); }],
   ];
   const StatusIcon = status === "full" ? CircleCheckBig : status === "minimum" ? Minimize2 : Gauge;
 
   return (
-    <Sheet kicker={kicker || t("ar", "habitActualResult")} title={localizeTitle(habit.title, "ar")} lead={t("ar", "habitCheckInDescription")} onClose={onClose}>
-      <Row style={{ gap: 8 }} accessibilityLabel={t("ar", "habitChooseResult")}>
+    <Sheet kicker={kicker || t(lang(), "habitActualResult")} title={localizeTitle(habit.title, lang())} lead={t(lang(), "habitCheckInDescription")} onClose={onClose}>
+      <Row style={{ gap: 8 }} accessibilityLabel={t(lang(), "habitChooseResult")}>
         {chips.map(([id, label, small, on, onPress]) => (
           <Pressable key={id} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.quick, on && styles.quickOn]}>
             <Txt size="meta" weight={600} align="center" color={on ? colors.indigo : colors.ink}>{label}</Txt>
@@ -155,39 +157,39 @@ export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, k
         ))}
       </Row>
       {status === "none"
-        ? <Txt size="meta" color={colors.muted}>{t("ar", "habitPickResultFirst")}</Txt>
+        ? <Txt size="meta" color={colors.muted}>{t(lang(), "habitPickResultFirst")}</Txt>
         : (
           <Row style={[styles.status, status === "partial" && { backgroundColor: colors.indigoSoft }]}>
             <StatusIcon size={20} color={status === "partial" ? colors.indigo : colors.green} />
             <View style={styles.flex}>
-              <Txt weight={600}>{t("ar", `habitResult_${status}`)}</Txt>
-              <Txt size="meta" color={colors.muted}>{t("ar", "habitResultTarget", { value: quick.full, unit })}</Txt>
+              <Txt weight={600}>{t(lang(), `habitResult_${status}`)}</Txt>
+              <Txt size="meta" color={colors.muted}>{t(lang(), "habitResultTarget", { value: quick.full, unit })}</Txt>
             </View>
           </Row>
         )}
       <Row style={{ gap: 12, alignItems: "flex-start" }}>
         <View style={[styles.flex, { gap: 6 }]}>
-          <Txt size="meta" weight={600}>{t("ar", "habitActualAmount")}</Txt>
+          <Txt size="meta" weight={600}>{t(lang(), "habitActualAmount")}</Txt>
           <Row style={{ gap: 8 }}>
             <Field value={amount} onChangeText={(text) => setAmount(text.replace(/[^0-9.]/g, ""))} keyboardType="decimal-pad" placeholder="0" style={styles.fieldFlex} />
             <Txt size="meta" color={colors.muted}>{unit}</Txt>
           </Row>
         </View>
         <View style={[styles.flex, { gap: 6 }]}>
-          <Txt size="meta" weight={600}>{t("ar", "habitActualTime")}</Txt>
+          <Txt size="meta" weight={600}>{t(lang(), "habitActualTime")}</Txt>
           <Row style={{ gap: 8 }}>
             <Field value={duration} onChangeText={(text) => setDuration(text.replace(/[^0-9]/g, "").slice(0, 4))} keyboardType="number-pad" style={styles.fieldFlex} />
-            <Txt size="meta" color={colors.muted}>{t("ar", "minuteShort")}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), "minuteShort")}</Txt>
           </Row>
         </View>
       </Row>
       <View style={{ gap: 6 }}>
-        <Txt size="meta" weight={600}>{t("ar", "habitNoteOptional")}</Txt>
-        <Field value={note} onChangeText={setNote} maxLength={500} placeholder={t("ar", "habitNotePlaceholder")} />
+        <Txt size="meta" weight={600}>{t(lang(), "habitNoteOptional")}</Txt>
+        <Field value={note} onChangeText={setNote} maxLength={500} placeholder={t(lang(), "habitNotePlaceholder")} />
       </View>
       {!!error && <Txt color={colors.coral} accessibilityLiveRegion="polite">{error}</Txt>}
-      <Button label={t("ar", existing ? "updateHabitResult" : "saveHabitResult")} onPress={submit} busy={saving} disabled={actual <= 0} icon={<Check size={18} color={colors.dawnInk} />} />
-      {canClear && <Button kind="secondary" label={t("ar", "habitClearResult")} onPress={() => save(clearedHabitResult(habit, logDate))} disabled={saving} icon={<X size={16} color={colors.indigo} />} />}
+      <Button label={t(lang(), existing ? "updateHabitResult" : "saveHabitResult")} onPress={submit} busy={saving} disabled={actual <= 0} icon={<Check size={18} color={colors.dawnInk} />} />
+      {canClear && <Button kind="secondary" label={t(lang(), "habitClearResult")} onPress={() => save(clearedHabitResult(habit, logDate))} disabled={saving} icon={<X size={16} color={colors.indigo} />} />}
     </Sheet>
   );
 }
@@ -199,26 +201,26 @@ function RecoverySheet({ day, block }) {
   const dayEnd = dayEndMinutes(timeToMinutes(day.dayStart), day.dayEnd);
   const suggestions = recoverySuggestions(block, day.schedule, dayEnd, minuteOnPlanDate(day.date, now));
   const options = [
-    { id: "nearest", Icon: Clock3, title: t("ar", "recoverNearest"), start: suggestions.nearest, description: suggestions.nearest !== null ? t("ar", "recoverAt", { time: minutesToTime(suggestions.nearest % 1440) }) : "", disabled: suggestions.nearest === null },
-    { id: "afterPrayer", Icon: MoonStar, title: t("ar", "recoverAfterPrayer"), start: suggestions.afterPrayer, description: suggestions.afterPrayer !== null ? t("ar", "recoverAfterPrayerAt", { time: minutesToTime(suggestions.afterPrayer % 1440) }) : "", disabled: suggestions.afterPrayer === null },
-    { id: "tomorrow", Icon: CalendarDays, title: t("ar", "recoverTomorrow"), start: null, description: t("ar", "recoverTomorrowDescription"), disabled: !block.sourceId },
+    { id: "nearest", Icon: Clock3, title: t(lang(), "recoverNearest"), start: suggestions.nearest, description: suggestions.nearest !== null ? t(lang(), "recoverAt", { time: minutesToTime(suggestions.nearest % 1440) }) : "", disabled: suggestions.nearest === null },
+    { id: "afterPrayer", Icon: MoonStar, title: t(lang(), "recoverAfterPrayer"), start: suggestions.afterPrayer, description: suggestions.afterPrayer !== null ? t(lang(), "recoverAfterPrayerAt", { time: minutesToTime(suggestions.afterPrayer % 1440) }) : "", disabled: suggestions.afterPrayer === null },
+    { id: "tomorrow", Icon: CalendarDays, title: t(lang(), "recoverTomorrow"), start: null, description: t(lang(), "recoverTomorrowDescription"), disabled: !block.sourceId },
   ];
 
   return (
     <Sheet
-      kicker={t("ar", "recoveryKicker")}
-      title={t("ar", "recoveryTitle")}
-      lead={t("ar", "recoveryDescription", { title: block.title })}
+      kicker={t(lang(), "recoveryKicker")}
+      title={t(lang(), "recoveryTitle")}
+      lead={t(lang(), "recoveryDescription", { title: block.title })}
       onClose={day.closeCheckIn}
-      footer={<Principle text={t("ar", "recoveryPrinciple")} />}
+      footer={<Principle text={t(lang(), "recoveryPrinciple")} />}
     >
-      {options.some((option) => option.disabled && option.id !== "tomorrow") && <Txt size="meta" color={colors.muted}>{t("ar", "recoverNoSpace")}</Txt>}
+      {options.some((option) => option.disabled && option.id !== "tomorrow") && <Txt size="meta" color={colors.muted}>{t(lang(), "recoverNoSpace")}</Txt>}
       {options.filter((option) => !option.disabled).map(({ id, Icon, title, description, start }) => (
         <Pressable
           key={id}
           onPress={() => day.recover(block, id, start)}
           accessibilityRole="button"
-          accessibilityLabel={`${title}، ${description}`}
+          accessibilityLabel={`${title}${t(lang(), "listComma")}${description}`}
           style={({ pressed }) => [styles.option, pressed && { opacity: 0.7 }]}
         >
           <View style={styles.optionIcon}><Icon size={19} color={colors.indigo} /></View>
@@ -226,14 +228,14 @@ function RecoverySheet({ day, block }) {
             <Txt weight={600}>{title}</Txt>
             <Txt size="meta" color={colors.muted}>{id === "tomorrow" ? description : <Num size="meta" color={colors.muted}>{description}</Num>}</Txt>
           </View>
-          <ArrowLeft size={17} color={colors.muted} />
+          <ArrowForward size={17} color={colors.muted} />
         </Pressable>
       ))}
     </Sheet>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   fieldFlex: { flex: 1, minWidth: 0 },
   principle: { gap: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },

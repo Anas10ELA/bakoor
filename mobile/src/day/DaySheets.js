@@ -10,13 +10,14 @@ import { colors, radius } from "../theme";
 import { Button, Field, Num, Row, Txt } from "../ui";
 import { formatDuration } from "./format";
 import { Bolts } from "./Setup";
+import { lang, styleSheet } from "../lang";
 
 const ENERGY = ["low", "medium", "high"];
 
 // The live day's one «…» button (DESIGN.md, Live day screen).
 export function DayMenuButton({ onPress }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t("ar", "dayActions")} style={styles.menuButton}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t(lang(), "dayActions")} style={styles.menuButton}>
       <Ellipsis size={22} color={colors.ink} />
     </Pressable>
   );
@@ -27,14 +28,14 @@ export function DayMenuButton({ onPress }) {
 export function DayMenu({ day, onClose, onEdit, onRescue, onReview, onShare = null }) {
   const estimate = estimateAccuracy(day.schedule, day.snapshot?.actual_by_block || {});
   const items = [
-    { key: "edit", Icon: GripVertical, label: t("ar", "editDayPath"), onPress: onEdit },
-    { key: "rescue", Icon: LifeBuoy, label: t("ar", "rescueDay"), onPress: onRescue },
-    { key: "review", Icon: day.review ? CheckCircle2 : ClipboardCheck, label: t("ar", day.review ? "reviewCompleted" : "reviewMyDay"), onPress: onReview },
+    { key: "edit", Icon: GripVertical, label: t(lang(), "editDayPath"), onPress: onEdit },
+    { key: "rescue", Icon: LifeBuoy, label: t(lang(), "rescueDay"), onPress: onRescue },
+    { key: "review", Icon: day.review ? CheckCircle2 : ClipboardCheck, label: t(lang(), day.review ? "reviewCompleted" : "reviewMyDay"), onPress: onReview },
     // «شارك روتيني» (letter N): the day's habits and tasks as a template link.
-    ...(onShare ? [{ key: "share", Icon: Share2, label: t("ar", "blueprintShareMenu"), onPress: onShare }] : []),
+    ...(onShare ? [{ key: "share", Icon: Share2, label: t(lang(), "blueprintShareMenu"), onPress: onShare }] : []),
   ];
   return (
-    <Sheet title={t("ar", "dayActions")} onClose={onClose}>
+    <Sheet title={t(lang(), "dayActions")} onClose={onClose}>
       {items.map(({ key, Icon, label, onPress }) => (
         <Pressable key={key} onPress={() => { onClose(); onPress(); }} accessibilityRole="button" style={({ pressed }) => [styles.menuItem, pressed && { opacity: 0.7 }]}>
           <Icon size={20} color={colors.indigo} />
@@ -44,7 +45,7 @@ export function DayMenu({ day, onClose, onEdit, onRescue, onReview, onShare = nu
       {estimate && (
         <Row style={styles.note}>
           <Gauge size={15} color={colors.muted} />
-          <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "estimateAccuracyDescription", { value: estimate.value, count: estimate.count })}</Txt>
+          <Txt size="meta" color={colors.muted} style={styles.flex}>{t(lang(), "estimateAccuracyDescription", { value: estimate.value, count: estimate.count })}</Txt>
         </Row>
       )}
     </Sheet>
@@ -66,19 +67,19 @@ export function RescueSheet({ day, onClose }) {
   };
   return (
     <Sheet
-      kicker={t("ar", "rescueDayKicker")}
-      title={t("ar", "rescueDayTitle")}
-      lead={t("ar", "rescueDayDescription")}
+      kicker={t(lang(), "rescueDayKicker")}
+      title={t(lang(), "rescueDayTitle")}
+      lead={t(lang(), "rescueDayDescription")}
       onClose={onClose}
       footer={(
         <Row style={styles.principle}>
           <Lightbulb size={15} color={colors.goldText} />
-          <Txt size="meta" color={colors.muted} style={styles.flex}>{t("ar", "rescueDayPrinciple")}</Txt>
+          <Txt size="meta" color={colors.muted} style={styles.flex}>{t(lang(), "rescueDayPrinciple")}</Txt>
         </Row>
       )}
     >
-      <Txt weight={600} style={styles.small14}>{t("ar", "currentEnergyNow")}</Txt>
-      <Row style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "currentEnergyNow")}>
+      <Txt weight={600} style={styles.small14}>{t(lang(), "currentEnergyNow")}</Txt>
+      <Row style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "currentEnergyNow")}>
         {ENERGY.map((value) => {
           const on = energy === value;
           return (
@@ -90,7 +91,7 @@ export function RescueSheet({ day, onClose }) {
               style={[styles.segmentItem, on && styles.segmentOn]}
             >
               <Bolts value={value} />
-              <Txt size="meta" weight={600} color={on ? colors.ink : colors.muted}>{t("ar", value)}</Txt>
+              <Txt size="meta" weight={600} color={on ? colors.ink : colors.muted}>{t(lang(), value)}</Txt>
             </Pressable>
           );
         })}
@@ -100,9 +101,9 @@ export function RescueSheet({ day, onClose }) {
         <View style={[styles.flex, { gap: 2 }]}>
           <Row style={{ gap: 6 }}>
             <Minimize2 size={16} color={colors.indigo} />
-            <Txt weight={600} style={styles.small14}>{t("ar", "useMinimumPlan")}</Txt>
+            <Txt weight={600} style={styles.small14}>{t(lang(), "useMinimumPlan")}</Txt>
           </Row>
-          <Txt size="meta" color={colors.muted}>{t("ar", "useMinimumPlanDescription")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "useMinimumPlanDescription")}</Txt>
         </View>
         <View style={[styles.track, useMinimum && styles.trackOn]}>
           <View style={[styles.knob, useMinimum && styles.knobOn]} />
@@ -112,15 +113,15 @@ export function RescueSheet({ day, onClose }) {
       <Row style={{ gap: 8 }}>
         <Row style={[styles.stat, styles.flex]}>
           <BriefcaseBusiness size={15} color={colors.muted} />
-          <Txt size="meta" weight={600}>{t("ar", "remainingTasks", { value: stats.remainingTasks })}</Txt>
+          <Txt size="meta" weight={600}>{t(lang(), "remainingTasks", { value: stats.remainingTasks })}</Txt>
         </Row>
         <Row style={[styles.stat, styles.flex]}>
           <ShieldCheck size={15} color={colors.green} />
-          <Txt size="meta" weight={600}>{t("ar", "protectedAnchors", { value: stats.protectedAnchors })}</Txt>
+          <Txt size="meta" weight={600}>{t(lang(), "protectedAnchors", { value: stats.protectedAnchors })}</Txt>
         </Row>
       </Row>
 
-      <Button label={t("ar", "rebuildRemainingDay")} onPress={apply} busy={busy} disabled={!stats.remainingTasks} icon={<LifeBuoy size={18} color={colors.dawnInk} />} />
+      <Button label={t(lang(), "rebuildRemainingDay")} onPress={apply} busy={busy} disabled={!stats.remainingTasks} icon={<LifeBuoy size={18} color={colors.dawnInk} />} />
     </Sheet>
   );
 }
@@ -141,7 +142,7 @@ export function ReviewSheet({ day, onClose, onPlanTomorrow }) {
     setBusy(false);
     if (!saved) return;
     onClose();
-    if (next) onPlanTomorrow(t("ar", "reviewSaved"));
+    if (next) onPlanTomorrow(t(lang(), "reviewSaved"));
   };
   const stats = [
     [`${summary.completionRate}%`, "completionRate"],
@@ -149,31 +150,31 @@ export function ReviewSheet({ day, onClose, onPlanTomorrow }) {
     [formatDuration(summary.deepWorkMinutes), "deepWorkDone"],
   ];
   return (
-    <Sheet kicker={t("ar", "dayReviewKicker")} title={t("ar", "dayReviewTitle")} lead={t("ar", "dayReviewDescription")} onClose={onClose}>
+    <Sheet kicker={t(lang(), "dayReviewKicker")} title={t(lang(), "dayReviewTitle")} lead={t(lang(), "dayReviewDescription")} onClose={onClose}>
       <Row style={{ gap: 8 }}>
         {stats.map(([value, key]) => (
-          <View key={key} style={[styles.result, styles.flex]} accessible accessibilityLabel={`${t("ar", key)}: ${value}`}>
+          <View key={key} style={[styles.result, styles.flex]} accessible accessibilityLabel={`${t(lang(), key)}: ${value}`}>
             {key === "deepWorkDone" ? <Txt weight={700}>{value}</Txt> : <Num weight={700}>{value}</Num>}
-            <Txt size="meta" color={colors.muted} align="center">{t("ar", key)}</Txt>
+            <Txt size="meta" color={colors.muted} align="center">{t(lang(), key)}</Txt>
           </View>
         ))}
       </Row>
 
-      <Txt weight={600} style={styles.small14}>{t("ar", "dayEnergyQuestion")}</Txt>
-      <Row style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "dayEnergyQuestion")}>
+      <Txt weight={600} style={styles.small14}>{t(lang(), "dayEnergyQuestion")}</Txt>
+      <Row style={styles.segment} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "dayEnergyQuestion")}>
         {ENERGY.map((value) => {
           const on = answers.energy === value;
           return (
             <Pressable key={value} onPress={() => set("energy")(value)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.segmentItem, on && styles.segmentOn]}>
               <Bolts value={value} />
-              <Txt size="meta" weight={600} color={on ? colors.ink : colors.muted}>{t("ar", value)}</Txt>
+              <Txt size="meta" weight={600} color={on ? colors.ink : colors.muted}>{t(lang(), value)}</Txt>
             </Pressable>
           );
         })}
       </Row>
 
-      <Txt weight={600} style={styles.small14}>{t("ar", "focusQuality")}</Txt>
-      <Row style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "focusQuality")}>
+      <Txt weight={600} style={styles.small14}>{t(lang(), "focusQuality")}</Txt>
+      <Row style={styles.stars} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "focusQuality")}>
         {[1, 2, 3, 4, 5].map((value) => {
           const on = value <= answers.focusQuality;
           return (
@@ -186,13 +187,13 @@ export function ReviewSheet({ day, onClose, onPlanTomorrow }) {
 
       {summary.completedTasks < summary.plannedTasks && (
         <>
-          <Txt weight={600} style={styles.small14}>{t("ar", "mainDeferredReason")}</Txt>
-          <Row style={styles.reasons} accessibilityRole="radiogroup" accessibilityLabel={t("ar", "mainDeferredReason")}>
+          <Txt weight={600} style={styles.small14}>{t(lang(), "mainDeferredReason")}</Txt>
+          <Row style={styles.reasons} accessibilityRole="radiogroup" accessibilityLabel={t(lang(), "mainDeferredReason")}>
             {DEFERRED_REASONS.map((key) => {
               const on = answers.deferredReason === key;
               return (
                 <Pressable key={key} onPress={() => set("deferredReason")(key)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[styles.reason, on && styles.reasonOn]}>
-                  <Txt size="meta" weight={on ? 700 : 500} color={on ? colors.ink : colors.muted}>{t("ar", `deferred_${key}`)}</Txt>
+                  <Txt size="meta" weight={on ? 700 : 500} color={on ? colors.ink : colors.muted}>{t(lang(), `deferred_${key}`)}</Txt>
                 </Pressable>
               );
             })}
@@ -200,23 +201,23 @@ export function ReviewSheet({ day, onClose, onPlanTomorrow }) {
         </>
       )}
 
-      <Txt weight={600} style={styles.small14}>{t("ar", "tomorrowAdjustment")}</Txt>
-      <Field value={answers.tomorrowAdjustment} onChangeText={set("tomorrowAdjustment")} placeholder={t("ar", "tomorrowAdjustmentPlaceholder")} accessibilityLabel={t("ar", "tomorrowAdjustment")} maxLength={200} />
+      <Txt weight={600} style={styles.small14}>{t(lang(), "tomorrowAdjustment")}</Txt>
+      <Field value={answers.tomorrowAdjustment} onChangeText={set("tomorrowAdjustment")} placeholder={t(lang(), "tomorrowAdjustmentPlaceholder")} accessibilityLabel={t(lang(), "tomorrowAdjustment")} maxLength={200} />
 
       <Pressable onPress={() => setPlanTomorrow((value) => !value)} accessibilityRole="switch" accessibilityState={{ checked: planTomorrow }} style={[styles.toggleRow, planTomorrow && styles.toggleRowOn]}>
         <View style={[styles.flex, { gap: 2 }]}>
           <Row style={{ gap: 6 }}>
             <CalendarClock size={16} color={colors.indigo} />
-            <Txt weight={600} style={styles.small14}>{t("ar", "planTomorrowAfterReview")}</Txt>
+            <Txt weight={600} style={styles.small14}>{t(lang(), "planTomorrowAfterReview")}</Txt>
           </Row>
-          <Txt size="meta" color={colors.muted}>{t("ar", "planTomorrowAfterReviewHint")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "planTomorrowAfterReviewHint")}</Txt>
         </View>
         <View style={[styles.track, planTomorrow && styles.trackOn]}>
           <View style={styles.knob} />
         </View>
       </Pressable>
 
-      <Button label={t("ar", day.review ? "updateReview" : "saveReview")} onPress={save} busy={busy} icon={<ClipboardCheck size={18} color={colors.dawnInk} />} />
+      <Button label={t(lang(), day.review ? "updateReview" : "saveReview")} onPress={save} busy={busy} icon={<ClipboardCheck size={18} color={colors.dawnInk} />} />
     </Sheet>
   );
 }
@@ -226,12 +227,12 @@ export function RescueSummary({ summary }) {
   if (!summary) return null;
   const left = summary.unscheduled?.length || 0;
   return (
-    <Row style={styles.summary} accessibilityLabel={t("ar", "rescueSummaryTitle")}>
+    <Row style={styles.summary} accessibilityLabel={t(lang(), "rescueSummaryTitle")}>
       <LifeBuoy size={19} color={colors.indigo} />
       <View style={[styles.flex, { gap: 2 }]}>
-        <Txt weight={700} style={styles.small14}>{t("ar", "rescueSummaryTitle")}</Txt>
-        <Txt size="meta" color={colors.muted}>{t("ar", "rescueSummaryDescription", { saved: formatDuration(summary.savedMinutes || 0) })}</Txt>
-        {left > 0 && <Txt size="meta" weight={600} color={colors.coral}>{t("ar", "rescueUnscheduled", { value: left })}</Txt>}
+        <Txt weight={700} style={styles.small14}>{t(lang(), "rescueSummaryTitle")}</Txt>
+        <Txt size="meta" color={colors.muted}>{t(lang(), "rescueSummaryDescription", { saved: formatDuration(summary.savedMinutes || 0) })}</Txt>
+        {left > 0 && <Txt size="meta" weight={600} color={colors.coral}>{t(lang(), "rescueUnscheduled", { value: left })}</Txt>}
       </View>
     </Row>
   );
@@ -247,18 +248,18 @@ export function ConflictCard({ day }) {
       <Row style={{ gap: 12, alignItems: "flex-start" }}>
         <TriangleAlert size={20} color={colors.coral} />
         <View style={[styles.flex, { gap: 4 }]}>
-          <Txt weight={700}>{t("ar", "memoryConflict")}</Txt>
-          <Txt size="meta" color={colors.muted}>{t("ar", "memoryConflictBody")}</Txt>
+          <Txt weight={700}>{t(lang(), "memoryConflict")}</Txt>
+          <Txt size="meta" color={colors.muted}>{t(lang(), "memoryConflictBody")}</Txt>
         </View>
       </Row>
       {versions.map((version) => {
         const expanded = open === version.id;
         return (
           <View key={version.id} style={styles.version}>
-            <Txt weight={700} style={styles.small14}>{t("ar", "memoryVersion", { value: version.revision })}</Txt>
-            <Txt size="meta" color={colors.muted}>{t("ar", "memoryProgress", { done: version.done, total: version.total })}</Txt>
+            <Txt weight={700} style={styles.small14}>{t(lang(), "memoryVersion", { value: version.revision })}</Txt>
+            <Txt size="meta" color={colors.muted}>{t(lang(), "memoryProgress", { done: version.done, total: version.total })}</Txt>
             <Pressable onPress={() => setOpen(expanded ? "" : version.id)} accessibilityRole="button" accessibilityState={{ expanded }} style={styles.previewHead}>
-              <Txt size="meta" weight={600} color={colors.indigo} style={styles.flex}>{t("ar", "memoryPreview")}</Txt>
+              <Txt size="meta" weight={600} color={colors.indigo} style={styles.flex}>{t(lang(), "memoryPreview")}</Txt>
               <ChevronDown size={16} color={colors.muted} style={expanded && { transform: [{ rotate: "180deg" }] }} />
             </Pressable>
             {expanded && (
@@ -272,7 +273,7 @@ export function ConflictCard({ day }) {
                 ))}
               </View>
             )}
-            <Button kind="secondary" label={t("ar", "memoryUseVersion")} onPress={() => day.resolve(version.record)} disabled={day.saving} icon={<Check size={16} color={colors.indigo} />} />
+            <Button kind="secondary" label={t(lang(), "memoryUseVersion")} onPress={() => day.resolve(version.record)} disabled={day.saving} icon={<Check size={16} color={colors.indigo} />} />
           </View>
         );
       })}
@@ -280,7 +281,7 @@ export function ConflictCard({ day }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   small14: { fontSize: 14, lineHeight: 22 },
   menuButton: { width: 48, height: 48, borderRadius: radius.control, alignItems: "center", justifyContent: "center" },

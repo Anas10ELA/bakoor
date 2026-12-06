@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useKeepAwake } from "expo-keep-awake";
 import { formatCountdown, sessionElapsedSeconds, toggleSession } from "@/lib/countdown";
@@ -12,6 +12,7 @@ import { taskLook } from "./day/Timeline";
 import Reservoir from "./Reservoir";
 import { colors, radius } from "./theme";
 import { Num, Row, Txt } from "./ui";
+import { lang, styleSheet } from "./lang";
 
 // The running timer (the website's useFocusTimer): it ticks each second,
 // and saves a checkpoint every five seconds and whenever the app leaves the
@@ -77,19 +78,19 @@ export default function FocusScreen({ focus, onFinish }) {
         <Row style={styles.header}>
           <Row style={{ gap: 8 }}>
             <Focus size={18} color={colors.green} />
-            <Txt size="meta" weight={700} color={colors.green}>{t("ar", "focusMode")}</Txt>
+            <Txt size="meta" weight={700} color={colors.green}>{t(lang(), "focusMode")}</Txt>
           </Row>
-          <Pressable onPress={close} disabled={finishing} accessibilityRole="button" accessibilityLabel={t("ar", "exitFocus")} style={styles.close}>
+          <Pressable onPress={close} disabled={finishing} accessibilityRole="button" accessibilityLabel={t(lang(), "exitFocus")} style={styles.close}>
             <X size={20} color={colors.muted} />
           </Pressable>
         </Row>
         <ScrollView contentContainerStyle={[styles.main, { paddingBottom: insets.bottom + 32 }]}>
-          <Txt weight={700} align="center" color={colors.green} style={styles.kicker}>{t("ar", "oneTaskNow")}</Txt>
+          <Txt weight={700} align="center" color={colors.green} style={styles.kicker}>{t(lang(), "oneTaskNow")}</Txt>
           <Txt weight={700} align="center" style={styles.title}>{block.title}</Txt>
           {focus.error && (
             <Row style={styles.error} accessibilityLiveRegion="polite">
               <TriangleAlert size={18} color={colors.coral} />
-              <Txt size="meta" color={colors.coral} style={styles.flex}>{t("ar", "focusStorageError")}</Txt>
+              <Txt size="meta" color={colors.coral} style={styles.flex}>{t(lang(), "focusStorageError")}</Txt>
             </Row>
           )}
           <Txt align="center" color={colors.muted} style={styles.small}>
@@ -98,28 +99,28 @@ export default function FocusScreen({ focus, onFinish }) {
           {block.isMinimum && (
             <Row style={styles.minimum}>
               <Minimize2 size={15} color={colors.goldText} />
-              <Txt size="meta" weight={700} color={colors.goldText}>{`${t("ar", "minimumTarget")}: ${block.minimumVersion}`}</Txt>
+              <Txt size="meta" weight={700} color={colors.goldText}>{`${t(lang(), "minimumTarget")}: ${block.minimumVersion}`}</Txt>
             </Row>
           )}
           <Row style={styles.display}>
-            <Reservoir block={block} fraction={progress.countdown.fraction} moving={running && !progress.overtime} label={t("ar", "focusTimeRemaining")} height={200} />
-            <View style={styles.timer} accessible accessibilityLabel={t("ar", "focusTimeRemaining")}>
+            <Reservoir block={block} fraction={progress.countdown.fraction} moving={running && !progress.overtime} label={t(lang(), "focusTimeRemaining")} height={200} />
+            <View style={styles.timer} accessible accessibilityLabel={t(lang(), "focusTimeRemaining")}>
               <Timer size={22} color={color} />
               <Num weight={700} style={[styles.clock, { color: progress.overtime ? colors.ink : color }]}>
                 {progress.overtime ? "+" : ""}{formatCountdown(Math.abs(progress.remainingSeconds))}
               </Num>
-              <Txt color={colors.muted} style={styles.small}>{t("ar", progress.overtime ? "overtime" : "focusTimeRemaining")}</Txt>
-              <Txt size="meta" color={colors.muted} style={{ minHeight: 20 }}>{running ? "" : t("ar", "countdownPaused")}</Txt>
+              <Txt color={colors.muted} style={styles.small}>{t(lang(), progress.overtime ? "overtime" : "focusTimeRemaining")}</Txt>
+              <Txt size="meta" color={colors.muted} style={{ minHeight: 20 }}>{running ? "" : t(lang(), "countdownPaused")}</Txt>
             </View>
           </Row>
           <Row style={styles.controls}>
             <Pressable onPress={toggle} disabled={finishing} accessibilityRole="button" accessibilityState={{ selected: !running }} style={({ pressed }) => [styles.control, styles.pause, pressed && styles.pressed]}>
               {running ? <Pause size={19} color={colors.ink} /> : <Play size={19} color={colors.ink} />}
-              <Txt weight={700}>{t("ar", running ? "pause" : "resume")}</Txt>
+              <Txt weight={700}>{t(lang(), running ? "pause" : "resume")}</Txt>
             </Pressable>
             <Pressable onPress={finish} disabled={finishing} accessibilityRole="button" style={({ pressed }) => [styles.control, styles.finish, (pressed || finishing) && styles.pressed]}>
               <CircleCheckBig size={19} color={colors.dawnInk} />
-              <Txt weight={700} color={colors.dawnInk}>{t("ar", "finishTask")}</Txt>
+              <Txt weight={700} color={colors.dawnInk}>{t(lang(), "finishTask")}</Txt>
             </Pressable>
           </Row>
         </ScrollView>
@@ -135,11 +136,11 @@ export function FocusRecovery({ focus }) {
   if (!focus.recovery && !focus.error) return null;
   const record = focus.recovery;
   return (
-    <View style={styles.recovery} accessibilityLabel={t("ar", "savedFocusTitle")}>
+    <View style={styles.recovery} accessibilityLabel={t(lang(), "savedFocusTitle")}>
       {focus.error && (
         <Row style={styles.error} accessibilityLiveRegion="polite">
           <TriangleAlert size={18} color={colors.coral} />
-          <Txt size="meta" color={colors.coral} style={styles.flex}>{t("ar", focus.error.code === "FOCUS_CHANGED" ? "focusChanged" : "focusStorageError")}</Txt>
+          <Txt size="meta" color={colors.coral} style={styles.flex}>{t(lang(), focus.error.code === "FOCUS_CHANGED" ? "focusChanged" : "focusStorageError")}</Txt>
         </Row>
       )}
       {record && (
@@ -147,22 +148,22 @@ export function FocusRecovery({ focus }) {
           <Row style={{ gap: 12, alignItems: "flex-start" }}>
             <Timer size={20} color={colors.green} style={{ marginTop: 2 }} />
             <View style={[styles.flex, { gap: 4 }]}>
-              <Txt size="meta" color={colors.muted}>{t("ar", "savedFocusTitle")}</Txt>
+              <Txt size="meta" color={colors.muted}>{t(lang(), "savedFocusTitle")}</Txt>
               <Txt weight={700}>{record.block.title}</Txt>
               <Txt size="meta" color={colors.muted}>
-                <Num size="meta" color={colors.muted}>{formatCountdown(recoveredTimer(record).elapsedMs / 1000)}</Num>{` · ${t("ar", "savedFocusTime")}`}
+                <Num size="meta" color={colors.muted}>{formatCountdown(recoveredTimer(record).elapsedMs / 1000)}</Num>{` · ${t(lang(), "savedFocusTime")}`}
               </Txt>
             </View>
           </Row>
-          {!focus.canResume && <Txt size="meta" color={colors.muted}>{t("ar", "focusPlanChanged")}</Txt>}
+          {!focus.canResume && <Txt size="meta" color={colors.muted}>{t(lang(), "focusPlanChanged")}</Txt>}
           <View style={{ gap: 8 }}>
             <Pressable onPress={focus.resume} disabled={!focus.canResume} accessibilityRole="button" accessibilityState={{ disabled: !focus.canResume }} style={({ pressed }) => [styles.control, styles.finish, !focus.canResume && styles.disabled, pressed && styles.pressed]}>
               <Play size={17} color={colors.dawnInk} />
-              <Txt weight={700} color={colors.dawnInk}>{t("ar", "resumeSavedFocus")}</Txt>
+              <Txt weight={700} color={colors.dawnInk}>{t(lang(), "resumeSavedFocus")}</Txt>
             </Pressable>
-            <Pressable onPress={() => focus.discard()} accessibilityRole="button" accessibilityHint={t("ar", "endSavedFocusHint")} style={({ pressed }) => [styles.control, styles.pause, pressed && styles.pressed]}>
+            <Pressable onPress={() => focus.discard()} accessibilityRole="button" accessibilityHint={t(lang(), "endSavedFocusHint")} style={({ pressed }) => [styles.control, styles.pause, pressed && styles.pressed]}>
               <Square size={16} color={colors.ink} />
-              <Txt weight={600}>{t("ar", "endSavedFocus")}</Txt>
+              <Txt weight={600}>{t(lang(), "endSavedFocus")}</Txt>
             </Pressable>
           </View>
         </>
@@ -171,7 +172,7 @@ export function FocusRecovery({ focus }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = styleSheet({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.canvas },
   header: { minHeight: 64, justifyContent: "space-between", paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: colors.hairline, backgroundColor: colors.surface },

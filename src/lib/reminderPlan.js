@@ -8,7 +8,7 @@ import { addDays } from "./blueprint.js";
 import { t } from "./i18n.js";
 import { applyOffsets, jumuahDay, normalizeRules } from "./prayerRules.js";
 import { PRAYER_LEADS, dateAtMinute, upcomingReminders } from "./reminders.js";
-import { clock12 } from "./timeWheel.js";
+import { clockIn } from "./timeWheel.js";
 
 export const REMINDER_DAYS = 7;
 // Android keeps at most 500 alarms per app; a week is far below that.
@@ -55,7 +55,7 @@ export function phoneReminders({ days = [], rules = null, now = new Date(), pray
       }
       const jumuah = friday && event.prayer === "Dhuhr";
       const name = jumuah ? t(language, "prayerJumuahName") : t(language, PRAYER_NAMES[event.prayer]);
-      const time = clock12(minutes[event.prayer]);
+      const time = clockIn(minutes[event.prayer], language);
       all.push({
         id: event.id,
         kind: "prayer",
@@ -74,7 +74,7 @@ export function phoneReminders({ days = [], rules = null, now = new Date(), pray
     const going = Number(prayerRules.jumuah.lead) || 0;
     if (prayers && friday && going > early && minutes.Dhuhr !== null) {
       const at = dateAtMinute(day.date, minutes.Dhuhr - going, zone);
-      if (at > now) all.push({ id: `${day.date}:Jumuah-go`, kind: "jumuah", prayer: "Dhuhr", date: day.date, at, title: t(language, "jumuahGoTitle"), body: t(language, "jumuahGoBody", { time: clock12(minutes.Dhuhr) }), channel: "adhan", category: null });
+      if (at > now) all.push({ id: `${day.date}:Jumuah-go`, kind: "jumuah", prayer: "Dhuhr", date: day.date, at, title: t(language, "jumuahGoTitle"), body: t(language, "jumuahGoBody", { time: clockIn(minutes.Dhuhr, language) }), channel: "adhan", category: null });
     }
   }
   const seen = new Set();
