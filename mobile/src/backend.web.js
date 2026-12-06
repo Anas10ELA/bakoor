@@ -18,6 +18,8 @@ export async function signIn() { const store = read(); delete store.signedOut; w
 export const signUp = signIn;
 export async function sendEmailCode() { return guest.$id; }
 export const confirmEmailCode = signIn;
+// Google in the preview: the same guest (no real account, no Google page).
+export const signInWithGoogle = signIn;
 export async function signOut() { write({ ...read(), signedOut: true }); }
 
 const matches = (record, filter) => Object.entries(filter).every(([key, value]) => (Array.isArray(value) ? value.includes(record[key]) : record[key] === value));

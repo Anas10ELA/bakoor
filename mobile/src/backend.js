@@ -1,4 +1,6 @@
-import { Account, Client, ID, Query, TablesDB } from "react-native-appwrite";
+import { Account, Client, ID, OAuthProvider, Query, TablesDB } from "react-native-appwrite";
+import * as WebBrowser from "expo-web-browser";
+import { newOAuthState, oauthCallback, readOAuthReturn } from "@/lib/oauthReturn";
 import { APPWRITE_DATABASE, fromRow, rowPermissions, tableId, toRow } from "@/lib/appwriteRows";
 import { createDayPlanRepository, taskProgress } from "@/lib/dayMemory";
 import app from "../app.json";
@@ -39,6 +41,21 @@ export async function sendEmailCode(email) {
 
 export async function confirmEmailCode(userId, code) {
   await account.createSession({ userId, secret: code });
+  return account.get();
+}
+
+// «المتابعة عبر Google» (letter P): Appwrite's page in the phone's secure
+// browser, back to appwrite-callback-bakoor:// with a token for this sign-in
+// only (`state`), exchanged for the session. Google must be switched on in
+// Appwrite (Auth → Google, with the owner's Google Cloud client).
+export async function signInWithGoogle() {
+  const callback = oauthCallback(APPWRITE_PROJECT);
+  const state = newOAuthState();
+  const url = account.createOAuth2Token({ provider: OAuthProvider.Google, success: callback, failure: callback, state });
+  const result = await WebBrowser.openAuthSessionAsync(String(url), callback);
+  const back = readOAuthReturn(result, { state, callback });
+  if (back.issue) throw Object.assign(new Error(back.issue), { type: back.issue });
+  await account.createSession({ userId: back.userId, secret: back.secret });
   return account.get();
 }
 

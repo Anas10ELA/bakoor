@@ -60,7 +60,7 @@ Base44 منصة لبناء مواقع الويب أساساً؛ تعمل خلف�
 - **المشروع:** مشروع واحد «Bakoor» في Appwrite Cloud، ومنصة Android باسم الحزمة (ولاحقاً iOS).
   - [مُشغَّل 4 ديسمبر، بموافقة المالك] أُنشئت المؤسسة `bakoor` (الخطة المجانية `tier-0`، بلا وسيلة دفع) والمشروع `bakoor` في فرانكفورت (`fra`، الأقرب لمصر والخليج). نقطة الاتصال للتطبيق: `https://fra.cloud.appwrite.io/v1`، ومعرّف المشروع `bakoor` (ليسا سراً؛ يُكتبان في التطبيق).
   - **حدود الخطة المجانية المهمة لنا:** قاعدة بيانات واحدة (تكفي: الجداول التسعة في قاعدة واحدة)، 75 ألف مستخدم، 500 ألف قراءة و250 ألف كتابة شهرياً، مشروعان، 3 منصات، دالتان بلا جدولة (cron)، 1000 رسالة. **المشروع المجاني يتوقف بعد 7 أيام بلا نشاط**: أثناء التطوير قبل النشر قد نحتاج فتحه أو استعماله أسبوعياً، وقبل الإطلاق العام نراجع الحاجة لخطة Pro.
-  - [مُشغَّل 4 ديسمبر] **طرق الدخول:** مفعّل: البريد وكلمة المرور، ورمز البريد (OTP). مُطفأ: الهاتف، والرابط السحري، والمجهول. (الدعوات وJWT بقيا كما هما: الدعوات لفريق admins، وJWT لدوال الخادم لاحقاً.) **Google لم يُفعَّل بعد:** يحتاج معرّف عميل وسرّاً من Google Cloud Console باسم المالك، ثم يُضاف في Appwrite (Auth ← Google).
+  - [مُشغَّل 4 ديسمبر] **طرق الدخول:** مفعّل: البريد وكلمة المرور، ورمز البريد (OTP). مُطفأ: الهاتف، والرابط السحري، والمجهول. (الدعوات وJWT بقيا كما هما: الدعوات لفريق admins، وJWT لدوال الخادم لاحقاً.) **Google لم يُفعَّل بعد:** يحتاج معرّف عميل وسرّاً من Google Cloud Console باسم المالك، ثم يُضاف في Appwrite (Auth ← Google). التطبيق جاهز له منذ P (القسم «P، تمّ»).
 - **الجداول:** [مُشغَّل 4 ديسمبر] قاعدة واحدة `bakoor` (TablesDB) فيها الجداول التسعة بالمعرّفات `user_preference`، `task`، `time_block`، `habit`، `habit_log`، `goal`، `daily_review`، `day_plan`، `feedback`، بنفس حقول `base44/entities/*.jsonc` وأنواعها وحدودها وقيمها الافتراضية والحقول الإلزامية (عدد الأعمدة يطابق Base44: 48، 21، 19، 15، 8، 6، 11، 6، 5). كل الأعمدة «available».
   - التحويل: التاريخ نص `YYYY-MM-DD` (10)، والوقت `HH:MM` (5)، والمعرّفات نص (64)، والقوائم أعمدة مصفوفة (`gratitude`، `parent_ids`، `repeat_days`)، و`latitude_adjustment_method`/`asr_school` أعداد بحدود 0–3 و0–1 (قيم enum الرقمية نفسها).
   - الكائنات المتداخلة نص JSON: `prayer_rules`، `balance`، `event` (text)، و`snapshot` (mediumtext، لأن خطة اليوم قد تكبر).
@@ -418,6 +418,28 @@ Base44 منصة لبناء مواقع الويب أساساً؛ تعمل خلف�
   - `expo-doctor`: 19/20 (التنبيه القديم نفسه).
   - بناء الموقع ناجح.
 - [ثابت] على الهاتف لم يُجرَّب بعد: طلب الإذن من الترحيب، وتاريخ إنشاء الحساب من Appwrite (`$createdAt`)، وجلب شهر المواقيت لمدينة جديدة من الشبكة.
+
+**P، تمّ في التطبيق (6 ديسمبر)، وينتظر تفعيل Google في Appwrite.** «المتابعة عبر Google» بطريقة Appwrite الرسمية لـ React Native:
+- في شاشة الدخول (`mobile/src/SignIn.js`) بعد «أو»: زر الموقع نفسه، أبيض بحرف G بألوان Google، وأثناء الانتقال «ننقلك إلى Google…».
+- `signInWithGoogle` في `backend.js`:
+  - `account.createOAuth2Token` لـ Google، بالعودة إلى `appwrite-callback-bakoor://` وبقيمة `state` عشوائية لهذه المحاولة.
+  - تُفتح الصفحة في متصفح الهاتف الآمن (`expo-web-browser`، جلسة مصادقة)، لا في نافذة داخل التطبيق، لأن Google يرفض الدخول من النوافذ الداخلية.
+  - العودة تُقرأ بـ`readOAuthReturn`: عودة بلا `state` نفسه تُرفض. ثم `account.createSession` بالـ`userId` والـ`secret`.
+  - الإلغاء والرفض وGoogle المطفأ والبريد المسجّل بكلمة مرور: رسائل الموقع نفسها (`googleCancelled`، `googleFailed`، `googleUnavailable`، `googleEmailHasPassword`).
+- `app.json`: `scheme` صار `["bakoor", "appwrite-callback-bakoor"]`، فتعود الصفحة إلى التطبيق؛ وإضافة `expo-web-browser`.
+- المشترك: `src/lib/oauthReturn.js` (`oauthCallback`، `newOAuthState`، `readOAuthReturn`، `googleIssueFor`) بثلاثة اختبارات (`tests/oauthReturn.test.mjs`)، بلا `URL` لأن محرّك الهاتف قد لا يقرأ معاملاته.
+- حزمة جديدة: `expo-web-browser` (~58.1.0)، وهي في قائمة الحزم المسموح بها (§3.2) لـ Google. لا تغيير في مخطط Appwrite.
+- **ما ينتظر المالك** (حساباته، لا أدخلها أنا):
+  1. في Google Cloud Console باسمه: «OAuth client ID» من نوع «Web application». عنوان العودة فيه هو الذي تعرضه Appwrite عند تفعيل Google [استنتاجي: `https://fra.cloud.appwrite.io/v1/account/sessions/oauth2/callback/google/bakoor`].
+  2. في Appwrite: Auth ← Google ← تفعيل، ولصق المعرّف والسر.
+  - شاشة موافقة Google (الاسم «بكور» وصفحة الخصوصية) تحتاج نشرها في Google Cloud قبل أن يدخل غير المختبِرين.
+- [مُشغَّل] في المعاينة (375×812): الزر تحت «أو» كما في الموقع، والضغط عليه يُدخل ضيف المعاينة (بديل `backend.web.js`، لا صفحة Google ولا حساب حقيقي)، ثم يفتح «الآن».
+- [مُشغَّل] الفحوص:
+  - `node --test`: 433 ناجحة.
+  - `npx expo export --platform android`: 4.12 MiB (+0.02).
+  - `expo-doctor`: 19/20 (التنبيه القديم نفسه).
+  - `expo config --type introspect`: `appwrite-callback-bakoor` في مرشّح نوايا أندرويد.
+- [ثابت] لم يُجرَّب الدخول الحقيقي: Google غير مفعّل في Appwrite بعد، والتجربة على الهاتف تحتاج APK جديداً، لأن `expo-web-browser` حزمة أصلية والمخطط الجديد في `app.json`.
 
 ## 5. الجودة
 

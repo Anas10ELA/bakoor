@@ -2,7 +2,10 @@
   "expo": {
     "name": "بكور",
     "slug": "bakoor",
-    "scheme": "bakoor",
+    "scheme": [
+      "bakoor",
+      "appwrite-callback-bakoor"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/bakoor-icon.png",
@@ -64,7 +67,8 @@
           "icon": "./assets/notification-icon.png",
           "color": "#B9811F"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "backgroundColor": "#f9fafc"
   }
