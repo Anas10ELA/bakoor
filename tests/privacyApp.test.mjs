@@ -32,7 +32,10 @@ test("each claim about the app matches its code", () => {
   // to about 1 km, asked for only after a tap.
   assert.ok(dependencies.includes("expo-location"));
   const appConfig = JSON.parse(read("mobile/app.json")).expo;
-  assert.deepEqual(appConfig.android.blockedPermissions, ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION"]);
+  // Letter Z: nothing Bakoor does not use goes to Google Play: no drawing over
+  // other apps, no storage (the data file goes through Android's own picker).
+  assert.deepEqual(appConfig.android.blockedPermissions, ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]);
+  assert.match(read("mobile/src/exportFile.js"), /Directory\.pickDirectoryAsync\(\)/);
   const locationPlugin = appConfig.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-location")[1];
   assert.equal(locationPlugin.isAndroidBackgroundLocationEnabled, false);
   assert.equal(locationPlugin.isAndroidForegroundServiceEnabled, false);

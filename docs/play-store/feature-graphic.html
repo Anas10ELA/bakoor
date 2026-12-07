@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>بكور: صورة العرض في Google Play (1024×500)</title>
+<style>
+  /* Google Play feature graphic, 1024×500. Colours and type from DESIGN.md. */
+  @font-face { font-family: "Plex Arabic"; font-weight: 700; src: url("../../mobile/assets/fonts/IBMPlexSansArabic_700Bold.ttf"); }
+  @font-face { font-family: "Plex Arabic"; font-weight: 400; src: url("../../mobile/assets/fonts/IBMPlexSansArabic_400Regular.ttf"); }
+  html, body { margin: 0; }
+  .card {
+    width: 1024px; height: 500px; box-sizing: border-box; overflow: hidden; position: relative;
+    display: flex; align-items: center; gap: 56px; padding: 0 88px;
+    background: radial-gradient(120% 140% at 20% 110%, #3a2f5c 0%, #1c2541 45%, #0b132b 100%);
+    color: #f9fbff; font-family: "Plex Arabic", sans-serif;
+  }
+  .icon { width: 232px; height: 232px; border-radius: 52px; flex: none; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  h1 { margin: 0; font-size: 96px; line-height: 1.1; font-weight: 700; }
+  p { margin: 12px 0 0; font-size: 34px; line-height: 1.5; color: #b9c0cc; font-weight: 400; }
+  .dots { display: flex; gap: 14px; margin-top: 32px; }
+  .dots span { width: 18px; height: 18px; border-radius: 50%; border: 3px solid #ffc857; box-sizing: border-box; }
+  .dots span.done { background: #ffc857; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img class="icon" src="../../mobile/assets/bakoor-icon.png" alt="">
+    <div>
+      <h1>بكور</h1>
+      <p>رتّب يومك حول الصلوات الخمس</p>
+      <div class="dots" aria-hidden="true"><span class="done"></span><span class="done"></span><span class="done"></span><span></span><span></span></div>
+    </div>
+  </div>
+</body>
+</html>
