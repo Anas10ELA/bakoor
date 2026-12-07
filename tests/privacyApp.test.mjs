@@ -82,6 +82,17 @@ test("the widget (letter X): on the phone only, no permission, gone at sign-out"
   assert.match(page, /kept on the phone only, needs no permission, and is cleared when you sign out/);
 });
 
+test("the qibla (letter Y): the location stays on its screen; asked for on a tap", () => {
+  const qibla = read("mobile/src/QiblaScreen.js");
+  // Read, never written: no save, no request, no storage on that screen.
+  assert.doesNotMatch(qibla, /savePreference|fetch\(|storage\.|createRecord|updateRecord/);
+  assert.match(qibla, /const allow = async \(\) => \{[\s\S]*?askDeviceLocation\(\)/);
+  // Still one place that asks for the location.
+  assert.equal((mobile.match(/requestForegroundPermissionsAsync/g) || []).length, 1);
+  assert.match(page, /يُقرأ الموقع حين تفتح القبلة ويبقى في تلك الشاشة فقط: لا يُحفظ ولا يُرسل/);
+  assert.match(page, /stays on that screen only: it is not saved or sent/);
+});
+
 test("the copy of the account on the phone (letter U) is described as the code keeps it", () => {
   const backend = read("mobile/src/backend.js");
   // A copy of the account and the changes not sent yet, in MMKV.

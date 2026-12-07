@@ -6,7 +6,7 @@ import { freeDurationText } from "@/lib/dayGaps";
 import { freeUntilNextPrayer, getNowState, harvestTime } from "@/lib/nowView";
 import { blockCountdown, formatCountdown } from "@/lib/countdown";
 import { routineOffer } from "@/lib/routine";
-import { BedDouble, CalendarDays, Check, CheckCircle2, ClipboardCheck, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
+import { BedDouble, CalendarDays, Check, CheckCircle2, ClipboardCheck, Compass, Moon, Play, Plus, RotateCcw, Sun, Sunset } from "./icons";
 import { ArrowForward } from "./directionIcons";
 import { taskLook } from "./day/Timeline";
 import { Toast } from "./DayScreen";
@@ -16,7 +16,8 @@ import { NowWaiting, OverdueReview } from "./day/TaskCarry";
 import { FocusRecovery } from "./FocusScreen";
 import Reservoir from "./Reservoir";
 import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
-import { colors } from "./theme";
+import QiblaScreen from "./QiblaScreen";
+import { colors, radius } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
 import { lang, styleSheet } from "./lang";
 
@@ -41,6 +42,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
   const [waitingOpen, setWaitingOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [routine, setRoutine] = useState(null);
+  const [qibla, setQibla] = useState(false);
   const now = useClock(fast);
   const active = activeDay(now, day.dayStart, day.dayEnd);
   const isCurrentPlan = approved && day.date === active.date;
@@ -68,7 +70,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
         {day.conflicts.length > 0 && <ConflictCard day={day} />}
         {focus && <FocusRecovery focus={focus} />}
-        <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} />
+        <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} onQibla={() => setQibla(true)} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
         {isCurrentPlan && day.streak >= 2 && <Txt size="meta" weight={600} align="center" color={colors.goldText} style={styles.streak}>{t(lang(), "streakLine", { count: day.streak })}</Txt>}
         {isCurrentPlan && !day.conflicts.length && <RoutineStart offer={routineOffer(day.schedule, day.completedIds, minute)} onStart={setRoutine} />}
@@ -111,6 +113,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
       </ScrollView>
       <CheckInSheets day={day} />
       {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
+      {qibla && <QiblaScreen preference={day.data?.preference || null} onClose={() => setQibla(false)} />}
       {reviewOpen && <ReviewSheet day={day} onClose={() => setReviewOpen(false)} onPlanTomorrow={onPlanTomorrow} />}
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
     </View>
@@ -143,7 +146,7 @@ function HarvestCard({ harvest, busy, onMove }) {
 }
 
 // «هذه اللحظة»: between which prayers, how far along, the next prayer's time.
-function PrayerWindowHeader({ window, now, approved, free }) {
+function PrayerWindowHeader({ window, now, approved, free, onQibla = null }) {
   const previous = window?.previous;
   const next = window?.next;
   const label = previous && next
@@ -158,7 +161,15 @@ function PrayerWindowHeader({ window, now, approved, free }) {
           <Icon size={18} color={colors.muted} />
           <Txt color={colors.muted} style={styles.small}>{t(lang(), "nowMoment")}</Txt>
         </Row>
-        <Num color={colors.muted} style={styles.small}>{clock}</Num>
+        <Row style={{ gap: 8 }}>
+          {onQibla && (
+            <Pressable onPress={onQibla} accessibilityRole="button" accessibilityLabel={t(lang(), "qiblaTitle")} hitSlop={6} style={styles.qibla}>
+              <Compass size={16} color={colors.indigo} />
+              <Txt size="meta" weight={600} color={colors.indigo}>{t(lang(), "qiblaOpen")}</Txt>
+            </Pressable>
+          )}
+          <Num color={colors.muted} style={styles.small}>{clock}</Num>
+        </Row>
       </Row>
       <Txt weight={700} style={styles.periodTitle}>{label}</Txt>
       {window && (
@@ -281,6 +292,7 @@ const styles = styleSheet(() => ({
   small: { fontSize: 13, lineHeight: 20 },
   period: { paddingBottom: 22, borderBottomWidth: 1, borderBottomColor: colors.hairline },
   periodMeta: { justifyContent: "space-between" },
+  qibla: { minHeight: 36, flexDirection: "row-reverse", alignItems: "center", gap: 6, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.hairline },
   periodTitle: { fontSize: 24, lineHeight: 36, marginTop: 10, marginBottom: 14 },
   track: { height: 2, backgroundColor: colors.rail, flexDirection: "row-reverse" },
   trackFill: { height: 2, backgroundColor: colors.sun },
