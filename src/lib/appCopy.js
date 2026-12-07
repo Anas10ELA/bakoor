@@ -81,6 +81,15 @@ export const appCopy = {
     signOutPendingBody: "على هذا الجهاز {count} من التغييرات لم تُرسل بعد، والخروج الآن يحذفها. اتصل بالإنترنت وانتظر قليلًا حتى تُرسل، أو اخرج وتخلَّ عنها.",
     signOutStay: "ابقَ حتى تُرسل",
     signOutDiscard: "اخرج واحذفها",
+    // Letter V: the phone's approximate location for prayer times.
+    appLocationExplain: "نستعمل موقعك التقريبي لنحسب المواقيت ومنطقتك الزمنية بدقة. نحفظه مقرّبًا لنحو كيلومتر، ولا يُرسل إلا هذا الموقع المقرّب إلى خدمة المواقيت.",
+    appLocationUsing: "نستخدم موقعك التقريبي",
+    appLocationLocating: "نحدّد موقعك…",
+    appLocationSaved: "حُفظ موقعك، وتُحسب المواقيت منه.",
+    appLocation_denied: "لم تسمح بمعرفة موقعك. اكتب مدينتك يدويًا، أو اسمح بالموقع لبكور من إعدادات الهاتف ثم أعد المحاولة.",
+    appLocation_off: "خدمة الموقع مطفأة في الهاتف. شغّلها ثم أعد المحاولة، أو اكتب مدينتك يدويًا.",
+    appLocation_timeout: "استغرق تحديد الموقع وقتًا طويلًا. أعد المحاولة أو اكتب مدينتك يدويًا.",
+    appLocation_unavailable: "تعذّر تحديد موقعك الآن. أعد المحاولة أو اكتب مدينتك يدويًا.",
   },
   en: {
     appName: "Bakoor",
@@ -161,5 +170,14 @@ export const appCopy = {
     signOutPendingBody: "This device has {count} changes not sent yet; signing out now deletes them. Connect to the internet and wait a moment for them to be sent, or sign out and let them go.",
     signOutStay: "Stay until sent",
     signOutDiscard: "Sign out and delete them",
+    // Letter V: the phone's approximate location for prayer times.
+    appLocationExplain: "We use your approximate location so prayer times and your time zone are exact. It is saved rounded to about 1 km, and only that rounded location is sent to the prayer-times service.",
+    appLocationUsing: "Using your approximate location",
+    appLocationLocating: "Finding your location…",
+    appLocationSaved: "Your location is saved; prayer times follow it.",
+    appLocation_denied: "Location was not allowed. Type your city, or allow location for Bakoor in the phone's settings and try again.",
+    appLocation_off: "Location is turned off on the phone. Turn it on and try again, or type your city.",
+    appLocation_timeout: "Finding your location took too long. Try again or type your city.",
+    appLocation_unavailable: "Your location could not be found right now. Try again or type your city.",
   },
 };

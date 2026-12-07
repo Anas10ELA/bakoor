@@ -28,9 +28,22 @@ test("each claim about the app matches its code", () => {
   // No push notifications: the app never asks for a push token.
   assert.doesNotMatch(mobile, /PushToken/);
   assert.match(page, /we send no push notifications/);
-  // No GPS: when expo-location arrives (letter V), this page must change.
-  assert.ok(!dependencies.includes("expo-location"), "the app uses location now: update the privacy page");
-  assert.match(page, /لا يستعمل التطبيق موقع الهاتف \(GPS\)/);
+  // Location (letter V): approximate only, never in the background, rounded
+  // to about 1 km, asked for only after a tap.
+  assert.ok(dependencies.includes("expo-location"));
+  const appConfig = JSON.parse(read("mobile/app.json")).expo;
+  assert.deepEqual(appConfig.android.blockedPermissions, ["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_BACKGROUND_LOCATION"]);
+  const locationPlugin = appConfig.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-location")[1];
+  assert.equal(locationPlugin.isAndroidBackgroundLocationEnabled, false);
+  assert.equal(locationPlugin.isAndroidForegroundServiceEnabled, false);
+  const location = read("mobile/src/location.js");
+  assert.match(location, /accuracy: Location\.Accuracy\.Low/);
+  assert.match(location, /latitude: roundCoordinate\(latitude\), longitude: roundCoordinate\(longitude\)/);
+  assert.doesNotMatch(mobile, /BackgroundLocation|watchPositionAsync|startLocationUpdatesAsync/);
+  // The prompt comes only from askDeviceLocation, called from a button.
+  assert.equal((mobile.match(/requestForegroundPermissionsAsync/g) || []).length, 1);
+  assert.match(page, /يطلب التطبيق الموقع التقريبي فقط، لا الدقيق ولا في الخلفية، ويقرّبه لنحو كيلومتر/);
+  assert.match(page, /approximate location only, never precise and never in the background, and rounds it to about one kilometre/);
   // No analytics or ads packages.
   for (const name of dependencies) assert.doesNotMatch(name, /analytics|firebase|sentry|ads|amplitude|mixpanel|segment/i, name);
   // Sign-out cancels what was scheduled.

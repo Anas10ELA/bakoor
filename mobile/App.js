@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./src/fonts";
 import { StatusBar } from "expo-status-bar";
 import { AppState, Image, Linking, Pressable, StyleSheet, View } from "react-native";
@@ -13,11 +13,13 @@ import { profileName } from "@/lib/profile";
 import { carryCount, demoCarryOver, findInAccount, readCarryFlag, relinkBlock, writeCarryFlag } from "@/lib/demoCarry";
 import { demoCarryState } from "@/lib/localRecords";
 import { needsQuickStart } from "@/lib/quickStart";
+import { travelledTo } from "@/lib/geolocation";
 import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
 import { clearDemo, createRecord, currentUser, deleteRecord, demoStore, savePreference, signInAgain, signOut, useSyncStatus } from "./src/backend";
 import { storage, todayTimes } from "./src/prayerTimes";
+import { quietDeviceLocation } from "./src/location";
 import DemoCarrySheet from "./src/DemoCarry";
 import { ForkSheet } from "./src/Blueprints";
 import { feedback } from "./src/feedback";
@@ -62,6 +64,8 @@ export default function App() {
 
 // The tab open when the language changed, so the redraw stays there.
 let lastTab = "now";
+// How often, at most, the phone's position is checked for travel (letter V).
+const TRAVEL_CHECK_MS = 30 * 60 * 1000;
 
 function Root() {
   const insets = useSafeAreaInsets();
@@ -179,6 +183,31 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
     syncReminders().catch(() => {});
     keepRenewing();
   }, [loaded, preference, todayDay.timings]);
+  // Travel (letter V, the website's rule): when the person chose the phone's
+  // location and allowed it before, its position is checked quietly on
+  // opening and on coming back to Bakoor, at most every 30 minutes, never
+  // with a prompt. Moving more than 25 km updates the saved location, so
+  // prayer times and reminders follow; an approved plan keeps its own zone.
+  const travelCheckedAt = useRef(0);
+  const usesDevice = preference?.location_source === "gps";
+  useEffect(() => {
+    if (!loaded || !usesDevice) return undefined;
+    const check = async () => {
+      if (Date.now() - travelCheckedAt.current < TRAVEL_CHECK_MS) return;
+      travelCheckedAt.current = Date.now();
+      const moved = travelledTo(preference, await quietDeviceLocation());
+      if (!moved) return;
+      try {
+        await savePreference(user, preference, moved);
+        if (!todayDay.editing) todayDay.reload();
+        if (date !== today && !otherDay.editing) otherDay.reload();
+        setToast({ text: t(lang(), "locationTravelUpdated") });
+      } catch { /* the saved location stays in use */ }
+    };
+    check();
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") check(); });
+    return () => subscription.remove();
+  }, [loaded, usesDevice, preference]);
   const [liveTick, setLiveTick] = useState(0);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {

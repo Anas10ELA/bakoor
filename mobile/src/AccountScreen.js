@@ -12,7 +12,7 @@ import { greetingKey, profileName, profileStats } from "@/lib/profile";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { exportFileName, exportRecordCount } from "@/lib/accountExport";
 import { SITE_ORIGIN } from "@/lib/weekRoutine";
-import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
+import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LocateFixed, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
 import { ChevronForward } from "./directionIcons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
@@ -20,6 +20,7 @@ import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetti
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
 import { clearRejected, exportAccount, habitWeek, savePreference, sendFeedback, syncNow, syncStatus, useSyncStatus } from "./backend";
 import { saveJson } from "./exportFile";
+import { askDeviceLocation } from "./location";
 import { DeleteAccountSheet, FeedbackSheet } from "./SupportSheets";
 import { Avatar, ProfileSheet } from "./Profile";
 import Sheet from "./Sheet";
@@ -165,7 +166,11 @@ export default function AccountScreen({ user, preference, timings = null, today,
     if (granted) syncReminders({ force: true }).catch(() => {});
   };
   const method = prayerMethods.find(([id]) => id === current.method);
-  const place = [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join(t(lang(), "listComma")) || t(lang(), "settingsLocationMissing");
+  // The phone's location (letter V): its rounded coordinates, kept left to right.
+  const usesDevice = preference?.location_source === "gps" && current.latitude !== null && current.longitude !== null;
+  const place = usesDevice
+    ? `${t(lang(), "appLocationUsing")} · \u2066${current.latitude.toFixed(2)}, ${current.longitude.toFixed(2)}\u2069`
+    : [preference?.city || current.city, preference?.country || current.country].filter(Boolean).join(t(lang(), "listComma")) || t(lang(), "settingsLocationMissing");
   const name = user.name || preference?.display_name || t(lang(), "appFriendName");
   // The card (letter O): the chosen name and picture, then today's prayers,
   // the week's habits and the days with Bakoor (the website's profile card).
@@ -206,6 +211,22 @@ export default function AccountScreen({ user, preference, timings = null, today,
     }
   };
   const saveRules = (next) => save({ prayer_rules: normalizeRules(next) });
+
+  // Asked only now, after the tap; a refusal keeps the typed city.
+  const [locating, setLocating] = useState(false);
+  const locateMe = async () => {
+    setLocating(true);
+    setNote(null);
+    try {
+      const position = await askDeviceLocation();
+      if (await save({ location_source: "gps", latitude: position.latitude, longitude: position.longitude }, t(lang(), "appLocationSaved"))) setEditingPlace(false);
+    } catch (issue) {
+      const code = ["denied", "off", "timeout"].includes(issue?.message) ? issue.message : "unavailable";
+      setNote({ text: t(lang(), `appLocation_${code}`), error: true, section: "prayer" });
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const savePlace = async () => {
     if (!city.trim() || !country.trim()) { setNote({ text: t(lang(), "appPlaceMissing"), error: true }); return; }
@@ -277,7 +298,11 @@ export default function AccountScreen({ user, preference, timings = null, today,
                 </Row>
               </View>
             ) : (
-              <Secondary label={t(lang(), "settingsEditLocation")} icon={<MapPin size={16} color={colors.ink} />} onPress={() => setEditingPlace(true)} />
+              <View style={{ gap: 8 }}>
+                <Secondary label={t(lang(), locating ? "appLocationLocating" : usesDevice ? "locationRefresh" : "locationUse")} icon={<LocateFixed size={16} color={colors.ink} />} onPress={locateMe} disabled={locating} />
+                <Secondary label={t(lang(), usesDevice ? "locationManual" : "settingsEditLocation")} icon={<MapPin size={16} color={colors.ink} />} onPress={() => setEditingPlace(true)} />
+                <Txt size="meta" color={colors.muted}>{t(lang(), "appLocationExplain")}</Txt>
+              </View>
             )}
           </SettingRow>
 

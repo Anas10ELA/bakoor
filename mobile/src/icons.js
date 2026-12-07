@@ -97,3 +97,4 @@ export { default as Languages } from "lucide-react-native/icons/languages";
 export { default as Palette } from "lucide-react-native/icons/palette";
 export { default as CloudOff } from "lucide-react-native/icons/cloud-off";
 export { default as RefreshCw } from "lucide-react-native/icons/refresh-cw";
+export { default as LocateFixed } from "lucide-react-native/icons/locate-fixed";

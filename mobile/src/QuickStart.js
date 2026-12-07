@@ -7,7 +7,9 @@ import { prayerMethods, validPrayerMethod } from "@/lib/prayerMethods";
 import { guessRegion, methodForCountry } from "@/lib/regionDefaults";
 import { INTENTION_KEYS, WAKE_CHOICES, parseClock, quickStartDay, quickStartProfile, validQuickStartPlace } from "@/lib/quickStart";
 import { prayerRequest } from "@/lib/liveDay";
-import { BedDouble, BellRing, Check, ChevronDown, MapPin, MoonStar, ShieldCheck, Sparkles } from "./icons";
+import { validCoordinates } from "@/lib/geolocation";
+import { BedDouble, BellRing, Check, ChevronDown, LocateFixed, MapPin, MoonStar, ShieldCheck, Sparkles } from "./icons";
+import { askDeviceLocation, quietDeviceLocation } from "./location";
 import { ArrowForward, ArrowBack } from "./directionIcons";
 import { Switch } from "./AccountScreen";
 import { Choices } from "./FingerprintScreen";
@@ -21,7 +23,8 @@ import { lang, styleSheet, clockText } from "./lang";
 // The first run (the website's QuickStart, letter O): three short screens,
 // the place and today's prayer times, wake and sleep, one intention, and the
 // adhan reminders offered at the end. Everything else keeps its default and
-// is refined later in «بصمة يومي». The device's location joins with letter V.
+// is refined later in «بصمة يومي». Letter V adds «استخدم موقعي» (the phone's
+// approximate location, asked for only on that tap).
 const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
 const STEPS = 3;
 
@@ -42,12 +45,43 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
   const [place, setPlace] = useState(() => {
     const saved = preference || {};
     const hasSaved = Boolean(String(saved.city || "").trim());
+    const savedDevice = saved.location_source === "gps" && validCoordinates(saved.latitude, saved.longitude);
     return {
       city: hasSaved ? saved.city : region.city,
       country: hasSaved ? saved.country || "" : region.country,
       calculation_method: validPrayerMethod(saved.calculation_method) ? Number(saved.calculation_method) : (hasSaved ? methodForCountry(saved.country) : region.method),
+      location_source: savedDevice ? "gps" : "manual",
+      latitude: savedDevice ? Number(saved.latitude) : null,
+      longitude: savedDevice ? Number(saved.longitude) : null,
     };
   });
+  const usesDevice = place.location_source === "gps";
+  const [locating, setLocating] = useState(false);
+  const [locationIssue, setLocationIssue] = useState("");
+  const takePosition = (position) => setPlace((current) => ({ ...current, location_source: "gps", latitude: position.latitude, longitude: position.longitude }));
+  // After the tap: the phone asks its permission; a refusal keeps the city.
+  const locateMe = async () => {
+    setLocating(true);
+    setLocationIssue("");
+    setError("");
+    try {
+      takePosition(await askDeviceLocation());
+      setEditingPlace(false);
+    } catch (issue) {
+      setLocationIssue(`appLocation_${["denied", "off", "timeout"].includes(issue?.message) ? issue.message : "unavailable"}`);
+    } finally {
+      setLocating(false);
+    }
+  };
+  // Allowed before (another install, the website's rule): used quietly, only
+  // when no place is saved yet. Never opens a permission dialog by itself.
+  useEffect(() => {
+    if (String(preference?.city || "").trim() || usesDevice) return undefined;
+    let active = true;
+    quietDeviceLocation().then((position) => { if (active && position) takePosition(position); });
+    return () => { active = false; };
+  }, []);
+  const typePlace = (changes) => setPlace((current) => ({ ...current, ...changes, location_source: "manual", latitude: null, longitude: null }));
   const [methodChosen, setMethodChosen] = useState(() => validPrayerMethod(preference?.calculation_method));
   const [editingPlace, setEditingPlace] = useState(() => !region.known && !String(preference?.city || "").trim());
   const [methodOpen, setMethodOpen] = useState(false);
@@ -62,11 +96,11 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
 
   // Today's five times for the place shown, from the phone's store or
   // fetched for the month (kept, so the first day opens with them).
-  const valid = validQuickStartPlace({ ...place, location_source: "manual" });
+  const valid = validQuickStartPlace(place);
   useEffect(() => {
     if (!valid) { setTimes({ state: "unavailable", timings: null, timezone: null }); return undefined; }
     let active = true;
-    const request = prayerRequest({ ...(preference || {}), city: place.city.trim(), country: place.country.trim(), calculation_method: place.calculation_method, location_source: "manual", latitude: null, longitude: null });
+    const request = prayerRequest({ ...(preference || {}), city: place.city.trim(), country: place.country.trim(), calculation_method: place.calculation_method, location_source: place.location_source, latitude: place.latitude, longitude: place.longitude });
     const read = () => todayTimes(request, today);
     const kept = read();
     if (kept) { setTimes({ state: "ready", timings: kept.timings, timezone: kept.timezone || null }); return undefined; }
@@ -77,11 +111,11 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
         .catch(() => { if (active) setTimes({ state: "unavailable", timings: null, timezone: null }); });
     }, 600);
     return () => { active = false; clearTimeout(timer); };
-  }, [place.city, place.country, place.calculation_method, valid, today]);
+  }, [place.city, place.country, place.calculation_method, place.location_source, place.latitude, place.longitude, valid, today]);
 
   const day = useMemo(() => quickStartDay({ wake, sleepMinutes, timings: times.state === "ready" ? times.timings : {} }), [wake, sleepMinutes, times]);
   const method = prayerMethods.find(([id]) => id === Number(place.calculation_method));
-  const setCountry = (country) => setPlace((current) => ({ ...current, country, ...(methodChosen ? {} : { calculation_method: methodForCountry(country) }) }));
+  const setCountry = (country) => typePlace({ country, ...(methodChosen ? {} : { calculation_method: methodForCountry(country) }) });
 
   const next = () => {
     if (step === 1 && (!valid || !validPrayerMethod(place.calculation_method))) {
@@ -105,7 +139,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
     setSaving(true);
     setError("");
     try {
-      const profile = quickStartProfile({ place: { ...place, location_source: "manual", latitude: null, longitude: null }, day, language: lang(), timezone: times.timezone || deviceZone() });
+      const profile = quickStartProfile({ place, day, language: lang(), timezone: times.timezone || deviceZone() });
       const item = intention ? libraryItem(intention) : null;
       const newHabits = item && !libraryItemAdded(item, habits) ? [habitFromLibrary(item)] : [];
       await onFinish({ profile, habits: newHabits, reminders });
@@ -114,7 +148,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
       setSaving(false);
     }
   };
-  const placeLabel = [place.city, place.country].map((value) => String(value || "").trim()).filter(Boolean).join(t(lang(), "listComma"));
+  const placeLabel = usesDevice ? t(lang(), "appLocationUsing") : [place.city, place.country].map((value) => String(value || "").trim()).filter(Boolean).join(t(lang(), "listComma"));
 
   return (
     <Modal visible animationType="fade" onRequestClose={() => { if (step > 1) setStep(step - 1); }} statusBarTranslucent>
@@ -156,12 +190,14 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
               </Row>
               {times.state === "loading" && valid && <Txt size="meta" color={colors.muted} accessibilityLiveRegion="polite">{t(lang(), "quickTimesLoading")}</Txt>}
               {times.state === "unavailable" && valid && <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{t(lang(), "quickTimesUnavailable")}</Txt>}
-              <Button kind="secondary" label={t(lang(), "quickChangePlace")} icon={<MapPin size={16} color={colors.indigo} />} onPress={() => setEditingPlace((open) => !open)} />
+              <Button kind="secondary" label={t(lang(), locating ? "appLocationLocating" : usesDevice ? "locationRefresh" : "locationUse")} icon={<LocateFixed size={16} color={colors.indigo} />} onPress={locateMe} busy={locating} />
+              {locationIssue ? <Txt size="meta" color={colors.coral} accessibilityLiveRegion="polite">{t(lang(), locationIssue)}</Txt> : <Txt size="meta" color={colors.muted}>{t(lang(), "appLocationExplain")}</Txt>}
+              <Button kind="secondary" label={t(lang(), usesDevice ? "locationManual" : "quickChangePlace")} icon={<MapPin size={16} color={colors.indigo} />} onPress={() => setEditingPlace((open) => !open)} />
               {editingPlace && (
                 <View style={{ gap: 10 }}>
                   <View style={{ gap: 6 }}>
                     <Txt weight={700} style={styles.label}>{t(lang(), "fingerprintCity")}</Txt>
-                    <Field value={place.city} onChangeText={(city) => { setPlace((current) => ({ ...current, city })); setError(""); }} placeholder="Cairo" autoCapitalize="words" accessibilityLabel={t(lang(), "fingerprintCity")} />
+                    <Field value={place.city} onChangeText={(city) => { typePlace({ city }); setError(""); }} placeholder="Cairo" autoCapitalize="words" accessibilityLabel={t(lang(), "fingerprintCity")} />
                   </View>
                   <View style={{ gap: 6 }}>
                     <Txt weight={700} style={styles.label}>{t(lang(), "fingerprintCountry")}</Txt>
