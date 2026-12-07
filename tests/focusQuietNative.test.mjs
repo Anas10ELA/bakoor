@@ -22,7 +22,7 @@ test("Bakoor only undoes what it changed", () => {
   assert.match(kotlin, /setInterruptionFilter\(NotificationManager\.INTERRUPTION_FILTER_PRIORITY\)/);
   assert.doesNotMatch(kotlin, /INTERRUPTION_FILTER_NONE/);
   // Put back only if still as Bakoor set it, to what it was.
-  assert.match(kotlin, /if \(notifications\.currentInterruptionFilter != NotificationManager\.INTERRUPTION_FILTER_PRIORITY\) return\n\s*notifications\.setInterruptionFilter\(previous\)/);
+  assert.match(kotlin, /if \(notifications\.currentInterruptionFilter != NotificationManager\.INTERRUPTION_FILTER_PRIORITY\) return\s+notifications\.setInterruptionFilter\(previous\)/);
   // The phone puts it back at the block's end even if Bakoor is closed.
   assert.match(kotlin, /AlarmManager\.RTC_WAKEUP, at, alarmIntent\(context\)/);
   // And Bakoor puts it back when focus closes, at launch and at sign-out.
