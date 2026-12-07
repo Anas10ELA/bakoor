@@ -424,7 +424,7 @@ Base44 منصة لبناء مواقع الويب أساساً؛ تعمل خلف�
   - بناء الموقع ناجح.
 - [ثابت] على الهاتف لم يُجرَّب بعد: طلب الإذن من الترحيب، وتاريخ إنشاء الحساب من Appwrite (`$createdAt`)، وجلب شهر المواقيت لمدينة جديدة من الشبكة.
 
-**P، تمّ في التطبيق (6 ديسمبر)، وينتظر تفعيل Google في Appwrite.** «المتابعة عبر Google» بطريقة Appwrite الرسمية لـ React Native:
+**P، تمّ (6 ديسمبر)، وفُعِّل Google وجُرِّب على الهاتف (7 ديسمبر).** «المتابعة عبر Google» بطريقة Appwrite الرسمية لـ React Native:
 - في شاشة الدخول (`mobile/src/SignIn.js`) بعد «أو»: زر الموقع نفسه، أبيض بحرف G بألوان Google، وأثناء الانتقال «ننقلك إلى Google…».
 - `signInWithGoogle` في `backend.js`:
   - `account.createOAuth2Token` لـ Google، بالعودة إلى `appwrite-callback-bakoor://` وبقيمة `state` عشوائية لهذه المحاولة.
@@ -445,6 +445,8 @@ Base44 منصة لبناء مواقع الويب أساساً؛ تعمل خلف�
   - `expo-doctor`: 19/20 (التنبيه القديم نفسه).
   - `expo config --type introspect`: `appwrite-callback-bakoor` في مرشّح نوايا أندرويد.
 - [ثابت] لم يُجرَّب الدخول الحقيقي: Google غير مفعّل في Appwrite بعد، والتجربة على الهاتف تحتاج APK جديداً، لأن `expo-web-browser` حزمة أصلية والمخطط الجديد في `app.json`.
+- [مُشغَّل 7 ديسمبر، بقول المالك] أنشأ المالك عميل OAuth من نوع «Web application» في Google Cloud، بعنوان العودة `https://fra.cloud.appwrite.io/v1/account/sessions/oauth2/callback/google/bakoor`. وفعّل Google في Appwrite (Auth ← Social providers). ثم جرّب «المتابعة عبر Google» على APK `419186c8`: «يعمل جيداً».
+  - باقٍ قبل دخول غير المختبِرين: نشر شاشة الموافقة في Google Cloud (الاسم «بكور» وصفحة الخصوصية).
 
 **Q، تمّ (6 ديسمبر)؛ والنقل من Base44 سكربت جاهز ينتظر إذن المالك.**
 
