@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { buildDayPathVariants, buildHabitTasks, buildTaskSuggestions, recommendPlanVariant, buildProfileTimeBlocks, dayEndMinutes, getLocalDate, getTomorrowDate, summarizeOverdue, unfinishedBefore, minuteOnPlanDate, minutesToTime, planningNotBefore, rescueRemainingDay, reservationBlock, timeToMinutes } from "@/lib/dayPath";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
 import { buildPlanSnapshot } from "@/lib/dayMemory";
@@ -17,6 +18,7 @@ import { feedback } from "./feedback";
 import { createRecord, dayPlanRepository, loadDayData, newId, onAccountChange, syncDay, updateRecord } from "./backend";
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 import { lang } from "./lang";
+import { dayCalendarBlocks, onCalendarChange } from "./phoneCalendar";
 
 // The prayers done each day, kept on the phone for the week strip's dots
 // (the website keeps the same record in the browser).
@@ -108,6 +110,23 @@ export function useDay(user, date) {
 
   const timings = useMemo(() => (prayerDay ? applyOffsets(prayerDay.timings, rules.offsets) : null), [prayerDay, rules]);
 
+  // «مواعيد تقويم الهاتف» (letter Y): the phone calendar's busy times on the
+  // day being planned, as fixed blocks (none unless turned on and allowed).
+  // Read again when the setting changes and on coming back to Bakoor.
+  const calendarZone = prayerDay?.timezone || null;
+  const [calendarDay, setCalendarDay] = useState([]);
+  useEffect(() => {
+    if (!loaded || !date) return undefined;
+    let alive = true;
+    const read = () => dayCalendarBlocks(date, calendarZone, lang()).then((blocks) => {
+      if (alive) setCalendarDay((previous) => (JSON.stringify(previous) === JSON.stringify(blocks) ? previous : blocks));
+    });
+    read();
+    const offChange = onCalendarChange(read);
+    const subscription = AppState.addEventListener("change", (state) => { if (state === "active") read(); });
+    return () => { alive = false; offChange(); subscription.remove(); };
+  }, [loaded, date, calendarZone]);
+
   const habitTasks = useMemo(() => (data ? buildHabitTasks(data.habits, data.habitLogs, date, lang()) : []), [data, date]);
   // The three plans (full / balanced / minimum) and the one Bakoor
   // recommends from the person's style and recent reviews; the person may
@@ -121,7 +140,7 @@ export function useDay(user, date) {
       tasks: [...data.tasks, ...habitTasks],
       // Completed tasks with real minutes teach the planner its estimates.
       learningTasks: [...data.tasks, ...(data.doneTasks || []), ...habitTasks],
-      blocks: [...data.blocks, ...profileBlocks],
+      blocks: [...data.blocks, ...profileBlocks, ...calendarDay],
       timings,
       dayStart,
       dayEnd,
@@ -132,7 +151,7 @@ export function useDay(user, date) {
       today,
       prayerRules: rules,
     });
-  }, [data, habitTasks, timings, head, date, today, preference, dayStart, dayEnd, rules]);
+  }, [data, habitTasks, timings, head, date, today, preference, dayStart, dayEnd, rules, calendarDay]);
   const variant = chosenVariant || recommendation.id;
   const proposal = variants ? variants[variant] || variants.balanced : null;
 

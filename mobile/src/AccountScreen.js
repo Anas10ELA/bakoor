@@ -19,6 +19,7 @@ import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminde
 import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
 import { openQuietAccess, quietAccess, quietSetting, quietSupported, saveQuietSetting } from "./focusQuiet";
+import { askCalendarAccess, calendarAccess, calendarSetting, calendarSupported, openPhoneSettings, saveCalendarSetting } from "./phoneCalendar";
 import { clearRejected, exportAccount, habitWeek, savePreference, sendFeedback, syncNow, syncStatus, useSyncStatus } from "./backend";
 import { saveJson } from "./exportFile";
 import { askDeviceLocation } from "./location";
@@ -98,8 +99,12 @@ export default function AccountScreen({ user, preference, timings = null, today,
   // Android's own access, read again on coming back from its settings.
   const [quietWanted, setQuietWanted] = useState(quietSetting);
   const [quietAllowed, setQuietAllowed] = useState(quietAccess);
+  // «مواعيد تقويم الهاتف» (letter Y): this phone's setting, and Android's
+  // permission to read the calendar, read again on coming back.
+  const [calendarWanted, setCalendarWanted] = useState(calendarSetting);
+  const [calendarAllowed, setCalendarAllowed] = useState(null);
   useEffect(() => {
-    const read = () => { notify.permission().then(setPermission); notify.exactAlarm().then(setExact); setQuietAllowed(quietAccess()); };
+    const read = () => { notify.permission().then(setPermission); notify.exactAlarm().then(setExact); setQuietAllowed(quietAccess()); calendarAccess().then(setCalendarAllowed); };
     read();
     const subscription = AppState.addEventListener("change", (state) => { if (state === "active") read(); });
     return () => subscription.remove();
@@ -154,6 +159,19 @@ export default function AccountScreen({ user, preference, timings = null, today,
       openQuietAccess();
       setNote({ text: t(lang(), "focusQuietNeedsAccess"), section: "reminders" });
     }
+  };
+  const calendarOn = calendarWanted && calendarAllowed === true;
+  // The phone's own dialog only after the person turns it on.
+  const toggleCalendar = async () => {
+    if (calendarOn) {
+      saveCalendarSetting(false);
+      setCalendarWanted(false);
+      return;
+    }
+    const allowed = await askCalendarAccess();
+    setCalendarAllowed(allowed);
+    saveCalendarSetting(true);
+    setCalendarWanted(true);
   };
   // «منبّه الفجر» (letter L): this phone's setting, off until turned on.
   const [alarm, setAlarm] = useState(fajrAlarmSetting);
@@ -399,6 +417,17 @@ export default function AccountScreen({ user, preference, timings = null, today,
           {quietSupported && quietWanted && !quietAllowed && (
             <View style={{ paddingBottom: 12 }}>
               <Secondary label={t(lang(), "focusQuietAllow")} icon={<BellOff size={16} color={colors.ink} />} onPress={openQuietAccess} />
+            </View>
+          )}
+          {calendarSupported && (
+            <SettingRow label={t(lang(), "phoneCalendarLabel")} hint={t(lang(), "phoneCalendarHint")} inline>
+              <Switch checked={calendarOn} label={t(lang(), "phoneCalendarLabel")} onChange={toggleCalendar} />
+            </SettingRow>
+          )}
+          {calendarSupported && calendarWanted && calendarAllowed === false && (
+            <View style={{ paddingBottom: 12, gap: 8 }}>
+              <Txt size="meta" color={colors.muted}>{t(lang(), "phoneCalendarDenied")}</Txt>
+              <Secondary label={t(lang(), "phoneCalendarSettings")} icon={<CalendarDays size={16} color={colors.ink} />} onPress={openPhoneSettings} />
             </View>
           )}
           <SettingRow label={t(lang(), "eveningReminder")} hint={isha !== null ? t(lang(), "afterIshaAt", { time: clockText(isha + evening.offset) }) : null} inline>

@@ -1,0 +1,7 @@
+{
+  "name": "bakoor-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Bakoor's read-only look at the phone's calendar: the busy times of a day (no titles), so the planner keeps them free."
+}

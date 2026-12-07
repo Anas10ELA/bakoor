@@ -131,6 +131,13 @@ export const appCopy = {
     focusQuietNeedsAccess: "اسمح لبكور بتغيير «عدم الإزعاج» في الشاشة التي فُتحت، ثم عُد إلى بكور.",
     focusQuietAllow: "اسمح بتغيير «عدم الإزعاج»",
     focusQuietOn: "«عدم الإزعاج» مُفعّل حتى تُغلق التركيز.",
+    // Letter Y: the phone's calendar.
+    phoneCalendarLabel: "مواعيد تقويم الهاتف",
+    phoneCalendarHint: "يترك بكور أوقات مواعيدك في تقويم الهاتف فارغة عند ترتيب يومك. يقرأ الأوقات فقط، لا العناوين ولا الأماكن، ولا يغيّر تقويمك.",
+    phoneCalendarDenied: "لم يُسمح لبكور بقراءة التقويم. اسمح به من إعدادات الهاتف.",
+    phoneCalendarSettings: "افتح إعدادات الهاتف",
+    calendarBlockTitle: "موعد في تقويمك",
+    calendarBlockSubtitle: "من تقويم هاتفك",
   },
   en: {
     appName: "Bakoor",
@@ -261,5 +268,12 @@ export const appCopy = {
     focusQuietNeedsAccess: "Allow Bakoor to change Do Not Disturb on the screen that opened, then come back to Bakoor.",
     focusQuietAllow: "Allow changing Do Not Disturb",
     focusQuietOn: "Do Not Disturb is on until you close focus.",
+    // Letter Y: the phone's calendar.
+    phoneCalendarLabel: "Phone calendar events",
+    phoneCalendarHint: "Bakoor keeps the times of your phone calendar's events free when it plans your day. It reads times only, not titles or places, and never changes your calendar.",
+    phoneCalendarDenied: "Bakoor is not allowed to read the calendar. Allow it in the phone's settings.",
+    phoneCalendarSettings: "Open phone settings",
+    calendarBlockTitle: "Event in your calendar",
+    calendarBlockSubtitle: "From your phone calendar",
   },
 };
