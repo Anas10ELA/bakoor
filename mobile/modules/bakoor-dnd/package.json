@@ -1,0 +1,7 @@
+{
+  "name": "bakoor-dnd",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Bakoor's focus quiet: the phone's Do Not Disturb while the focus screen is open, put back as it was after."
+}

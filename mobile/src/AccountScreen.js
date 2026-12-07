@@ -12,12 +12,13 @@ import { greetingKey, profileName, profileStats } from "@/lib/profile";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { exportFileName, exportRecordCount } from "@/lib/accountExport";
 import { SITE_ORIGIN } from "@/lib/weekRoutine";
-import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LocateFixed, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
+import { BedDouble, BellOff, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LocateFixed, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
 import { ChevronForward } from "./directionIcons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
+import { openQuietAccess, quietAccess, quietSetting, quietSupported, saveQuietSetting } from "./focusQuiet";
 import { clearRejected, exportAccount, habitWeek, savePreference, sendFeedback, syncNow, syncStatus, useSyncStatus } from "./backend";
 import { saveJson } from "./exportFile";
 import { askDeviceLocation } from "./location";
@@ -93,8 +94,12 @@ export default function AccountScreen({ user, preference, timings = null, today,
   const [reminders, setReminders] = useState(reminderSettings);
   const [permission, setPermission] = useState("undetermined");
   const [exact, setExact] = useState(true);
+  // «عدم الإزعاج أثناء التركيز» (letter Y): this phone's setting, and
+  // Android's own access, read again on coming back from its settings.
+  const [quietWanted, setQuietWanted] = useState(quietSetting);
+  const [quietAllowed, setQuietAllowed] = useState(quietAccess);
   useEffect(() => {
-    const read = () => { notify.permission().then(setPermission); notify.exactAlarm().then(setExact); };
+    const read = () => { notify.permission().then(setPermission); notify.exactAlarm().then(setExact); setQuietAllowed(quietAccess()); };
     read();
     const subscription = AppState.addEventListener("change", (state) => { if (state === "active") read(); });
     return () => subscription.remove();
@@ -139,6 +144,16 @@ export default function AccountScreen({ user, preference, timings = null, today,
     saveLiveSetting(next);
     setLive(next);
     onLiveChange();
+  };
+  const quietOn = quietWanted && quietAllowed;
+  const toggleQuiet = () => {
+    const next = !quietOn;
+    saveQuietSetting(next);
+    setQuietWanted(next);
+    if (next && !quietAccess()) {
+      openQuietAccess();
+      setNote({ text: t(lang(), "focusQuietNeedsAccess"), section: "reminders" });
+    }
   };
   // «منبّه الفجر» (letter L): this phone's setting, off until turned on.
   const [alarm, setAlarm] = useState(fajrAlarmSetting);
@@ -375,6 +390,16 @@ export default function AccountScreen({ user, preference, timings = null, today,
             <SettingRow label={t(lang(), "liveLabel")} hint={t(lang(), "liveHint")} inline>
               <Switch checked={liveOn} label={t(lang(), "liveLabel")} onChange={toggleLive} />
             </SettingRow>
+          )}
+          {quietSupported && (
+            <SettingRow label={t(lang(), "focusQuietLabel")} hint={t(lang(), "focusQuietHint")} inline>
+              <Switch checked={quietOn} label={t(lang(), "focusQuietLabel")} onChange={toggleQuiet} />
+            </SettingRow>
+          )}
+          {quietSupported && quietWanted && !quietAllowed && (
+            <View style={{ paddingBottom: 12 }}>
+              <Secondary label={t(lang(), "focusQuietAllow")} icon={<BellOff size={16} color={colors.ink} />} onPress={openQuietAccess} />
+            </View>
           )}
           <SettingRow label={t(lang(), "eveningReminder")} hint={isha !== null ? t(lang(), "afterIshaAt", { time: clockText(isha + evening.offset) }) : null} inline>
             <Switch checked={evening.enabled} label={t(lang(), "eveningReminder")} disabled={saving} onChange={toggleEvening} />

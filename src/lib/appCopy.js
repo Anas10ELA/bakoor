@@ -125,6 +125,12 @@ export const appCopy = {
     qiblaNorth: "ش",
     qiblaKaaba: "الكعبة",
     qiblaClose: "أغلق القبلة",
+    // Letter Y: Do Not Disturb during focus.
+    focusQuietLabel: "عدم الإزعاج أثناء التركيز",
+    focusQuietHint: "يشغّل «عدم الإزعاج» في الهاتف ما دامت شاشة التركيز مفتوحة، ويعيده كما كان بعدها. المنبّهات وما تسمح به أنت تصل.",
+    focusQuietNeedsAccess: "اسمح لبكور بتغيير «عدم الإزعاج» في الشاشة التي فُتحت، ثم عُد إلى بكور.",
+    focusQuietAllow: "اسمح بتغيير «عدم الإزعاج»",
+    focusQuietOn: "«عدم الإزعاج» مُفعّل حتى تُغلق التركيز.",
   },
   en: {
     appName: "Bakoor",
@@ -249,5 +255,11 @@ export const appCopy = {
     qiblaNorth: "N",
     qiblaKaaba: "Kaaba",
     qiblaClose: "Close the qibla",
+    // Letter Y: Do Not Disturb during focus.
+    focusQuietLabel: "Do Not Disturb during focus",
+    focusQuietHint: "Turns on the phone's Do Not Disturb while the focus screen is open, and puts it back as it was after. Alarms and what you allow still come through.",
+    focusQuietNeedsAccess: "Allow Bakoor to change Do Not Disturb on the screen that opened, then come back to Bakoor.",
+    focusQuietAllow: "Allow changing Do Not Disturb",
+    focusQuietOn: "Do Not Disturb is on until you close focus.",
   },
 };

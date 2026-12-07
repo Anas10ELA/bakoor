@@ -31,6 +31,7 @@ import { notify, readInputs, rememberInputs, saveReminderSettings, stopReminders
 import { keepRenewing, stopRenewing } from "./src/reminderTask";
 import { liveSetting, liveSupported, showLive, stopLive } from "./src/live";
 import { clearWidget, showWidget, widgetSupported } from "./src/widget";
+import { stopQuiet } from "./src/focusQuiet";
 import { useDay } from "./src/useDay";
 import SignIn from "./src/SignIn";
 import DayScreen from "./src/DayScreen";
@@ -124,7 +125,7 @@ function Root() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <ErrorBoundary>
-      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} incoming={incoming} onIncoming={setIncoming} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive(), clearWidget()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} incoming={incoming} onIncoming={setIncoming} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive(), clearWidget(), stopQuiet()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
       <StatusBar style={isNight() ? "light" : "dark"} />
     </View>
@@ -167,6 +168,9 @@ function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBl
   const day = date === today ? todayDay : otherDay;
   // Focus mode belongs to today, whichever tab it was started from.
   const focus = useFocus(user, todayDay);
+  // Focus opens paused after a restart, so a Do Not Disturb Bakoor turned on
+  // before the app was closed is put back now (letter Y).
+  useEffect(() => { stopQuiet(); }, []);
   const [tab, setTab] = useState(lastTab);
   useEffect(() => { lastTab = tab; }, [tab]);
   const barHeight = 82 + Math.max(insets.bottom, 8) + 8;

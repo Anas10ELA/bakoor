@@ -100,3 +100,4 @@ export { default as RefreshCw } from "lucide-react-native/icons/refresh-cw";
 export { default as LocateFixed } from "lucide-react-native/icons/locate-fixed";
 export { default as Mic } from "lucide-react-native/icons/mic";
 export { default as Compass } from "lucide-react-native/icons/compass";
+export { default as BellOff } from "lucide-react-native/icons/bell-off";

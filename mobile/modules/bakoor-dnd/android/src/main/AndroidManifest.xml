@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Lets Bakoor turn Do Not Disturb on and off; Android grants it only
+       when the person allows it in the phone's settings (no dialog). -->
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <application>
+    <!-- Puts Do Not Disturb back at the focus block's end; only Bakoor's own alarm sends to it. -->
+    <receiver android:name="expo.modules.bakoordnd.FocusQuietReceiver" android:exported="false" />
+  </application>
+</manifest>

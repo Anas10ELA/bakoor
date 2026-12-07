@@ -6,7 +6,9 @@ import { formatCountdown, sessionElapsedSeconds, toggleSession } from "@/lib/cou
 import { minutesToTime } from "@/lib/dayPath";
 import { focusProgress, recoveredTimer } from "@/lib/focusMemory";
 import { t } from "@/lib/i18n";
-import { CircleCheckBig, Focus, Minimize2, Pause, Play, Square, Timer, TriangleAlert, X } from "./icons";
+import { quietUntil } from "@/lib/focusQuiet";
+import { BellOff, CircleCheckBig, Focus, Minimize2, Pause, Play, Square, Timer, TriangleAlert, X } from "./icons";
+import { startQuiet, stopQuiet } from "./focusQuiet";
 import { formatDuration } from "./day/format";
 import { taskLook } from "./day/Timeline";
 import Reservoir from "./Reservoir";
@@ -59,6 +61,14 @@ export default function FocusScreen({ focus, onFinish }) {
   const insets = useSafeAreaInsets();
   const { elapsedSeconds, running, toggle, readElapsed, readSession } = useFocusTimer({ initialSession: record.timer, onCheckpoint: focus.checkpoint });
   const [finishing, setFinishing] = useState(false);
+  // «عدم الإزعاج أثناء التركيز» (letter Y): on while this screen is open,
+  // when the person turned it on; the phone puts it back by itself at the
+  // block's end if Bakoor is closed meanwhile.
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    setQuiet(startQuiet(quietUntil({ durationMinutes: block.duration, elapsedMs: readElapsed() * 1000 })));
+    return () => stopQuiet();
+  }, []);
   const progress = focusProgress(block.duration, elapsedSeconds);
   const { color } = taskLook(block.icon, block.kind);
 
@@ -96,6 +106,12 @@ export default function FocusScreen({ focus, onFinish }) {
           <Txt align="center" color={colors.muted} style={styles.small}>
             <Num color={colors.muted} style={styles.small}>{minutesToTime(block.start % 1440)} - {minutesToTime(block.end % 1440)}</Num>{` · ${formatDuration(block.duration)}`}
           </Txt>
+          {quiet && (
+            <Row style={styles.quiet}>
+              <BellOff size={15} color={colors.muted} />
+              <Txt size="meta" color={colors.muted}>{t(lang(), "focusQuietOn")}</Txt>
+            </Row>
+          )}
           {block.isMinimum && (
             <Row style={styles.minimum}>
               <Minimize2 size={15} color={colors.goldText} />
@@ -181,6 +197,7 @@ const styles = styleSheet(() => ({
   kicker: { fontSize: 13, lineHeight: 20 },
   title: { fontSize: 30, lineHeight: 40 },
   small: { fontSize: 13, lineHeight: 20 },
+  quiet: { gap: 6, justifyContent: "center" },
   minimum: { gap: 6, marginTop: 4, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 6, backgroundColor: colors.goldSoft },
   display: { alignSelf: "stretch", maxWidth: 400, gap: 16, marginVertical: 24, alignItems: "center" },
   timer: { flex: 1, gap: 8, alignItems: "flex-end" },
