@@ -140,8 +140,8 @@ export function useDay(user, date) {
   // «تعديل المسار» after approval: the path being edited, saved only when
   // it is approved again (the website's proposal in edit mode).
   const [draft, setDraft] = useState(null);
-  // The account read back brought new data (letter U: the website's edits,
-  // or another phone's): the day is read again, and its plan too unless it
+  // The account read back brought new data (letter U: another phone's
+  // edits): the day is read again, and its plan too unless it
   // is being edited here.
   useEffect(() => {
     if (!date) return undefined;

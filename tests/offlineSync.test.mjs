@@ -86,21 +86,21 @@ test("offline: changes show at once, wait, and reach the account when back onlin
   assert.deepEqual(server.rows.Task.map((task) => [task.id, task.title, task.status]), [["t1", "Read", "completed"], [made.id, "Write", "planned"]]);
 });
 
-test("the website's edits arrive, and different fields of one record both survive", async () => {
+test("another device's edits arrive, and different fields of one record both survive", async () => {
   const server = fakeServer({ Task: [{ id: "t1", title: "Read", status: "planned" }] });
   const records = engine(server);
   await records.sync();
   server.offline = true;
   await records.updateRecord("Task", "t1", { status: "completed" });
-  // Meanwhile, on the website: the title is changed and a task is added.
+  // Meanwhile, on another phone: the title is changed and a task is added.
   server.rows.Task[0].title = "Read a chapter";
-  server.rows.Task.push({ id: "w1", title: "From the website", status: "planned" });
+  server.rows.Task.push({ id: "w1", title: "From another phone", status: "planned" });
   server.offline = false;
   const seen = [];
   records.subscribe((event) => seen.push(event.dataChanged));
   await records.sync();
   assert.deepEqual(server.rows.Task[0], { id: "t1", title: "Read a chapter", status: "completed" });
-  assert.deepEqual((await records.listRecords("Task")).map((task) => task.title), ["Read a chapter", "From the website"]);
+  assert.deepEqual((await records.listRecords("Task")).map((task) => task.title), ["Read a chapter", "From another phone"]);
   assert.ok(seen.includes(true), "the screens are told to read again");
   const wrote = [];
   records.subscribe((event) => wrote.push(event.wrote));
@@ -136,7 +136,7 @@ test("the server's answers: gone, already there, refused, signed out", async () 
   await records.updateRecord("Task", "t2", { title: "B2" });
   await records.createRecord("Task", user, { title: "C" });
   server.offline = false;
-  server.rows.Task.splice(0, 1); // t1 deleted on the website
+  server.rows.Task.splice(0, 1); // t1 deleted on another phone
   server.fail.push({ match: (call) => call === "update Task t2", code: 400, message: "Invalid document structure" });
   const result = await records.sync();
   assert.equal(result.state, "synced", "one refused change does not hold the rest back");
@@ -191,13 +191,13 @@ test("a change sent without reading back stays on screen; a read asked meanwhile
   // A full sync asked for while a send-only one runs is not lost, even when
   // another send-only call follows it.
   await records.updateRecord("Task", made.id, { status: "completed" });
-  server.rows.Task.push({ id: "w2", title: "From the website" });
+  server.rows.Task.push({ id: "w2", title: "From another phone" });
   const sending = records.sync({ pullAfter: false });
   const full = records.sync();
   const sendingAgain = records.sync({ pullAfter: false });
   await Promise.all([sending, full, sendingAgain]);
   assert.ok(server.calls.includes("list Task"), "the account was read");
-  assert.deepEqual((await records.listRecords("Task")).map((task) => [task.title, task.status ?? null]), [["Fajr walk", "completed"], ["From the website", null]]);
+  assert.deepEqual((await records.listRecords("Task")).map((task) => [task.title, task.status ?? null]), [["Fajr walk", "completed"], ["From another phone", null]]);
 });
 
 test("the day's data comes newest first, as Appwrite's sorted queries gave it", async () => {

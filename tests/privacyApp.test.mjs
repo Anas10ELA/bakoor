@@ -71,3 +71,13 @@ test("the copy of the account on the phone (letter U) is described as the code k
   assert.match(page, /ويحذف نسخة حسابك من الهاتف/);
   assert.match(page, /deletes the copy of your account from the phone/);
 });
+
+test("while the website is on Base44, the page never says its edits reach the app", () => {
+  // The website reads and writes Base44 (src/api/base44Client.js); the app,
+  // Appwrite. Until the website moves, the two accounts are separate.
+  const websiteOnBase44 = /createClient/.test(read("src/api/base44Client.js"));
+  if (!websiteOnBase44) return;
+  assert.doesNotMatch(page, /تعديلاتك من الموقع|edits made on the website/);
+  assert.match(page, /حساب الموقع ما زال في Base44، منفصلاً عن حساب التطبيق/);
+  assert.match(page, /The website's account is still in Base44, separate from the app's/);
+});

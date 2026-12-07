@@ -6,8 +6,8 @@ import { createLocalRecords } from "./localRecords.js";
 // from Appwrite, and `outbox`, the person's changes not yet sent, in order.
 // What the screens see is the server copy with the outbox applied on top, so
 // every change shows at once, online or not. `sync()` sends the outbox, one
-// change at a time, then reads the account again (edits made on the website
-// arrive), and the unsent changes are applied on top again.
+// change at a time, then reads the account again (edits made on another phone
+// arrive; the website's too once it uses Appwrite, it is on Base44 now), and the unsent changes are applied on top again.
 //
 // A change is field by field ({ op: "update", data: { status: "completed" } }),
 // so two devices editing different fields of a record both keep their edit;

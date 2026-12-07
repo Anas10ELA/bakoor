@@ -100,7 +100,8 @@ export async function signInAgain() {
 // The account, usable offline (letter U, src/lib/offlineSync.js): a copy on
 // the phone (MMKV) that every screen reads and writes at once; changes are
 // sent to Appwrite in order when there is a connection, then the account is
-// read again so the website's edits arrive. Records keep the website's shape
+// read again so edits from the person's other phones arrive (the website
+// is still on Base44, a separate account, until it moves to Appwrite). Records keep the website's shape
 // (id, created_date, fields) through the shared row mapping.
 const PLAN_DAYS_KEPT = 21;
 const row = (entity) => ({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity) });

@@ -72,8 +72,8 @@ export function createAccountSync({ storage, remoteFor, newId }) {
     return value;
   }
 
-  // The account read back brought something new (the website's edits, or
-  // another phone's): screens read their data again.
+  // The account read back brought something new (another phone's edits;
+  // the website's only once it uses Appwrite): screens read their data again.
   function onAccountChange(listener) {
     changeListeners.add(listener);
     return () => { changeListeners.delete(listener); };
