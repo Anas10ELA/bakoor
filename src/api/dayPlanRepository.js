@@ -1,4 +1,4 @@
-import { createClient } from "@base44/sdk";
+import { openPinnedClient } from "@/api/accountClient";
 import { createDayPlanRepository } from "@/lib/dayMemory";
 import { demoPlanStorageTarget } from "@/lib/demoStorage";
 import { listAllRecords } from "@/lib/reliability";
@@ -10,19 +10,14 @@ export async function openDayPlanRepository({ isDemo, isShowcase = false, storag
   const demoStorage = storage || demoTarget.storage;
   const demoKey = demoTarget.key;
   let client;
-  const token = isDemo ? null : localStorage.getItem("base44_access_token") || localStorage.getItem("token");
   const check = () => {
-    if (!isCurrent() || (!isDemo && token !== (localStorage.getItem("base44_access_token") || localStorage.getItem("token")))) throw accountError();
+    if (!isCurrent() || (!isDemo && client && !client.sameAccount())) throw accountError();
   };
   if (!isDemo) {
-    if (!token || !userId) throw accountError();
-    // Pin this operation to the verified token; a later login cannot retarget it.
-    client = createClient({ appId: "6a578ee7ef5ff0c842e34f57", token });
-    try {
-      const user = await client.auth.me();
-      check();
-      if (user?.id !== userId) throw accountError();
-    } catch (error) { client.cleanup(); throw error; }
+    // Pin this operation to the verified session (accountClient.js); a later
+    // login cannot retarget it.
+    client = await openPinnedClient(userId);
+    try { check(); } catch (error) { client.close(); throw error; }
   }
   const readDemo = () => {
     const value = JSON.parse(demoStorage.getItem(demoKey) || "[]");
@@ -45,5 +40,5 @@ export async function openDayPlanRepository({ isDemo, isShowcase = false, storag
       return record;
     },
   });
-  return { ...repository, close: () => client?.cleanup() };
+  return { ...repository, close: () => client?.close() };
 }

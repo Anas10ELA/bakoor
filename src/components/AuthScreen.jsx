@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { client as base44 } from "@/api/accountClient";
 import { BakoorLogo } from "@/components/BakoorLogo";
 import { t } from "@/lib/i18n";
 import { habitCount } from "@/lib/blueprint";

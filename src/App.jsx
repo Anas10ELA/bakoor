@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, LogOut, RotateCcw, WifiOff } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+// Base44 or Appwrite, chosen at build time (accountClient.js); the name
+// stays until the move ends (docs/website-move-plan.md, W5).
+import { client as base44, forgetSession, hasSavedSession } from "@/api/accountClient";
 import Dashboard from "@/components/Dashboard";
 import { BakoorMark } from "@/components/BakoorLogo";
 import { initialDemoState } from "@/data/demoData";
@@ -133,8 +135,7 @@ export default function App() {
       setUser(restored);
     } catch (error) {
       if (isExpiredSession(error)) {
-        window.localStorage.removeItem("base44_access_token");
-        window.localStorage.removeItem("token");
+        forgetSession();
         clearOfflineSnapshot(deviceStorage());
         setUser(null);
         return;
@@ -169,11 +170,7 @@ export default function App() {
       return;
     }
 
-    const hasAccessToken = Boolean(
-      window.localStorage.getItem("base44_access_token") || window.localStorage.getItem("token")
-    );
-
-    if (!hasAccessToken) {
+    if (!hasSavedSession()) {
       setBooting(false);
       return;
     }
@@ -255,8 +252,7 @@ export default function App() {
           .then((restored) => { if (restored?.id) setUser(restored); else throw new Error("INVALID_SESSION_RESPONSE"); })
           .catch((error) => {
             if (!isExpiredSession(error)) return;
-            window.localStorage.removeItem("base44_access_token");
-            window.localStorage.removeItem("token");
+            forgetSession();
             clearOfflineSnapshot(deviceStorage());
             setOfflineSince(null);
             setUser(null);
