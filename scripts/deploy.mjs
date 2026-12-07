@@ -39,9 +39,10 @@ const run = (command, commandArgs, options = {}) => {
   return (result.stdout || "").trim();
 };
 // The Appwrite CLI is an npm command (a .cmd on Windows), so it goes through
-// the shell; its arguments are fixed here, never taken from the input.
+// the shell as one line; its words are fixed here, never taken from the input.
 const appwrite = (commandArgs, options = {}) => {
-  const result = spawnSync("appwrite", commandArgs, { cwd: root, stdio: options.capture ? "pipe" : "inherit", encoding: "utf8", shell: true });
+  if (commandArgs.some((word) => !/^[a-z0-9-]+$/.test(word))) fail("appwrite: unexpected argument");
+  const result = spawnSync(`appwrite ${commandArgs.join(" ")}`, { cwd: root, stdio: options.capture ? "pipe" : "inherit", encoding: "utf8", shell: true });
   if (result.status !== 0) fail(options.failure || `appwrite ${commandArgs.join(" ")} failed`);
 };
 
