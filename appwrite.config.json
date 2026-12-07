@@ -1,0 +1,20 @@
+{
+  "projectId": "bakoor",
+  "endpoint": "https://fra.cloud.appwrite.io/v1",
+  "sites": [
+    {
+      "$id": "bakoor-web",
+      "name": "Bakoor website",
+      "framework": "other",
+      "adapter": "static",
+      "buildRuntime": "node-22",
+      "installCommand": "",
+      "buildCommand": "",
+      "outputDirectory": "./",
+      "fallbackFile": "index.html",
+      "logging": false,
+      "deploymentRetention": 30,
+      "path": "dist"
+    }
+  ]
+}

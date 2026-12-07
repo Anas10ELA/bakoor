@@ -19,6 +19,34 @@ export const CSP_DIRECTIVES = {
   "form-action": ["'self'", "https://*.base44.com", "https://*.base44.app"],
 };
 
-export const CSP = Object.entries(CSP_DIRECTIVES).map(([name, values]) => `${name} ${values.join(" ")}`).join("; ");
+const policy = (directives) => Object.entries(directives).map(([name, values]) => `${name} ${values.join(" ")}`).join("; ");
 
-export const cspMeta = () => `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`;
+export const CSP = policy(CSP_DIRECTIVES);
+
+// The website on Appwrite (docs/website-move-plan.md, W3): Base44 is gone,
+// connections go to Appwrite's Frankfurt endpoint (the phone app's), and
+// nothing adds scripts to the page, so inline scripts are allowed only by
+// the hash of each one in index.html (vite.config.js computes them).
+export const APPWRITE_ORIGIN = "https://fra.cloud.appwrite.io";
+export const CSP_DIRECTIVES_APPWRITE = {
+  "default-src": ["'self'"],
+  "script-src": ["'self'"],
+  "style-src": ["'self'", "'unsafe-inline'"],
+  "img-src": ["'self'", "data:", "blob:"],
+  "font-src": ["'self'", "data:"],
+  "connect-src": ["'self'", "https://api.aladhan.com", APPWRITE_ORIGIN],
+  "frame-src": ["'none'"],
+  "worker-src": ["'self'"],
+  "manifest-src": ["'self'"],
+  "object-src": ["'none'"],
+  "base-uri": ["'self'"],
+  "form-action": ["'self'"],
+};
+
+export function cspFor(backend = "base44", scriptHashes = []) {
+  if (backend !== "appwrite") return CSP;
+  const hashes = scriptHashes.map((hash) => `'sha256-${hash}'`);
+  return policy({ ...CSP_DIRECTIVES_APPWRITE, "script-src": [...CSP_DIRECTIVES_APPWRITE["script-src"], ...hashes] });
+}
+
+export const cspMeta = (backend, scriptHashes) => `<meta http-equiv="Content-Security-Policy" content="${cspFor(backend, scriptHashes)}" />`;

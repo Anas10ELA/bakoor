@@ -17,6 +17,7 @@ import { BakoorLogo } from "@/components/BakoorLogo";
 import { t } from "@/lib/i18n";
 import { habitCount } from "@/lib/blueprint";
 import { GOOGLE_SIGN_IN_ENABLED, googleReturnUrl, googleStartIssue, readGoogleReturn } from "@/lib/googleSignIn";
+import { readRecoveryLink } from "@/lib/appwriteAuth";
 import "@/auth-dawn.css";
 import "@/polish.css";
 
@@ -25,6 +26,7 @@ const modeKeys = {
   register: ["registerTitle", "registerSubtitle", "registerSubmit"],
   verify: ["verifyTitle", "verifySubtitle", "verifySubmit"],
   reset: ["resetTitle", "resetSubtitle", "resetSubmit"],
+  newPassword: ["newPasswordTitle", "newPasswordSubtitle", "newPasswordSubmit"],
 };
 
 // Google's own "G", in its colours on white (Google's sign-in branding).
@@ -48,8 +50,14 @@ function authErrorMessage(error, language) {
 }
 
 export default function AuthScreen({ language, onLanguageChange, onAuthenticated, onDemo, blueprint = null }) {
+  // The link in a recovery email (Appwrite only: Base44 links to its own
+  // page) opens the new-password form.
+  const [recovery] = useState(() => {
+    try { return typeof base44.auth.completeRecovery === "function" ? readRecoveryLink(window.location.href) : null; } catch { return null; }
+  });
   // «أنشئ حساباً» from the demo opens the sign-up form directly.
   const [mode, setMode] = useState(() => {
+    if (recovery) return "newPassword";
     // A friend's routine link usually reaches someone new: sign-up first.
     try { return new URLSearchParams(window.location.search).get("signup") === "1" || blueprint ? "register" : "login"; } catch { return "login"; }
   });
@@ -81,6 +89,13 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
       window.history.replaceState(window.history.state, "", cleanUrl);
     } catch { /* an address that cannot be read: nothing to say */ }
   // Read once, when the screen opens.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The recovery secret leaves the address (and the history) at once.
+  useEffect(() => {
+    if (recovery) window.history.replaceState(window.history.state, "", recovery.cleanUrl);
+  // Once, when the screen opens.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -167,6 +182,11 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
       } else if (mode === "reset") {
         await base44.auth.resetPasswordRequest(email.trim());
         setNotice(t(language, "resetNotice"));
+      } else if (mode === "newPassword") {
+        await base44.auth.completeRecovery({ userId: recovery?.userId, secret: recovery?.secret, password });
+        setPassword("");
+        setMode("login");
+        setNotice(t(language, "newPasswordDone"));
       } else {
         const response = await base44.auth.loginViaEmailPassword(email.trim(), password);
         onAuthenticated(response.user);
@@ -262,6 +282,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
             </label>
           )}
 
+          {mode !== "newPassword" && (
           <label className="field-label">
             {t(language, "email")}
             <div className="input-shell" dir="ltr">
@@ -269,13 +290,14 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
               <input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" required />
             </div>
           </label>
+          )}
 
           {mode !== "reset" && mode !== "verify" && (
             <label className="field-label">
               {t(language, "password")}
               <div className="input-shell" dir="ltr">
                 <LockKeyhole size={18} />
-                <input type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t(language, "passwordPlaceholder")} required />
+                <input type={showPassword ? "text" : "password"} autoComplete={mode === "register" || mode === "newPassword" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={t(language, "passwordPlaceholder")} required />
                 <button className="icon-button subtle" type="button" onClick={() => setShowPassword((value) => !value)} title={t(language, showPassword ? "hidePassword" : "showPassword")}>
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>

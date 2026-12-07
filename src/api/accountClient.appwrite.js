@@ -31,7 +31,8 @@ const auth = createAppwriteAuth({
   newId: () => ID.unique(),
   redirect: (url) => window.location.assign(url),
   memory: window.sessionStorage,
-  recoveryUrl: `${window.location.origin}/reset`,
+  // The page itself (no route needed on the host); AuthScreen reads it.
+  recoveryUrl: `${window.location.origin}/?reset=1`,
 });
 
 // A return from Google is turned into a session before anything reads the
@@ -65,6 +66,10 @@ export const client = Object.freeze({
     newId: () => ID.unique(),
     userId: async () => currentUserId || signedIn(await auth.me()).id,
   }),
+  // «زيد» used Base44's AI (switched off on the site, zaid.js). On Appwrite
+  // it would need a function of its own with an AI key: until then, a clear
+  // refusal instead of a missing method.
+  integrations: Object.freeze({ Core: Object.freeze({ InvokeLLM: async () => { throw Object.assign(new Error("ZAID_UNAVAILABLE"), { code: "ZAID_UNAVAILABLE" }); } }) }),
   cleanup: () => {},
 });
 

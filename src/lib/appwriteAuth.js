@@ -5,7 +5,8 @@ import { withStatus } from "@/lib/appwriteEntities";
 // the methods AuthScreen.jsx and App.jsx call on Base44 today:
 //   register → verifyOtp: account.create, then a six-digit code by email
 //     (createEmailToken, as in the phone app), turned into a session;
-//   loginViaEmailPassword, resendOtp, updateMe, resetPasswordRequest, me,
+//   loginViaEmailPassword, resendOtp, updateMe, resetPasswordRequest (and
+//   completeRecovery, the new password from the emailed link), me,
 //   logout, loginWithProvider("google") (Appwrite's OAuth2 token flow).
 // No browser API here: `account` is Appwrite's Account (or a fake in tests),
 // `redirect` leaves the page, `memory` is sessionStorage-like.
@@ -54,7 +55,9 @@ const OAUTH_PARAMS = ["userId", "secret", "bakoor_oauth"];
 
 export function readWebOAuthReturn(href, expectedState) {
   const url = new URL(href);
-  if (!OAUTH_PARAMS.some((name) => url.searchParams.has(name))) return null;
+  // Only an address this page sent to Google carries `bakoor_oauth`; the
+  // recovery link also has `userId` and `secret`, and is not a return.
+  if (!url.searchParams.has("bakoor_oauth")) return null;
   const [userId, secret, state] = OAUTH_PARAMS.map((name) => url.searchParams.get(name) || "");
   OAUTH_PARAMS.forEach((name) => url.searchParams.delete(name));
   const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
@@ -68,6 +71,20 @@ export function oauthReturnUrl(href, state) {
   ["error", "error_description", "error_code", "auth_error"].forEach((name) => url.searchParams.delete(name));
   url.searchParams.set("bakoor_oauth", state);
   return url.toString();
+}
+
+// The link in the recovery email: the page's address (`recoveryUrl`, with
+// `reset=1`) plus Appwrite's `userId`, `secret` and `expire`. Returns null,
+// or what completeRecovery needs and the address without the secret.
+const RECOVERY_PARAMS = ["reset", "userId", "secret", "expire"];
+
+export function readRecoveryLink(href) {
+  const url = new URL(href);
+  if (url.searchParams.get("reset") !== "1") return null;
+  const userId = url.searchParams.get("userId") || "";
+  const secret = url.searchParams.get("secret") || "";
+  RECOVERY_PARAMS.forEach((name) => url.searchParams.delete(name));
+  return { userId, secret, valid: Boolean(userId && secret), cleanUrl: `${url.pathname}${url.search}${url.hash}` };
 }
 
 export function createAppwriteAuth({ account, newId, redirect, memory, recoveryUrl, newState = newOAuthState }) {
@@ -115,6 +132,11 @@ export function createAppwriteAuth({ account, newId, redirect, memory, recoveryU
       try { await account.createRecovery({ email: String(email).trim(), url: recoveryUrl }); } catch (error) {
         if (error?.type !== "user_not_found" && Number(error?.code) !== 404) throw error;
       }
+    }),
+    // The new password, from the recovery link (AuthScreen's newPassword).
+    completeRecovery: ({ userId, secret, password }) => call(async () => {
+      if (!userId || !secret) throw failure("RECOVERY_LINK_INVALID", 422);
+      await account.updateRecovery({ userId, secret, password });
     }),
     logout: async (redirectUrl) => {
       try { await account.deleteSession({ sessionId: "current" }); } catch { /* already out, or offline */ }

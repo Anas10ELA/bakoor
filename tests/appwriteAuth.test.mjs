@@ -177,3 +177,25 @@ test("reading the return: no params, missing secret, and the clean address", () 
   assert.deepEqual(readWebOAuthReturn("https://b.example/p?userId=u&secret=x&bakoor_oauth=s&k=1", "s"), { userId: "u", secret: "x", cleanUrl: "/p?k=1" });
   assert.equal(oauthReturnUrl("https://b.example/?userId=old&secret=old&bakoor_oauth=old", "n"), "https://b.example/?bakoor_oauth=n");
 });
+
+test("the recovery link: read once, the secret leaves the address, the new password is set", async () => {
+  const { readRecoveryLink } = await import("../src/lib/appwriteAuth.js");
+  assert.equal(readRecoveryLink("https://b.example/?userId=u&secret=s"), null, "only the page's own reset link");
+  assert.deepEqual(readRecoveryLink("https://b.example/?reset=1&userId=u&secret=s&expire=2026-12-08&analytics-enable=false"), { userId: "u", secret: "s", valid: true, cleanUrl: "/?analytics-enable=false" });
+  assert.equal(readRecoveryLink("https://b.example/?reset=1&userId=u").valid, false);
+  const { account, auth } = setup();
+  const updates = [];
+  account.updateRecovery = async (input) => { updates.push(input); if (input.secret !== "good") throw appwriteError("user_invalid_token", 401); };
+  await auth.completeRecovery({ userId: "u", secret: "good", password: "newpassword" });
+  assert.deepEqual(updates, [{ userId: "u", secret: "good", password: "newpassword" }]);
+  await assert.rejects(auth.completeRecovery({ userId: "u", secret: "old", password: "newpassword" }), (error) => error.status === 422);
+  await assert.rejects(auth.completeRecovery({ userId: "", secret: "", password: "newpassword" }), (error) => error.code === "RECOVERY_LINK_INVALID");
+  assert.equal(updates.length, 2, "a broken link never reaches Appwrite");
+});
+
+test("a recovery link is not read as a return from Google", async () => {
+  const { auth } = setup();
+  const link = "https://b.example/?reset=1&userId=u&secret=s&expire=2026-12-08";
+  assert.equal(readWebOAuthReturn(link, "state123"), null);
+  assert.equal(await auth.finishOAuthReturn(link), null);
+});
