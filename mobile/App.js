@@ -17,18 +17,20 @@ import { travelledTo } from "@/lib/geolocation";
 import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
 import { incomingFromShare, incomingFromUrl } from "@/lib/incomingTask";
 import { useShareIntent } from "expo-share-intent";
-import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
+import { eveningSetting, prayerDoneFromResponse, reminderDates } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
+import { widgetStates } from "@/lib/widgetDay";
 import { clearDemo, createRecord, currentUser, deleteRecord, demoStore, savePreference, signInAgain, signOut, useSyncStatus } from "./src/backend";
 import { storage, todayTimes } from "./src/prayerTimes";
 import { quietDeviceLocation } from "./src/location";
 import DemoCarrySheet from "./src/DemoCarry";
 import { ForkSheet } from "./src/Blueprints";
 import { feedback } from "./src/feedback";
-import { notify, rememberInputs, saveReminderSettings, stopReminders, syncReminders } from "./src/reminders";
+import { notify, readInputs, rememberInputs, saveReminderSettings, stopReminders, syncReminders } from "./src/reminders";
 // Defines the daily renewal of the reminders; it must run at start-up.
 import { keepRenewing, stopRenewing } from "./src/reminderTask";
 import { liveSetting, liveSupported, showLive, stopLive } from "./src/live";
+import { clearWidget, showWidget, widgetSupported } from "./src/widget";
 import { useDay } from "./src/useDay";
 import SignIn from "./src/SignIn";
 import DayScreen from "./src/DayScreen";
@@ -122,7 +124,7 @@ function Root() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <ErrorBoundary>
-      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} incoming={incoming} onIncoming={setIncoming} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} incoming={incoming} onIncoming={setIncoming} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive(), clearWidget()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
       <StatusBar style={isNight() ? "light" : "dark"} />
     </View>
@@ -250,6 +252,19 @@ function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBl
     });
     return () => { cancelled = true; };
   }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, saved, todayDay.completedIds, today, liveTick]);
+
+  // The home-screen widget (letter X): the week's adhans (the reminders'
+  // place and mosque minutes) and today's approved path, handed to the
+  // phone, which moves from state to state by itself. Updated when a prayer
+  // or block is done, the path or the settings change, or Bakoor comes back.
+  const language = lang();
+  useEffect(() => {
+    if (!widgetSupported || !todayDay.ready) return;
+    const inputs = readInputs();
+    if (!inputs?.request) return;
+    const days = reminderDates(today).map((date) => ({ date, ...(todayTimes(inputs.request, date) || {}) }));
+    showWidget(widgetStates({ days, rules: inputs.rules, schedule: saved, completedIds: todayDay.completedIds, planDate: today, zone: todayDay.snapshot?.timezone || null, approved: Boolean(todayDay.head) && !todayDay.conflicts.length, language }));
+  }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, todayDay.timings, saved, todayDay.completedIds, today, liveTick, preference, language]);
 
   // A template (letter N): where each item would land in that day, by the
   // planner itself (the website's previewFork), then «أضف» saves habits or

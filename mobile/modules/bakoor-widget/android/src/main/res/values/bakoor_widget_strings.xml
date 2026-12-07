@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic by default (any phone language but English), like the app icon's shortcuts. -->
+<resources>
+  <string name="bakoor_widget_name">بكور</string>
+  <string name="bakoor_widget_description">الصلاة القادمة، وما يحين في يومك، ونقاط صلوات اليوم</string>
+  <string name="bakoor_widget_next">الصلاة القادمة</string>
+  <string name="bakoor_widget_open_title">بكور</string>
+  <string name="bakoor_widget_open_text">افتح بكور لتظهر مواقيتك ويومك.</string>
+</resources>

@@ -73,6 +73,15 @@ test("voice and shared text (letter W): asked for on a tap, text only, nothing k
   assert.match(page, /\(text or a link only\)/);
 });
 
+test("the widget (letter X): on the phone only, no permission, gone at sign-out", () => {
+  const manifest = read("mobile/modules/bakoor-widget/android/src/main/AndroidManifest.xml");
+  assert.doesNotMatch(manifest, /uses-permission/);
+  assert.doesNotMatch(read("mobile/modules/bakoor-widget/android/src/main/java/expo/modules/bakoorwidget/BakoorWidget.kt"), /java\.net|HttpURLConnection|okhttp/i);
+  assert.match(read("mobile/App.js"), /onSignOut=\{\(\) => Promise\.all\(\[[^\]]*clearWidget\(\)/);
+  assert.match(page, /يُحفظ ما يعرضه على الهاتف وحده، ولا يحتاج إذناً، ويُمسح عند تسجيل الخروج/);
+  assert.match(page, /kept on the phone only, needs no permission, and is cleared when you sign out/);
+});
+
 test("the copy of the account on the phone (letter U) is described as the code keeps it", () => {
   const backend = read("mobile/src/backend.js");
   // A copy of the account and the changes not sent yet, in MMKV.

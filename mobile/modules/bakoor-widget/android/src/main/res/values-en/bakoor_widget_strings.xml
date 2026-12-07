@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="bakoor_widget_name">Bakoor</string>
+  <string name="bakoor_widget_description">The next prayer, what your day holds now, and today\'s prayer dots</string>
+  <string name="bakoor_widget_next">Next prayer</string>
+  <string name="bakoor_widget_open_title">Bakoor</string>
+  <string name="bakoor_widget_open_text">Open Bakoor to see your prayer times and day.</string>
+</resources>

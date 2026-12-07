@@ -1,0 +1,7 @@
+{
+  "name": "bakoor-widget",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "description": "Bakoor's home-screen widget: the next prayer with a countdown, what the day holds now, and today's prayer dots."
+}

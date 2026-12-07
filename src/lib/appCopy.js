@@ -98,6 +98,16 @@ export const appCopy = {
     voiceDenied: "لم تسمح بالميكروفون. اسمح به لبكور من إعدادات الهاتف لتقول مهمتك، أو اكتبها.",
     voiceNoSpeech: "لم أسمع شيئًا. اضغط الميكروفون وأعد المحاولة، أو اكتب مهمتك.",
     voiceFailed: "تعذّر الاستماع الآن. اكتب مهمتك، أو أعد المحاولة بعد قليل.",
+    // Letter X: the home-screen widget. %s is the countdown Android keeps.
+    widgetNextPrayer: "الصلاة القادمة",
+    widgetCountdown: "بعد %s",
+    widgetDotsLabel: "صلّيت {done} من 5 اليوم",
+    widgetPlanTitle: "رتّب يومك",
+    widgetPlanText: "افتح بكور ليرتّب يومك حول الصلاة.",
+    widgetDayDoneTitle: "انتهى مسار اليوم",
+    widgetDayDoneText: "رتّب غدك قبل النوم.",
+    widgetOpenTitle: "بكور",
+    widgetOpenText: "افتح بكور لتظهر مواقيتك ويومك.",
   },
   en: {
     appName: "Bakoor",
@@ -195,5 +205,15 @@ export const appCopy = {
     voiceDenied: "The microphone was not allowed. Allow it for Bakoor in the phone's settings to say a task, or type it.",
     voiceNoSpeech: "Nothing was heard. Tap the microphone and try again, or type your task.",
     voiceFailed: "Listening isn't available right now. Type your task, or try again in a moment.",
+    // Letter X: the home-screen widget. %s is the countdown Android keeps.
+    widgetNextPrayer: "Next prayer",
+    widgetCountdown: "in %s",
+    widgetDotsLabel: "{done} of 5 prayers today",
+    widgetPlanTitle: "Plan your day",
+    widgetPlanText: "Open Bakoor to plan your day around the prayers.",
+    widgetDayDoneTitle: "Today's path is done",
+    widgetDayDoneText: "Plan tomorrow before you sleep.",
+    widgetOpenTitle: "Bakoor",
+    widgetOpenText: "Open Bakoor to see your prayer times and day.",
   },
 };

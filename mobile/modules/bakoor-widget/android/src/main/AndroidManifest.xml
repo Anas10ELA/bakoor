@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- The home-screen widget. Exported: the launcher sends it its updates. -->
+    <receiver android:name="expo.modules.bakoorwidget.BakoorWidgetProvider" android:exported="true" android:label="@string/bakoor_widget_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/bakoor_widget_info" />
+    </receiver>
+    <!-- Swaps the widget's state at each boundary; only Bakoor's own alarm sends to it. -->
+    <receiver android:name="expo.modules.bakoorwidget.BakoorWidgetTick" android:exported="false" />
+  </application>
+</manifest>

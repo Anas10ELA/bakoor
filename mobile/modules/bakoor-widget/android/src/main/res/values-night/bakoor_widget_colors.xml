@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The night theme's values (mobile/src/theme.js). -->
+<resources>
+  <color name="bakoor_widget_surface">#22252B</color>
+  <color name="bakoor_widget_ink">#F9FBFF</color>
+  <color name="bakoor_widget_muted">#B9C0CC</color>
+  <color name="bakoor_widget_gold_text">#E4B04E</color>
+  <color name="bakoor_widget_gold">#E4B04E</color>
+  <color name="bakoor_widget_hairline">#454A55</color>
+</resources>

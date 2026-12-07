@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DESIGN.md colours (mobile/src/theme.js): surface, ink, muted, gold-text, gold, hairline. -->
+<resources>
+  <color name="bakoor_widget_surface">#FFFFFF</color>
+  <color name="bakoor_widget_ink">#192027</color>
+  <color name="bakoor_widget_muted">#56616B</color>
+  <color name="bakoor_widget_gold_text">#8A5F14</color>
+  <color name="bakoor_widget_gold">#B9811F</color>
+  <color name="bakoor_widget_hairline">#D9DEE4</color>
+</resources>
