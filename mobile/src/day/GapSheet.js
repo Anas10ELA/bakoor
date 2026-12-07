@@ -4,15 +4,19 @@ import { Plus, X } from "../icons";
 import { minutesToTime } from "@/lib/dayPath";
 import { freeDurationText, gapDurations } from "@/lib/dayGaps";
 import { colors, radius } from "../theme";
-import { Button, Field, Num, Txt } from "../ui";
+import { Button, Field, Num, Row, Txt } from "../ui";
+import VoiceButton from "../Voice";
 import { t } from "@/lib/i18n";
 import { lang, styleSheet } from "../lang";
 
 // Bottom sheet: name what goes in the gap; it is placed at the gap's start
 // for the chosen length, never past the gap's end (the website's GapSheet).
-export default function GapSheet({ gap, onClose, onSubmit }) {
+// `initial` (letter W): a task from the app icon's shortcuts or shared from
+// another app, its text in the field, listening at once for «مهمة بالصوت».
+export default function GapSheet({ gap, onClose, onSubmit, initial = null }) {
   const durations = gapDurations(gap.minutes);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initial?.text || "");
+  const [listening, setListening] = useState(false);
   const [minutes, setMinutes] = useState(durations.includes(30) ? 30 : durations[0]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +52,11 @@ export default function GapSheet({ gap, onClose, onSubmit }) {
             </Pressable>
           </View>
           <Txt weight={600}>{t(lang(), "gapSheetWhat")}</Txt>
-          <Field value={title} onChangeText={setTitle} placeholder={t(lang(), "gapSheetPlaceholder")} autoFocus maxLength={80} returnKeyType="done" onSubmitEditing={submit} />
+          <Row style={styles.titleRow}>
+            <Field value={title} onChangeText={(value) => { setTitle(value); setError(""); }} placeholder={t(lang(), "gapSheetPlaceholder")} autoFocus={!initial?.voice} maxLength={80} returnKeyType="done" onSubmitEditing={submit} style={styles.flex} />
+            <VoiceButton autoStart={Boolean(initial?.voice)} value={title} onText={(value) => { setTitle(value); setError(""); }} onError={setError} onListening={setListening} style={styles.voice} />
+          </Row>
+          {listening && <Txt size="meta" color={colors.indigo} accessibilityLiveRegion="polite">{t(lang(), "voiceListening")}</Txt>}
           <Txt weight={600}>{t(lang(), "gapSheetHowLong")}</Txt>
           <View style={styles.chips}>
             {durations.map((value) => {
@@ -77,6 +85,9 @@ const styles = styleSheet(() => ({
   header: { flexDirection: "row-reverse", alignItems: "flex-start", gap: 8 },
   close: { width: 48, height: 48, alignItems: "center", justifyContent: "center", marginTop: -8 },
   chips: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 8 },
+  titleRow: { gap: 8 },
+  flex: { flex: 1, minWidth: 0 },
+  voice: { width: 48, height: 48 },
   chip: { minHeight: 40, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.hairline, justifyContent: "center" },
   chipOn: { backgroundColor: colors.indigoSoft, borderColor: colors.indigo },
 }));

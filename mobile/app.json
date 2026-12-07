@@ -82,7 +82,27 @@
           "isAndroidBackgroundLocationEnabled": false,
           "isAndroidForegroundServiceEnabled": false
         }
-      ]
+      ],
+      [
+        "expo-share-intent",
+        {
+          "androidIntentFilters": [
+            "text/*"
+          ],
+          "disableIOS": true
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "يستعمل بكور الميكروفون حين تضغط زر الصوت فقط، لتكتب مهمتك بصوتك.",
+          "speechRecognitionPermission": "يحوّل بكور كلامك إلى نص مهمة حين تضغط زر الصوت فقط.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ],
+      "./plugins/withAppShortcuts"
     ],
     "backgroundColor": "#f9fafc"
   }

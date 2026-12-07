@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { bookingAroundPrayers, crossesMidnight, normalizeRecurrenceKey, taskBelongsToDate, timeToMinutes, validDayBounds } from "@/lib/dayPath";
@@ -10,6 +10,7 @@ import { BedDouble, BrainCircuit, Check, ChevronDown, Clock3, Link2, Lock, Minus
 import { ArrowForward } from "../directionIcons";
 import { taskLook } from "./Timeline";
 import TimeField from "../TimeField";
+import VoiceButton from "../Voice";
 import { CarryOverTasks, OverdueReview, TaskSuggestions } from "./TaskCarry";
 import { formatDuration } from "./format";
 import { colors, fonts, radius, shadow } from "../theme";
@@ -26,7 +27,7 @@ const anchorLabel = (value) => t(lang(), value === "flexible" ? "taskAnchorAny" 
 // «إعداد يومك» (the website's step 1, TaskComposer + the day's bounds): what
 // the person wants done today, in one line or with details, and the times
 // they book themselves; then «ابنِ مسار اليوم».
-export default function Setup({ day, onBuild, onSleep = null }) {
+export default function Setup({ day, onBuild, onSleep = null, incoming = null, onIncomingUsed = null }) {
   const tasks = day.data.tasks.filter((task) => taskBelongsToDate(task, day.date, day.today));
   const fixed = day.data.blocks.filter((block) => block.start_time && block.end_time && block.generated_by !== "zayd" && !block.source_task_id && (!block.scheduled_date || block.scheduled_date === day.date));
   const count = tasks.length + fixed.length;
@@ -36,7 +37,7 @@ export default function Setup({ day, onBuild, onSleep = null }) {
   return (
     <View style={styles.page}>
       {!overdueClosed && <OverdueReview day={day} onDismiss={() => setOverdueClosed(true)} />}
-      <Composer day={day} tasks={tasks} />
+      <Composer day={day} tasks={tasks} incoming={incoming} onIncomingUsed={onIncomingUsed} />
       <View style={styles.entered}>
         <Row style={styles.enteredHead}>
           <Txt size="meta" weight={700}>{t(lang(), "entered")}</Txt>
@@ -66,9 +67,24 @@ export default function Setup({ day, onBuild, onSleep = null }) {
   );
 }
 
-function Composer({ day, tasks }) {
+function Composer({ day, tasks, incoming = null, onIncomingUsed = null }) {
   const [type, setType] = useState("task");
   const [title, setTitle] = useState("");
+  const input = useRef(null);
+  // Letter W: a task from the app icon's shortcuts or shared from another
+  // app fills the name (nothing is saved until «أضف»); «مهمة بالصوت» starts
+  // listening (the voice button is mounted again, with autoStart).
+  const [voiceStart, setVoiceStart] = useState(0);
+  const [listening, setListening] = useState(false);
+  useEffect(() => {
+    if (!incoming) return;
+    setType("task");
+    setError("");
+    if (incoming.text) setTitle(incoming.text);
+    if (incoming.voice) setVoiceStart(incoming.at || Date.now());
+    else setTimeout(() => input.current?.focus(), 350);
+    onIncomingUsed?.();
+  }, [incoming]);
   const [energy, setEnergy] = useState("medium");
   const [duration, setDuration] = useState(30);
   const [anchor, setAnchor] = useState("flexible");
@@ -174,6 +190,7 @@ function Composer({ day, tasks }) {
         <Row style={styles.inputShell}>
           <Icon size={20} color={color} />
           <TextInput
+            ref={input}
             value={title}
             onChangeText={(value) => { setTitle(value); setError(""); }}
             placeholder={t(lang(), type === "task" ? "quickTaskPlaceholder" : "blockPlaceholder")}
@@ -183,7 +200,9 @@ function Composer({ day, tasks }) {
             accessibilityLabel={t(lang(), type === "task" ? "taskName" : "blockName")}
             style={styles.input}
           />
+          <VoiceButton key={voiceStart} autoStart={voiceStart > 0} value={title} onText={(value) => { setTitle(value); setError(""); }} onError={setError} onListening={setListening} />
         </Row>
+        {listening && <Txt size="meta" color={colors.indigo} accessibilityLiveRegion="polite">{t(lang(), "voiceListening")}</Txt>}
         {quick && (quick.duration || quick.anchor || quick.essential) && (
           <Row style={styles.quickChips} accessibilityLiveRegion="polite">
             {quick.duration && <Chip icon={<Clock3 size={13} color={quick.durationValid ? colors.indigo : colors.coral} />} label={formatDuration(quick.duration)} invalid={!quick.durationValid} />}
@@ -474,7 +493,7 @@ const styles = styleSheet(() => ({
   tabText: { fontSize: 14, lineHeight: 20 },
   field: { gap: 8 },
   inputShell: { minHeight: 50, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, paddingHorizontal: 14, gap: 10 },
-  input: { flex: 1, minHeight: 48, fontFamily: fonts[400], fontSize: 16, color: colors.ink, textAlign: "right", writingDirection: "rtl" },
+  input: { flex: 1, minWidth: 0, minHeight: 48, fontFamily: fonts[400], fontSize: 16, color: colors.ink, textAlign: "right", writingDirection: "rtl" },
   quickChips: { gap: 6, flexWrap: "wrap" },
   chips: { gap: 8, flexWrap: "wrap" },
   chip: { gap: 4, borderRadius: radius.pill, backgroundColor: colors.indigoSoft, paddingHorizontal: 10, minHeight: 28 },

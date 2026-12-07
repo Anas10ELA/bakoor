@@ -51,6 +51,28 @@ test("each claim about the app matches its code", () => {
   assert.match(page, /ويلغي التنبيهات المجدولة ومنبّه الفجر/);
 });
 
+test("voice and shared text (letter W): asked for on a tap, text only, nothing kept", () => {
+  const appConfig = JSON.parse(read("mobile/app.json")).expo;
+  const plugin = (name) => appConfig.plugins.find((item) => Array.isArray(item) && item[0] === name)?.[1];
+  // The microphone comes only with the speech plugin, never listed by hand,
+  // and no package that records audio.
+  assert.ok(dependencies.includes("expo-speech-recognition"));
+  assert.ok(!(appConfig.android.permissions || []).some((name) => /RECORD_AUDIO/.test(name)));
+  for (const name of dependencies) assert.doesNotMatch(name, /expo-av|expo-audio|react-native-voice|audio-recorder/i, name);
+  assert.deepEqual(plugin("expo-speech-recognition").androidSpeechServicePackages, ["com.google.android.googlequicksearchbox"]);
+  // One prompt, from the voice button; the audio is never persisted.
+  const voice = read("mobile/src/Voice.js");
+  assert.equal((mobile.match(/ExpoSpeechRecognitionModule\.requestPermissionsAsync/g) || []).length, 1);
+  assert.match(voice, /const start = async \(\) => \{[\s\S]*?requestPermissionsAsync/);
+  assert.doesNotMatch(mobile, /recordingOptions|persist:/);
+  // Sharing to Bakoor takes text only (no files, images or contacts).
+  assert.deepEqual(plugin("expo-share-intent").androidIntentFilters, ["text/*"]);
+  assert.match(page, /لا يسجّل بكور صوتك ولا يحفظه ولا يرسله إلى خوادمه/);
+  assert.match(page, /Bakoor never records your voice, keeps it, or sends it to its servers/);
+  assert.match(page, /\(نص أو رابط فقط\)/);
+  assert.match(page, /\(text or a link only\)/);
+});
+
 test("the copy of the account on the phone (letter U) is described as the code keeps it", () => {
   const backend = read("mobile/src/backend.js");
   // A copy of the account and the changes not sent yet, in MMKV.

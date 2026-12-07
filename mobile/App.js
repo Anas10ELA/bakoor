@@ -15,6 +15,8 @@ import { demoCarryState } from "@/lib/localRecords";
 import { needsQuickStart } from "@/lib/quickStart";
 import { travelledTo } from "@/lib/geolocation";
 import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
+import { incomingFromShare, incomingFromUrl } from "@/lib/incomingTask";
+import { useShareIntent } from "expo-share-intent";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
 import { clearDemo, createRecord, currentUser, deleteRecord, demoStore, savePreference, signInAgain, signOut, useSyncStatus } from "./src/backend";
@@ -76,12 +78,28 @@ function Root() {
   // A template link (letter N), opened with the app or while it runs; kept
   // through sign-in and shown once the day can be read.
   const [blueprint, setBlueprint] = useState(null);
+  // A task from outside «يومي» (letter W): the icon's shortcuts
+  // (bakoor://add) or text shared from another app. Kept like a template
+  // link through sign-in, then it fills the add form; nothing is saved here.
+  const [incoming, setIncoming] = useState(null);
   useEffect(() => {
-    const open = (url) => { const found = blueprintFromUrl(url); if (found) setBlueprint(found); };
+    const open = (url) => {
+      const found = blueprintFromUrl(url);
+      if (found) setBlueprint(found);
+      const add = incomingFromUrl(url);
+      if (add) setIncoming({ ...add, at: Date.now() });
+    };
     Linking.getInitialURL().then(open).catch(() => {});
     const subscription = Linking.addEventListener("url", ({ url }) => open(url));
     return () => subscription.remove();
   }, []);
+  const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntent();
+  useEffect(() => {
+    if (!hasShareIntent) return;
+    const shared = incomingFromShare(shareIntent);
+    if (shared) setIncoming({ ...shared, at: Date.now() });
+    resetShareIntent();
+  }, [hasShareIntent]);
 
   if (crash) {
     return (
@@ -104,7 +122,7 @@ function Root() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <ErrorBoundary>
-      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} incoming={incoming} onIncoming={setIncoming} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
       <StatusBar style={isNight() ? "light" : "dark"} />
     </View>
@@ -136,7 +154,7 @@ function SyncBadge({ onPress }) {
   );
 }
 
-function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onSignOut, onSignInAgain }) {
+function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBlueprint, onBlueprintDone, onSignOut, onSignInAgain }) {
   // Bakoor plans today and tomorrow; the week strip picks which one «يومي» shows.
   const today = getLocalDate();
   const tomorrow = getTomorrowDate();
@@ -291,6 +309,19 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
   // refines the rest from «حسابي».
   const [quickLater, setQuickLater] = useState(false);
   const showQuickStart = loaded && needsQuickStart(preference) && !quickLater;
+  // Letter W: an incoming task opens «يومي» on today (or tomorrow, when
+  // today had no free time left), after the first-run welcome.
+  useEffect(() => {
+    if (!incoming || !loaded || showQuickStart) return;
+    setSelected(incoming.tomorrow ? tomorrow : today);
+    setTab("day");
+  }, [incoming, loaded, showQuickStart]);
+  const incomingNoRoom = () => {
+    if (!incoming) return;
+    if (date === today && !incoming.tomorrow) { onIncoming({ ...incoming, tomorrow: true }); return; }
+    onIncoming(null);
+    setToast({ text: t(lang(), "incomingNoRoom") });
+  };
   const finishQuickStart = async ({ profile, habits, reminders }) => {
     const first = preference ? {} : { display_name: user.name || t(lang(), "appFriendName"), evening_planning_enabled: true, evening_planning_offset_minutes: 30 };
     await savePreference(user, preference, { ...first, ...profile });
@@ -388,6 +419,9 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
             onPlanTomorrow={openTomorrow}
             onSleep={openSleep}
             author={author}
+            incoming={incoming && !showQuickStart && (incoming.tomorrow ? date === tomorrow : date === today) ? incoming : null}
+            onIncomingUsed={() => onIncoming(null)}
+            onIncomingNoRoom={incomingNoRoom}
             header={<WeekStrip userId={user.$id} today={today} tomorrow={tomorrow} selected={date} onSelect={setSelected} />}
           />
         )}

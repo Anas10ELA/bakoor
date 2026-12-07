@@ -8,6 +8,7 @@ import { minuteOnPlanDate, timeToMinutes, dayEndMinutes } from "@/lib/dayPath";
 import { freeDurationText } from "@/lib/dayGaps";
 import { activeBlock, dayRisk, offerGap, shrinkSpentGaps, timelineGaps } from "@/lib/liveDay";
 import { moveBounds } from "@/lib/dayEdit";
+import { incomingPlacement } from "@/lib/incomingTask";
 import Timeline from "./day/Timeline";
 import GapSheet from "./day/GapSheet";
 import PlanOptions from "./day/PlanOptions";
@@ -44,7 +45,7 @@ function useNow() {
 
 // «يومي»: before approval, the proposed path and «اعتماد المسار»; after,
 // the live day with its checks, free-time pills and the floating «+».
-export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null, onSleep = null, author = "" }) {
+export default function DayScreen({ day, focus = null, bottomInset, header = null, onPlanTomorrow = null, onSleep = null, author = "", incoming = null, onIncomingUsed = null, onIncomingNoRoom = null }) {
   const now = useNow();
   // Before approval: step 1 «الاستعداد» (Setup), then step 2 «المسار».
   const [step, setStep] = useState("setup");
@@ -73,6 +74,26 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
     onReject: (key) => { feedback("reject"); day.showMessage(t(lang(), key)); },
     onDragging: setDragging,
   } : null), [editing, startMinutes, endMinutes, day.date, day.today, Math.floor(nowMinute / 5), day.moveInDraft]);
+
+  // Letter W: a task from the app icon's shortcuts or shared from another
+  // app. Before approval it fills «إعداد يومك»'s form (Setup); after, the
+  // next free time's sheet, as the floating «+» opens it; with no free time
+  // left, App.js tries tomorrow once, then says so.
+  const [gapInitial, setGapInitial] = useState(null);
+  const canFill = Boolean(nextGap) && !locked && !editing;
+  useEffect(() => {
+    if (!incoming || !day.ready || !day.timings) return;
+    const place = incomingPlacement({ approved, hasGap: canFill, triedTomorrow: Boolean(incoming.tomorrow) });
+    if (place === "compose") { setStep("setup"); return; }
+    if (place === "gap") {
+      setGapInitial(incoming);
+      setOpenGap(nextGap);
+      onIncomingUsed?.();
+      return;
+    }
+    onIncomingNoRoom?.();
+  }, [incoming, day.ready, Boolean(day.timings), approved, canFill]);
+  const closeGap = () => { setOpenGap(null); setGapInitial(null); };
 
   if (!day.ready) {
     return (
@@ -111,7 +132,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
           {header}
           <Stepper step={1} />
           <Txt weight={700} style={styles.pageTitle}>{t(lang(), "prepareDayTitle")}</Txt>
-          <Setup day={day} onSleep={onSleep} onBuild={() => { scrolled.current = false; setStep("path"); }} />
+          <Setup day={day} onSleep={onSleep} onBuild={() => { scrolled.current = false; setStep("path"); }} incoming={incoming} onIncomingUsed={onIncomingUsed} />
         </ScrollView>
         {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
       </View>
@@ -231,7 +252,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         </View>
       ) : approved ? (
         nextGap && !locked && (
-          <Pressable accessibilityRole="button" accessibilityLabel={t(lang(), "appAddToDay")} onPress={() => setOpenGap(nextGap)} style={[styles.fab, { bottom: bottomInset + 16 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t(lang(), "appAddToDay")} onPress={() => { setGapInitial(null); setOpenGap(nextGap); }} style={[styles.fab, { bottom: bottomInset + 16 }]}>
             <Plus size={24} color={colors.dawnInk} />
           </Pressable>
         )
@@ -242,7 +263,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         </View>
       )}
 
-      {openGap && <GapSheet gap={openGap} onClose={() => setOpenGap(null)} onSubmit={async (entry) => { await day.fillGap(entry); setOpenGap(null); }} />}
+      {openGap && <GapSheet key={gapInitial?.at || "gap"} gap={openGap} initial={gapInitial} onClose={closeGap} onSubmit={async (entry) => { await day.fillGap(entry); closeGap(); }} />}
       <CheckInSheets day={day} />
       {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} onShare={() => setSheet("share")} />}
       {sheet === "share" && <ShareSheet schedule={day.schedule} habits={day.data?.habits || []} author={author} planDay={weekdayOf(day.date)} onClose={() => setSheet(null)} />}

@@ -90,6 +90,14 @@ export const appCopy = {
     appLocation_off: "خدمة الموقع مطفأة في الهاتف. شغّلها ثم أعد المحاولة، أو اكتب مدينتك يدويًا.",
     appLocation_timeout: "استغرق تحديد الموقع وقتًا طويلًا. أعد المحاولة أو اكتب مدينتك يدويًا.",
     appLocation_unavailable: "تعذّر تحديد موقعك الآن. أعد المحاولة أو اكتب مدينتك يدويًا.",
+    // Letter W: a task from the app icon's shortcuts, shared, or spoken.
+    incomingNoRoom: "لا وقت فارغ اليوم ولا غدًا لمهمة جديدة. افتح «…» وعدّل يومك لتفسح لها.",
+    voiceStart: "قل مهمتك بصوتك",
+    voiceStop: "أوقف الاستماع",
+    voiceListening: "أستمع… قل مهمتك ثم توقّف.",
+    voiceDenied: "لم تسمح بالميكروفون. اسمح به لبكور من إعدادات الهاتف لتقول مهمتك، أو اكتبها.",
+    voiceNoSpeech: "لم أسمع شيئًا. اضغط الميكروفون وأعد المحاولة، أو اكتب مهمتك.",
+    voiceFailed: "تعذّر الاستماع الآن. اكتب مهمتك، أو أعد المحاولة بعد قليل.",
   },
   en: {
     appName: "Bakoor",
@@ -179,5 +187,13 @@ export const appCopy = {
     appLocation_off: "Location is turned off on the phone. Turn it on and try again, or type your city.",
     appLocation_timeout: "Finding your location took too long. Try again or type your city.",
     appLocation_unavailable: "Your location could not be found right now. Try again or type your city.",
+    // Letter W: a task from the app icon's shortcuts, shared, or spoken.
+    incomingNoRoom: "No free time left today or tomorrow for a new task. Open «…» and edit your day to make room.",
+    voiceStart: "Say your task",
+    voiceStop: "Stop listening",
+    voiceListening: "Listening… say your task, then pause.",
+    voiceDenied: "The microphone was not allowed. Allow it for Bakoor in the phone's settings to say a task, or type it.",
+    voiceNoSpeech: "Nothing was heard. Tap the microphone and try again, or type your task.",
+    voiceFailed: "Listening isn't available right now. Type your task, or try again in a moment.",
   },
 };
