@@ -79,7 +79,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
       <View style={styles.center}>
         {day.loadError ? (
           <>
-            <Txt align="center" color={colors.muted}>{t(lang(), "appDayLoadFailed")}</Txt>
+            <Txt align="center" color={colors.muted}>{t(lang(), day.loadError === "offline" ? "syncFirstOffline" : "appDayLoadFailed")}</Txt>
             <Button kind="secondary" label={t(lang(), "reload")} onPress={day.reload} icon={<RotateCcw size={18} color={colors.indigo} />} />
           </>
         ) : <ActivityIndicator color={colors.indigo} />}

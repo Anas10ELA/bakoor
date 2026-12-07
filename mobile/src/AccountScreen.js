@@ -12,13 +12,13 @@ import { greetingKey, profileName, profileStats } from "@/lib/profile";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { exportFileName, exportRecordCount } from "@/lib/accountExport";
 import { SITE_ORIGIN } from "@/lib/weekRoutine";
-import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
+import { BedDouble, BellRing, CalendarDays, Check, ChevronDown, Download, Fingerprint, Languages, LifeBuoy, LogOut, MapPin, MessageSquareText, Minus, MoonStar, Palette, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, SlidersHorizontal, Timer, Trash2, UserRound } from "./icons";
 import { ChevronForward } from "./directionIcons";
 import { feedback, feedbackSettings, saveFeedbackSettings } from "./feedback";
 import { notify, readInputs, reminderSettings, saveReminderSettings, syncReminders } from "./reminders";
 import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetting } from "./alarm";
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
-import { exportAccount, habitWeek, savePreference, sendFeedback } from "./backend";
+import { clearRejected, exportAccount, habitWeek, savePreference, sendFeedback, syncNow, syncStatus, useSyncStatus } from "./backend";
 import { saveJson } from "./exportFile";
 import { DeleteAccountSheet, FeedbackSheet } from "./SupportSheets";
 import { Avatar, ProfileSheet } from "./Profile";
@@ -33,10 +33,22 @@ import { lang, setLang, styleSheet, clockText } from "./lang";
 // the day is built on, each saved to the account (UserPreference) the moment
 // it changes, like the website: place, calculation method, Asr school, the
 // high-latitude rule, the mosque's minutes, Friday and Ramadan.
-export default function AccountScreen({ user, preference, timings = null, today, schedule = null, completedIds = new Set(), onSaved, onSignOut, onLiveChange = () => {}, onSleep = null, onFingerprint = null, bottomInset }) {
+export default function AccountScreen({ user, preference, timings = null, today, schedule = null, completedIds = new Set(), onSaved, onSignOut, onSignInAgain = () => {}, onLiveChange = () => {}, onSleep = null, onFingerprint = null, bottomInset }) {
   const current = prayerRequest(preference);
   const rules = normalizeRules(preference?.prayer_rules);
   const [editingPlace, setEditingPlace] = useState(false);
+  // Signing out forgets what this phone has not sent (letter U): try to send
+  // it first, and ask before letting it go.
+  const [unsent, setUnsent] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const signOutSafely = async () => {
+    if (user.demo || !syncStatus().pending) { onSignOut(); return; }
+    setLeaving(true);
+    const status = await syncNow().catch(() => syncStatus());
+    setLeaving(false);
+    if (status.pending) setUnsent(status.pending);
+    else onSignOut();
+  };
   const [city, setCity] = useState(preference?.city || current.city);
   const [country, setCountry] = useState(preference?.country || current.country);
   const [sheet, setSheet] = useState(null);
@@ -389,8 +401,9 @@ export default function AccountScreen({ user, preference, timings = null, today,
           ) : (
             <>
               <SettingRow label={t(lang(), "settingsSignedInAs")} hint={user.email} first>
-                <Secondary label={t(lang(), "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={onSignOut} />
+                <Secondary label={t(lang(), leaving ? "syncing" : "logout")} icon={<LogOut size={16} color={colors.ink} />} onPress={signOutSafely} disabled={leaving} />
               </SettingRow>
+              <SyncRow onSignInAgain={onSignInAgain} />
               {/* Google Play asks for a way to ask for deletion inside the app. */}
               <LinkRow Icon={Trash2} title={t(lang(), "deleteOpen")} hint={t(lang(), "deleteOpenHint")} onPress={() => setSupport("delete")} tone={colors.coral} />
             </>
@@ -452,6 +465,14 @@ export default function AccountScreen({ user, preference, timings = null, today,
           onClose={() => setSheet(null)}
         />
       )}
+      {unsent > 0 && (
+        <Sheet title={t(lang(), "signOutPendingTitle")} lead={t(lang(), "signOutPendingBody", { count: unsent })} onClose={() => setUnsent(0)}>
+          <View style={styles.sheetActions}>
+            <Button label={t(lang(), "signOutStay")} onPress={() => setUnsent(0)} />
+            <Button kind="secondary" label={t(lang(), "signOutDiscard")} onPress={() => { setUnsent(0); onSignOut(); }} />
+          </View>
+        </Sheet>
+      )}
       {support === "note" && <FeedbackSheet isDemo={Boolean(user.demo)} onSend={(record) => sendFeedback(user, record)} onCreateAccount={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
       {support === "delete" && <DeleteAccountSheet onSend={(record) => sendFeedback(user, record)} onExport={async () => (await runExport()).text} onSignOut={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
       {profileOpen && <ProfileSheet name={shownName === t(lang(), "profileGuest") ? "" : shownName} avatarKey={preference?.avatar_key} onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
@@ -512,9 +533,48 @@ function LinkRow({ Icon, title, hint, onPress, first = false, tone = colors.ink 
   );
 }
 
-function Secondary({ label, icon = null, onPress }) {
+// «المزامنة» (letter U): where this phone's copy of the account stands, and
+// «زامن الآن». Offline is not an error (the day works as usual); only
+// changes the account refused are shown in coral.
+function SyncRow({ onSignInAgain }) {
+  const status = useSyncStatus();
+  const [busy, setBusy] = useState(false);
+  const syncing = busy || status.state === "syncing";
+  const run = async () => {
+    setBusy(true);
+    try { await syncNow(); } finally { setBusy(false); }
+  };
+  const hint = status.state === "offline" ? t(lang(), "syncOffline", { count: status.pending })
+    : status.state === "session" ? t(lang(), "syncSession", { count: status.pending })
+      : status.pending ? t(lang(), "syncWaiting", { count: status.pending })
+        : status.pulledAt ? t(lang(), "syncDone", { time: syncTime(status.pulledAt) }) : t(lang(), "syncDoneNow");
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+    <>
+      <SettingRow label={t(lang(), "syncLabel")} hint={hint}>
+        {status.state === "session"
+          ? <Secondary label={t(lang(), "syncSignInAgain")} icon={<UserRound size={16} color={colors.ink} />} onPress={onSignInAgain} />
+          : <Secondary label={t(lang(), syncing ? "syncing" : "syncNow")} icon={<RefreshCw size={16} color={colors.ink} />} onPress={run} disabled={syncing} />}
+      </SettingRow>
+      {status.rejected > 0 && (
+        <View style={styles.syncRefused} accessibilityLiveRegion="polite">
+          <Txt color={colors.coral} style={styles.rowHint}>{t(lang(), "syncRejected", { count: status.rejected })}</Txt>
+          <Secondary label={t(lang(), "syncRejectedOk")} onPress={clearRejected} />
+        </View>
+      )}
+    </>
+  );
+}
+
+// The last sync: its time today, or its day and time before.
+function syncTime(at) {
+  const when = new Date(at);
+  const time = clockText(when.getHours() * 60 + when.getMinutes());
+  return when.toDateString() === new Date().toDateString() ? time : `${when.getDate()}/${when.getMonth() + 1} ${time}`;
+}
+
+function Secondary({ label, icon = null, onPress, disabled = false }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }} style={({ pressed }) => [styles.secondary, (pressed || disabled) && styles.pressed]}>
       {icon}
       <Txt style={styles.controlText}>{label}</Txt>
     </Pressable>
@@ -631,6 +691,8 @@ const styles = styleSheet(() => ({
   secondary: { minHeight: 48, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16 },
   select: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, flexDirection: "row-reverse", alignItems: "center", gap: 8, paddingHorizontal: 12 },
   pressed: { opacity: 0.7 },
+  sheetActions: { gap: 10, paddingTop: 8 },
+  syncRefused: { paddingBottom: 12, gap: 10 },
   segment: { flexDirection: "row-reverse", gap: 4, padding: 4, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
   segmentItem: { flex: 1, minHeight: 48, borderRadius: 10, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6 },
   segmentOn: { backgroundColor: colors.surface, ...shadow },

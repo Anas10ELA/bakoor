@@ -8,6 +8,10 @@ import { initialDemoState } from "../data/demoData.js";
 // `write(store)` keeps it. No browser or React Native API here.
 const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
 
+// Newest first by a date field; among equal (or missing) dates, the one
+// added last comes first.
+const newest = (list, key) => [...list].reverse().sort((a, b) => String(b[key] || "").localeCompare(String(a[key] || "")));
+
 const matches = (record, filter) => Object.entries(filter).every(([key, value]) => (Array.isArray(value) ? value.includes(record[key]) : record[key] === value));
 
 export function createLocalRecords({ read, write, newId }) {
@@ -58,7 +62,9 @@ export function createLocalRecords({ read, write, newId }) {
         listRecords("Task", { status: "completed" }),
         listRecords("DailyReview"),
       ]);
-      return { preference: preferences.at(-1) || null, tasks, habits, habitLogs, blocks, doneTasks, reviews };
+      // In the order Appwrite's queries gave them: the latest settings, the
+      // latest completed tasks and reviews first.
+      return { preference: newest(preferences, "updated_date")[0] || null, tasks, habits, habitLogs, blocks, doneTasks: newest(doneTasks, "updated_date"), reviews: newest(reviews, "created_date") };
     },
     savePreference: (user, existing, changes) => (existing?.id ? updateRecord("UserPreference", existing.id, changes) : createRecord("UserPreference", user, changes)),
     dayPlanRepository: (user) => createDayPlanRepository({

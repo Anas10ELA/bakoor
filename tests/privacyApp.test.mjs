@@ -37,3 +37,24 @@ test("each claim about the app matches its code", () => {
   assert.match(read("mobile/src/reminders.js"), /export async function stopReminders\(\) \{\r?\n  try \{ storage\.remove\(INPUTS_KEY\); storage\.remove\(SIGNATURE_KEY\);/);
   assert.match(page, /ويلغي التنبيهات المجدولة ومنبّه الفجر/);
 });
+
+test("the copy of the account on the phone (letter U) is described as the code keeps it", () => {
+  const backend = read("mobile/src/backend.js");
+  // A copy of the account and the changes not sent yet, in MMKV.
+  assert.match(read("src/lib/offlineSync.js"), /`bakoor-account-v1:\$\{scope\}`/);
+  assert.match(read("src/lib/offlineSync.js"), /`bakoor-outbox-v1:\$\{scope\}`/);
+  assert.match(page, /نسخة من حسابك على الهاتف/);
+  assert.match(page, /A copy of your account on the phone/);
+  // Day plans: the last three weeks.
+  assert.match(backend, /const PLAN_DAYS_KEPT = 21;/);
+  assert.match(page, /آخر ثلاثة أسابيع منها/);
+  assert.match(page, /the last three weeks of them/);
+  // The name and email are remembered so the app opens offline; nothing else of the user.
+  assert.match(backend, /storage\.set\(USER_KEY, JSON\.stringify\(\{ \$id: user\.\$id, name: user\.name \|\| "", email: user\.email \|\| "", \$createdAt: user\.\$createdAt \|\| null \}\)\);/);
+  assert.match(page, /واسمك وبريدك ليفتح التطبيق دون اتصال/);
+  // Signing out deletes the copy and the name, after a warning about unsent changes.
+  assert.match(backend, /accountSync\.close\(\{ forget: true \}\);\r?\n  storage\.remove\(USER_KEY\);/);
+  assert.match(read("mobile/src/AccountScreen.js"), /signOutPendingBody/);
+  assert.match(page, /ويحذف نسخة حسابك من الهاتف/);
+  assert.match(page, /deletes the copy of your account from the phone/);
+});

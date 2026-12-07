@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { createRecord, tasksFor, updateRecord } from "./backend";
+import { createRecord, onAccountChange, tasksFor, updateRecord } from "./backend";
 import { colors } from "./theme";
 import { styleSheet } from "./lang";
 
@@ -15,6 +15,7 @@ export default function TodayTasks({ user, today }) {
     tasksFor(today).then(setTasks).catch(() => { setTasks([]); setError("تعذّر جلب المهام."); });
   }, [today]);
   useEffect(load, [load]);
+  useEffect(() => onAccountChange(load), [load]);
 
   async function add() {
     const name = title.trim();

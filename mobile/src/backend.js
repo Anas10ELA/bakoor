@@ -4,7 +4,8 @@ import { newOAuthState, oauthCallback, readOAuthReturn } from "@/lib/oauthReturn
 import { createLocalRecords, demoStartStore } from "@/lib/localRecords";
 import { storage } from "./prayerTimes";
 import { APPWRITE_DATABASE, fromRow, rowPermissions, tableId, toRow } from "@/lib/appwriteRows";
-import { createDayPlanRepository, taskProgress } from "@/lib/dayMemory";
+import { failureKind } from "@/lib/offlineSync";
+import { createAccountSync } from "./accountSync";
 import { EXPORT_COLLECTIONS, collectAccountExport } from "@/lib/accountExport";
 import app from "../app.json";
 
@@ -20,15 +21,32 @@ if (packageName) client.setPlatform(packageName);
 const account = new Account(client);
 const tables = new TablesDB(client);
 
-// Sign-in: the session is kept by the Appwrite package on the phone.
+// Sign-in: the session is kept by the Appwrite package on the phone, and
+// the person is remembered (letter U), so the app opens without a
+// connection; only a session Appwrite refuses (401) asks for sign-in again.
+const USER_KEY = "bakoor-user-v1";
+const rememberedUser = () => { try { return JSON.parse(storage.getString(USER_KEY) || "null"); } catch { return null; } };
+function signedIn(user) {
+  storage.set(USER_KEY, JSON.stringify({ $id: user.$id, name: user.name || "", email: user.email || "", $createdAt: user.$createdAt || null }));
+  openAccount(user.$id);
+  return user;
+}
+
 export async function currentUser() {
   if (demo) return DEMO_USER;
-  try { return await account.get(); } catch { return null; }
+  try {
+    return signedIn(await account.get());
+  } catch (error) {
+    const kept = rememberedUser();
+    if (failureKind(error) === "session" || !kept) { storage.remove(USER_KEY); return null; }
+    openAccount(kept.$id);
+    return kept;
+  }
 }
 
 export async function signIn(email, password) {
   await account.createEmailPasswordSession({ email, password });
-  return account.get();
+  return signedIn(await account.get());
 }
 
 export async function signUp(email, password, name) {
@@ -45,7 +63,7 @@ export async function sendEmailCode(email) {
 
 export async function confirmEmailCode(userId, code) {
   await account.createSession({ userId, secret: code });
-  return account.get();
+  return signedIn(await account.get());
 }
 
 // «المتابعة عبر Google» (letter P): Appwrite's page in the phone's secure
@@ -60,108 +78,52 @@ export async function signInWithGoogle() {
   const back = readOAuthReturn(result, { state, callback });
   if (back.issue) throw Object.assign(new Error(back.issue), { type: back.issue });
   await account.createSession({ userId: back.userId, secret: back.secret });
-  return account.get();
+  return signedIn(await account.get());
 }
 
+// Signing out forgets this account's copy on the phone and anything not
+// sent yet (AccountScreen warns first, and tries to send it).
 export async function signOut() {
   if (demo) { leaveDemo(); return; }
-  try { await account.deleteSession({ sessionId: "current" }); } catch { /* already out */ }
+  try { await account.deleteSession({ sessionId: "current" }); } catch { /* already out, or offline */ }
+  accountSync.close({ forget: true });
+  storage.remove(USER_KEY);
 }
 
-// Records in the website's shape (id, created_date, fields), read and written
-// through the shared mapping, so the website's logic works on them as is.
-async function remoteListRecords(entity, queries = []) {
-  const result = await tables.listRows({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), queries: [...queries, Query.limit(200)] });
-  return result.rows.map((row) => fromRow(entity, row));
+// A session Appwrite no longer accepts (ended from another device): back
+// to sign-in, keeping what was not sent for when the same account returns.
+export async function signInAgain() {
+  accountSync.close();
+  storage.remove(USER_KEY);
 }
 
-async function remoteCreateRecord(entity, user, record) {
-  const row = await tables.createRow({
-    databaseId: APPWRITE_DATABASE,
-    tableId: tableId(entity),
-    rowId: ID.unique(),
-    data: toRow(entity, record),
-    permissions: rowPermissions(entity, user.$id),
-  });
-  return fromRow(entity, row);
+// The account, usable offline (letter U, src/lib/offlineSync.js): a copy on
+// the phone (MMKV) that every screen reads and writes at once; changes are
+// sent to Appwrite in order when there is a connection, then the account is
+// read again so the website's edits arrive. Records keep the website's shape
+// (id, created_date, fields) through the shared row mapping.
+const PLAN_DAYS_KEPT = 21;
+const row = (entity) => ({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity) });
+const daysAgo = (days) => { const at = new Date(Date.now() - days * 86400000); return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`; };
+
+function appwriteRemote(userId) {
+  return {
+    // Day plans are revisions of each day: the recent weeks are enough here.
+    list: (entity) => remoteListAll(entity, entity === "DayPlan" ? [Query.greaterThanEqual("plan_date", daysAgo(PLAN_DAYS_KEPT))] : []),
+    create: (entity, record) => tables.createRow({ ...row(entity), rowId: record.id, data: toRow(entity, record), permissions: rowPermissions(entity, userId) }),
+    update: async (entity, id, changes) => {
+      const data = toRow(entity, changes);
+      if (Object.keys(data).length) await tables.updateRow({ ...row(entity), rowId: id, data });
+    },
+    remove: (entity, id) => tables.deleteRow({ ...row(entity), rowId: id }),
+  };
 }
 
-async function remoteUpdateRecord(entity, id, changes) {
-  const row = await tables.updateRow({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), rowId: id, data: toRow(entity, changes) });
-  return fromRow(entity, row);
-}
-
-const remoteTasksFor = (date) => remoteListRecords("Task", [Query.equal("scheduled_date", date), Query.orderAsc("$createdAt")]);
-
-// Everything one day needs, read together (the website's own data, shape for
-// shape): settings, open tasks, habits and the day's logs, booked times.
-const OPEN_TASK = ["inbox", "planned", "in_progress", "deferred"];
-// Besides the open work: the latest completed tasks (their real minutes teach
-// the planner and the task helper) and the recent day reviews (which plan
-// level Bakoor recommends), as on the website.
-async function remoteLoadDayData(date) {
-  const [preferences, tasks, habits, habitLogs, blocks, doneTasks, reviews] = await Promise.all([
-    remoteListRecords("UserPreference", [Query.orderDesc("$updatedAt")]),
-    remoteListRecords("Task", [Query.equal("status", OPEN_TASK), Query.orderAsc("$createdAt")]),
-    remoteListRecords("Habit", [Query.orderAsc("$createdAt")]),
-    remoteListRecords("HabitLog", [Query.equal("log_date", date)]),
-    remoteListRecords("TimeBlock", [Query.orderAsc("$createdAt")]),
-    remoteListRecords("Task", [Query.equal("status", "completed"), Query.orderDesc("$updatedAt")]),
-    remoteListRecords("DailyReview", [Query.orderDesc("$createdAt")]),
-  ]);
-  return { preference: preferences[0] || null, tasks, habits, habitLogs, blocks, doneTasks, reviews };
-}
-
-async function remoteSavePreference(user, existing, changes) {
-  return existing?.id ? remoteUpdateRecord("UserPreference", existing.id, changes) : remoteCreateRecord("UserPreference", user, changes);
-}
-
-// The day's plan: immutable revisions (DayPlan), the website's own
-// repository on top of Appwrite rows.
-function remoteDayPlanRepository(user) {
-  return createDayPlanRepository({
-    list: (date) => remoteListRecords("DayPlan", [Query.equal("plan_date", date), Query.orderAsc("$createdAt")]),
-    create: (payload) => remoteCreateRecord("DayPlan", user, payload),
-  });
-}
-
-const remoteNewId = () => ID.unique();
-
-// What a saved day means for its tasks and habits (the website's
-// syncDayPlan): task status and minutes, and one HabitLog per habit result.
-async function remoteSyncDay(user, snapshot, date, data) {
-  for (const update of taskProgress(snapshot, data.tasks, date)) {
-    const task = data.tasks.find((item) => item.id === update.id);
-    if (Object.entries(update.changes).every(([key, value]) => (key === "actual_minutes" ? Number(task?.[key] || 0) : task?.[key]) === value)) continue;
-    await remoteUpdateRecord("Task", update.id, update.changes);
-  }
-  for (const payload of Object.values(snapshot.habit_results || {})) {
-    if (payload.log_date !== date) continue;
-    const [existing] = await remoteListRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
-    if (existing && Object.entries(payload).every(([key, value]) => existing[key] === value)) continue;
-    if (existing) await remoteUpdateRecord("HabitLog", existing.id, payload);
-    else await remoteCreateRecord("HabitLog", user, payload);
-  }
-}
-
-// The habits tab (letter M): the habits and the week's results.
-async function remoteHabitWeek(dates) {
-  const [habits, logs] = await Promise.all([
-    remoteListRecords("Habit", [Query.orderAsc("$createdAt")]),
-    remoteListRecords("HabitLog", [Query.equal("log_date", dates)]),
-  ]);
-  return { habits, logs };
-}
-
-// A result logged outside the day's plan: one HabitLog per habit and day.
-async function remoteSaveHabitLog(user, payload) {
-  const [existing] = await remoteListRecords("HabitLog", [Query.equal("habit_id", payload.habit_id), Query.equal("log_date", payload.log_date)]);
-  return existing ? remoteUpdateRecord("HabitLog", existing.id, payload) : remoteCreateRecord("HabitLog", user, payload);
-}
-
-async function remoteDeleteRecord(entity, id) {
-  await tables.deleteRow({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), rowId: id });
-}
+const mmkv = { get: (key) => storage.getString(key) ?? null, set: (key, value) => storage.set(key, value), remove: (key) => storage.remove(key) };
+const accountSync = createAccountSync({ storage: mmkv, remoteFor: appwriteRemote, newId: () => ID.unique() });
+const openAccount = (userId) => accountSync.open(userId);
+export const { syncNow, useSyncStatus, onAccountChange, rejectedChanges, clearRejected } = accountSync;
+export const syncStatus = accountSync.status;
 
 // «جرّب بلا حساب» (letter Q, the website's demo): the same calls on records
 // kept on this phone (MMKV), starting from the website's samples. Leaving
@@ -191,12 +153,7 @@ export function clearDemo() {
   storage.remove(DEMO_KEY);
 }
 
-const remote = {
-  createRecord: remoteCreateRecord, updateRecord: remoteUpdateRecord, deleteRecord: remoteDeleteRecord,
-  habitWeek: remoteHabitWeek, saveHabitLog: remoteSaveHabitLog, tasksFor: remoteTasksFor, loadDayData: remoteLoadDayData,
-  savePreference: remoteSavePreference, dayPlanRepository: remoteDayPlanRepository, syncDay: remoteSyncDay, newId: remoteNewId,
-};
-const records = () => (demo ? demoRecords : remote);
+const records = () => (demo ? demoRecords : accountSync.records());
 export const createRecord = (...args) => records().createRecord(...args);
 export const updateRecord = (...args) => records().updateRecord(...args);
 export const deleteRecord = (...args) => records().deleteRecord(...args);
@@ -216,10 +173,10 @@ const ENTITY_NAMES = Object.fromEntries(EXPORT_COLLECTIONS.map(([, name]) => [na
 
 // Every row of a table the person can read, page by page (the export must be
 // complete or not made at all).
-async function remoteListAll(entity) {
+async function remoteListAll(entity, filters = []) {
   const all = [];
   for (let cursor = null; ;) {
-    const queries = [Query.limit(100), ...(cursor ? [Query.cursorAfter(cursor)] : [])];
+    const queries = [...filters, Query.limit(100), ...(cursor ? [Query.cursorAfter(cursor)] : [])];
     const result = await tables.listRows({ databaseId: APPWRITE_DATABASE, tableId: tableId(entity), queries });
     all.push(...result.rows.map((row) => fromRow(entity, row)));
     if (result.rows.length < 100) return all;

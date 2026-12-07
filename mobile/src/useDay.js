@@ -14,7 +14,7 @@ import { applyHabitResult, completionQuestion, timelineGaps, estimateMessageKey,
 import { t } from "@/lib/i18n";
 import { completionMoment } from "@/lib/feedback";
 import { feedback } from "./feedback";
-import { createRecord, dayPlanRepository, loadDayData, newId, syncDay, updateRecord } from "./backend";
+import { createRecord, dayPlanRepository, loadDayData, newId, onAccountChange, syncDay, updateRecord } from "./backend";
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 import { lang } from "./lang";
 
@@ -74,8 +74,9 @@ export function useDay(user, date) {
       setHeads(listed);
       setLocal(null);
       setDraft(null);
-    } catch {
-      setLoadError(true);
+    } catch (error) {
+      // "offline": this phone has never read the account (letter U).
+      setLoadError(error?.code === "OFFLINE" ? "offline" : true);
     }
   }, [date, repo]);
   useEffect(() => {
@@ -139,6 +140,17 @@ export function useDay(user, date) {
   // «تعديل المسار» after approval: the path being edited, saved only when
   // it is approved again (the website's proposal in edit mode).
   const [draft, setDraft] = useState(null);
+  // The account read back brought new data (letter U: the website's edits,
+  // or another phone's): the day is read again, and its plan too unless it
+  // is being edited here.
+  useEffect(() => {
+    if (!date) return undefined;
+    return onAccountChange(() => {
+      if (loadError) { load(); return; }
+      loadDayData(date).then(setData).catch(() => {});
+      if (!draft && !local) repo.load(date).then(setHeads).catch(() => {});
+    });
+  }, [date, repo, draft, local, loadError, load]);
   const schedule = draft?.schedule || snapshot?.schedule || proposal?.schedule || [];
   const completedIds = useMemo(() => new Set(snapshot?.completed_ids || []), [snapshot]);
 

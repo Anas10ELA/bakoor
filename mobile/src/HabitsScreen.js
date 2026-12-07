@@ -8,7 +8,7 @@ import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { localizeTitle, t } from "@/lib/i18n";
 import { starterBlueprint } from "@/lib/blueprint";
 import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Share2, Sparkles, Zap } from "./icons";
-import { createRecord, habitWeek, saveHabitLog, updateRecord } from "./backend";
+import { createRecord, habitWeek, onAccountChange, saveHabitLog, updateRecord } from "./backend";
 import { HabitCheckInSheet } from "./day/CheckInSheets";
 import { ShareSheet, StarterTemplates } from "./Blueprints";
 import WeekRoutine from "./WeekRoutine";
@@ -44,14 +44,15 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     try {
       setData(await habitWeek(dates));
       setLoadError(false);
-    } catch {
-      setLoadError(true);
+    } catch (error) {
+      setLoadError(error?.code === "OFFLINE" ? "offline" : true);
     }
   }, [dates]);
   // Results saved in today's plan count at once, before their HabitLog is written.
   const planResults = todayDay.date === today ? todayDay.snapshot?.habit_results || null : null;
   const planKey = JSON.stringify(planResults || {});
   useEffect(() => { load(); }, [load, planKey, refreshKey]);
+  useEffect(() => onAccountChange(load), [load]);
 
   const habits = data?.habits || [];
   const logs = useMemo(() => {
@@ -132,7 +133,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     return (
       <View style={[styles.flex, styles.center]}>
         {loadError
-          ? <View style={{ gap: 12, alignItems: "center", padding: 24 }}><Txt align="center" color={colors.muted}>{t(lang(), "habitsLoadError")}</Txt><Button kind="secondary" label={t(lang(), "retry")} onPress={load} /></View>
+          ? <View style={{ gap: 12, alignItems: "center", padding: 24 }}><Txt align="center" color={colors.muted}>{t(lang(), loadError === "offline" ? "syncFirstOffline" : "habitsLoadError")}</Txt><Button kind="secondary" label={t(lang(), "retry")} onPress={load} /></View>
           : <ActivityIndicator color={colors.indigo} />}
       </View>
     );

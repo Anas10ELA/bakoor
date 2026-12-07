@@ -3,7 +3,7 @@ import "./src/fonts";
 import { StatusBar } from "expo-status-bar";
 import { AppState, Image, Linking, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
-import { CalendarDays, Focus, Repeat2, UserRound } from "./src/icons";
+import { CalendarDays, CloudOff, Focus, Repeat2, UserRound } from "./src/icons";
 import { getLocalDate, getTomorrowDate } from "@/lib/dayPath";
 import { t } from "@/lib/i18n";
 import { prayerRequest } from "@/lib/liveDay";
@@ -16,7 +16,7 @@ import { needsQuickStart } from "@/lib/quickStart";
 import { blueprintFromUrl, blueprintRecords, forkPreviewFor } from "@/lib/weekRoutine";
 import { eveningSetting, prayerDoneFromResponse } from "@/lib/reminderPlan";
 import { liveSegments } from "@/lib/liveBlock";
-import { clearDemo, createRecord, currentUser, deleteRecord, demoStore, savePreference, signOut } from "./src/backend";
+import { clearDemo, createRecord, currentUser, deleteRecord, demoStore, savePreference, signInAgain, signOut, useSyncStatus } from "./src/backend";
 import { storage, todayTimes } from "./src/prayerTimes";
 import DemoCarrySheet from "./src/DemoCarry";
 import { ForkSheet } from "./src/Blueprints";
@@ -100,7 +100,7 @@ function Root() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
       <ErrorBoundary>
-      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
+      {user ? <Signed key={user.$id} user={user} insets={insets} blueprint={blueprint} onOpenBlueprint={setBlueprint} onBlueprintDone={() => setBlueprint(null)} onSignInAgain={() => signInAgain().then(() => setUser(null))} onSignOut={() => Promise.all([stopReminders(), stopRenewing(), stopLive()]).finally(() => signOut().then(() => { lastTab = "now"; setUser(null); }))} /> : <SignIn onSignedIn={setUser} />}
       </ErrorBoundary>
       <StatusBar style={isNight() ? "light" : "dark"} />
     </View>
@@ -118,7 +118,21 @@ const TABS = [
   { key: "account", label: "navAccount", Icon: UserRound },
 ];
 
-function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onSignOut }) {
+// Offline, or signed out elsewhere (letter U): a quiet pill in the header,
+// to «حسابي» › المزامنة. Offline is not an error, so it is not coral.
+function SyncBadge({ onPress }) {
+  const { state } = useSyncStatus();
+  if (state !== "offline" && state !== "session") return null;
+  const label = t(lang(), state === "offline" ? "syncOfflineBadge" : "syncSessionBadge");
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={[styles.syncBadge, { backgroundColor: state === "offline" ? colors.indigoSoft : colors.coralSoft }]}>
+      <CloudOff size={14} color={state === "offline" ? colors.muted : colors.coral} />
+      <Txt size="meta" weight={700} color={state === "offline" ? colors.muted : colors.coral}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onSignOut, onSignInAgain }) {
   // Bakoor plans today and tomorrow; the week strip picks which one «يومي» shows.
   const today = getLocalDate();
   const tomorrow = getTomorrowDate();
@@ -332,6 +346,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
             <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "demoBadge")}</Txt>
           </Pressable>
         )}
+        {!user.demo && <SyncBadge onPress={() => setTab("account")} />}
       </View>
       <View style={styles.flex}>
         {tab === "now" && <NowScreen day={todayDay} focus={focus} bottomInset={barHeight} onPlan={openToday} onOpenDay={openToday} onPlanTomorrow={openTomorrow} onSleep={openSleep} />}
@@ -348,7 +363,7 @@ function Signed({ user, insets, blueprint, onOpenBlueprint, onBlueprintDone, onS
           />
         )}
         {tab === "habits" && <HabitsScreen user={user} today={today} todayDay={todayDay} bottomInset={barHeight} author={author} refreshKey={habitsVersion} onOpenBlueprint={onOpenBlueprint} />}
-        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} today={today} schedule={todayDay.snapshot?.schedule || null} completedIds={todayDay.completedIds} onFingerprint={() => setFingerprintOpen(true)} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} bottomInset={barHeight} />}
+        {tab === "account" && <AccountScreen user={user} preference={todayDay.data?.preference || null} timings={todayDay.timings} today={today} schedule={todayDay.snapshot?.schedule || null} completedIds={todayDay.completedIds} onFingerprint={() => setFingerprintOpen(true)} onLiveChange={() => setLiveTick((value) => value + 1)} onSleep={openSleep} onSaved={() => { todayDay.reload(); if (date !== today) otherDay.reload(); }} onSignOut={onSignOut} onSignInAgain={onSignInAgain} bottomInset={barHeight} />}
       </View>
       <View style={[styles.bar, { bottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
         {TABS.map(({ key, label: labelKey, Icon }) => {
@@ -409,6 +424,7 @@ const styles = styleSheet(() => ({
   capsule: { width: 64, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   capsuleOn: { backgroundColor: "rgba(185,129,31,0.22)" },
   toast: { position: "absolute", left: 16, right: 16, minHeight: 52, gap: 8, paddingRight: 16, paddingLeft: 4, borderRadius: 14, backgroundColor: colors.toast },
+  syncBadge: { marginRight: "auto", minHeight: 32, paddingHorizontal: 12, borderRadius: 999, flexDirection: "row-reverse", alignItems: "center", gap: 6 },
   demoBadge: { marginRight: "auto", minHeight: 32, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.goldSoft, alignItems: "center", justifyContent: "center" },
   toastUndo: { minHeight: 48, minWidth: 48, paddingHorizontal: 12, alignItems: "center", justifyContent: "center" },
 }));
