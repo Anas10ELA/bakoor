@@ -446,7 +446,8 @@ Base44 منصة لبناء مواقع الويب أساساً؛ تعمل خلف�
   - `expo config --type introspect`: `appwrite-callback-bakoor` في مرشّح نوايا أندرويد.
 - [ثابت] لم يُجرَّب الدخول الحقيقي: Google غير مفعّل في Appwrite بعد، والتجربة على الهاتف تحتاج APK جديداً، لأن `expo-web-browser` حزمة أصلية والمخطط الجديد في `app.json`.
 - [مُشغَّل 7 ديسمبر، بقول المالك] أنشأ المالك عميل OAuth من نوع «Web application» في Google Cloud، بعنوان العودة `https://fra.cloud.appwrite.io/v1/account/sessions/oauth2/callback/google/bakoor`. وفعّل Google في Appwrite (Auth ← Social providers). ثم جرّب «المتابعة عبر Google» على APK `419186c8`: «يعمل جيداً».
-  - باقٍ قبل دخول غير المختبِرين: نشر شاشة الموافقة في Google Cloud (الاسم «بكور» وصفحة الخصوصية).
+  - [مُشغَّل 7 ديسمبر، بقول المالك] نُشرت شاشة الموافقة (Google Auth Platform ← Audience ← In production)، فيدخل أي حساب Google. الاسم «بكور» بلا شعار، فلا تحتاج مراجعة من Google. الصلاحيات الأساسية وحدها (`openid`، `email`، `profile`). روابط الصفحة الرئيسية والخصوصية والشروط على `bakoor-42e34f57.base44.app` (`privacy.html` و`#terms`).
+  - [ثابت] صفحة الخصوصية تقول إن Google تعطي بيانات الدخول لـ Base44؛ في التطبيق تذهب إلى Appwrite. تحتاج تصحيحاً، ونشره على الموقع بإذن المالك.
 
 **Q، تمّ (6 ديسمبر)؛ والنقل من Base44 سكربت جاهز ينتظر إذن المالك.**
 
