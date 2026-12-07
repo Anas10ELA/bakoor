@@ -758,7 +758,7 @@ Base44 منصة لبناء مواقع الويب أساساً؛ تعمل خلف�
 - [مُشغَّل] `pnpm deploy:site --yes --label privacy-separate-accounts`، والوسم `live-2026-12-07-privacy-separate-accounts`، والنسخة في `../_backups/bakoor-app-dist-privacy-separate-accounts-live-20261207`.
   - الصفحة الحية فيها الجملتان الجديدتان، ولا أثر للجملة الخاطئة.
   - مجموعات المتصفح الحية: 15/15.
-- قرار ينتظر المالك: نقل الموقع إلى Appwrite (طبقة البيانات في `src/api`، ونقل الحسابين بـ`scripts/migrate-base44.mjs`، ومكان الاستضافة). بعده يصير الحساب واحداً، ويُحلّ `assetlinks.json`.
+- قرار ينتظر المالك: نقل الموقع إلى Appwrite (طبقة البيانات في `src/api`، ونقل الحسابين بـ`scripts/migrate-base44.mjs`، ومكان الاستضافة). بعده يصير الحساب واحداً، ويُحلّ `assetlinks.json`. الخطة: `docs/website-move-plan.md`.
 
 ## 5. الجودة
 
