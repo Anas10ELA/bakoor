@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { t } from "@/lib/i18n";
+import { buildHabits } from "@/lib/habitKinds";
 import { prayerMinutes } from "@/lib/dayClock";
 import { PRAYER_LEADS } from "@/lib/reminders";
 import { FAJR_ALARM_LEADS } from "@/lib/fajrAlarm";
@@ -213,7 +214,7 @@ export default function AccountScreen({ user, preference, timings = null, today,
   useEffect(() => {
     let active = true;
     const dates = weekDatesEndingOn(today);
-    habitWeek(dates).then(({ habits, logs }) => { if (active) setWeek(weeklyStats(habits, logs, today)); }).catch(() => {});
+    habitWeek(dates).then(({ habits, logs }) => { if (active) setWeek(weeklyStats(buildHabits(habits), logs, today)); }).catch(() => {});
     return () => { active = false; };
   }, [today]);
   const createdDate = user.$createdAt || user.created_date || null;

@@ -144,3 +144,14 @@ test("the privacy page says what a habit to break keeps, and that its ideas use 
   assert.doesNotMatch(kinds, /fetch\(|InvokeLLM|from "\.\/zaid/);
   assert.doesNotMatch(read("mobile/src/BreakHabits.js"), /fetch\(|InvokeLLM|backend/);
 });
+
+test("the privacy page names what the plan of a habit to break keeps (batch 4)", () => {
+  assert.match(page, /وخطتك لها \(ما تعطيك إياه، ووقتها، والبديل، والخطوة التي تجعلها أصعب\)، والسبب الذي تكتبه بنفسك/);
+  assert.match(page, /متى جاءتك الرغبة، وأين كنت، وبماذا شعرت، والبديل الذي جرّبته/);
+  assert.match(page, /your plan for it \(what it gives you, when it comes, the alternative, and the step that makes it harder\)/);
+  assert.match(page, /when the urge came, where you were, how you felt, and the alternative you tried/);
+  // Exactly these fields: the plan's keys and the day's keys in habitKinds.js.
+  const kinds = read("src/lib/habitKinds.js");
+  assert.match(kinds, /const PLAN_KEYS = \{ reward: BREAK_REWARDS, when: URGE_TIMES, instead: INSTEAD_IDEAS, friction: FRICTION_STEPS \}/);
+  assert.match(kinds, /one\("when", URGE_TIMES\), one\("where", URGE_PLACES\), one\("feel", URGE_FEELINGS\), one\("instead", INSTEAD_IDEAS\), many\("won"\), many\("lost"\)/);
+});

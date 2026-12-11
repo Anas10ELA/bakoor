@@ -7,8 +7,8 @@ import { habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { localizeTitle, t } from "@/lib/i18n";
 import { starterBlueprint } from "@/lib/blueprint";
-import { buildHabits, buildStreak, habitType, historyDates, isBreakHabit, slipPayload } from "@/lib/habitKinds";
-import { BreakComposer, BreakHabitCard, KindSwitch, SlipSheet } from "./BreakHabits";
+import { breakDayLog, buildHabits, buildStreak, habitType, historyDates, isBreakHabit } from "@/lib/habitKinds";
+import { BreakComposer, BreakHabitCard, KindSwitch, SlipSheet, UrgeSheet } from "./BreakHabits";
 import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Share2, Sparkles, Zap } from "./icons";
 import { createRecord, deleteRecord, habitWeek, onAccountChange, saveHabitLog, updateRecord } from "./backend";
 import { HabitCheckInSheet } from "./day/CheckInSheets";
@@ -43,6 +43,8 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
   const [share, setShare] = useState(null);
   // A slip just logged: «زيد» asks when and offers what to do instead.
   const [slip, setSlip] = useState(null);
+  // «تأتيني الرغبة الآن» (post-beta batch 4).
+  const [urge, setUrge] = useState(null);
   // Sixty days of results (post-beta batch 3): streaks and days free.
   const history = useMemo(() => historyDates(today, 60), [today]);
 
@@ -130,12 +132,19 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     if (changes.length) changed();
   };
   const activeCount = habits.filter((habit) => habit.active !== false).length;
-  // «تعثّرت اليوم»: counted at once, saved after; the sheet adds when and what instead.
-  const logSlip = async (habit, details = {}) => {
-    const payload = slipPayload(habit, today, details);
-    setData((current) => ({ ...current, logs: [...(current?.logs || []).filter((log) => !(log.habit_id === habit.id && log.log_date === today)), payload] }));
+  // A habit to break keeps one log a day (a slip, urges resisted, the cue):
+  // each change shows at once, then is saved (post-beta batches 3 and 4).
+  const changeBreakDay = async (habit, change) => {
+    const existing = (data?.logs || []).find((log) => log.habit_id === habit.id && log.log_date === today) || null;
+    const payload = breakDayLog(habit, today, existing, change);
+    setData((current) => ({ ...current, logs: [...(current?.logs || []).filter((log) => !(log.habit_id === habit.id && log.log_date === today)), ...(payload ? [payload] : [])] }));
     try {
-      await saveHabitLog(user, payload);
+      if (payload) {
+        const { id, ...fields } = payload;
+        await saveHabitLog(user, fields);
+      } else if (existing?.id) {
+        await deleteRecord("HabitLog", existing.id);
+      }
       load();
       return true;
     } catch {
@@ -144,20 +153,17 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
       return false;
     }
   };
-  const slipNow = async (habit) => {
+  // «تعثّرت اليوم»: counted at once; the sheet adds when, where, how it felt.
+  const slipNow = async (habit, change = { slip: true }) => {
     setNote(null);
     feedback("lift");
     setSlip(habit);
-    await logSlip(habit);
+    await changeBreakDay(habit, change);
   };
-  const undoSlip = async (log) => {
-    setData((current) => ({ ...current, logs: (current?.logs || []).filter((item) => item !== log && item.id !== log.id) }));
-    try {
-      await deleteRecord("HabitLog", log.id);
-    } catch {
-      setNote({ text: t(lang(), "habitSaveError"), error: true });
-    }
-    load();
+  const undoSlip = (habit) => changeBreakDay(habit, { unslip: true });
+  const urgePassed = async (habit, idea) => {
+    feedback("success");
+    if (await changeBreakDay(habit, { won: idea })) setNote({ text: t(lang(), "urgeResistedNote") });
   };
   const togglePause = async (habit) => {
     try {
@@ -240,7 +246,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
         )}
 
         {view === "list" && breaking.map((habit) => (
-          <BreakHabitCard key={habit.id} habit={habit} logs={logs} today={today} onSlip={slipNow} onUndo={undoSlip} onMenu={() => setMenu(habit)} />
+          <BreakHabitCard key={habit.id} habit={habit} logs={logs} today={today} onUrge={(item) => { setNote(null); setUrge(item); }} onSlip={(item) => slipNow(item)} onUndo={undoSlip} onMenu={() => setMenu(habit)} />
         ))}
 
         {habits.length > 0 && view === "list" && (
@@ -251,7 +257,8 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
         )}
       </ScrollView>
 
-      {slip && <SlipSheet habit={slip} logs={logs} onSave={(details) => logSlip(slip, details).then((saved) => { if (saved) setNote({ text: t(lang(), "slipSaved") }); })} onClose={() => setSlip(null)} />}
+      {urge && <UrgeSheet habit={urge} logs={logs} onPassed={(idea) => urgePassed(urge, idea)} onSlipped={(idea) => slipNow(urge, { lost: idea })} onClose={() => setUrge(null)} />}
+      {slip && <SlipSheet habit={slip} logs={logs} onSave={(details) => changeBreakDay(slip, details).then((saved) => { if (saved) setNote({ text: t(lang(), "slipSaved") }); })} onClose={() => setSlip(null)} />}
       {composer && (
         <HabitComposer
           habit={composer.habit}

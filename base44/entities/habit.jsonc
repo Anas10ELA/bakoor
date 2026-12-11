@@ -38,6 +38,16 @@
       "enum": ["build", "break"],
       "default": "build",
       "description": "Post-beta batch 3: build a habit (booked after a prayer) or break one (days free, never booked)"
+    },
+    "break_plan": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "Post-beta batch 4, habits to break: reward:x|when:y|instead:z|friction:w (src/lib/habitKinds.js)"
+    },
+    "break_why": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Post-beta batch 4, habits to break: the person's own reason, shown when the urge comes"
     }
   },
   "required": ["title", "amount", "unit", "minimum_amount", "minimum_unit"],
