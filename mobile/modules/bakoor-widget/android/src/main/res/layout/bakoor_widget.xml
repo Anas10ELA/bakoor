@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bakoor's home-screen widget (letter X), Arabic. Only views a widget may hold
-     (LinearLayout, TextView, Chronometer, ImageView). Filled by BakoorWidget.kt. -->
+<!-- Bakoor's home-screen widget (letter X; redrawn in post-beta batch 2), Arabic.
+     Swiss-style: one size jump (the next prayer), one accent (gold for time),
+     a quiet line for the day, and the five prayers as a strip: done, next,
+     past, later. Only views a widget may hold (LinearLayout, TextView,
+     Chronometer, ImageView). Filled by BakoorWidget.kt. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/bakoor_widget_root"
   android:layout_width="match_parent"
@@ -8,25 +11,46 @@
   android:layoutDirection="rtl"
   android:orientation="vertical"
   android:gravity="center_vertical"
-  android:padding="16dp"
+  android:paddingStart="16dp"
+  android:paddingEnd="16dp"
+  android:paddingTop="12dp"
+  android:paddingBottom="12dp"
   android:background="@drawable/bakoor_widget_bg">
 
-  <TextView android:id="@+id/bakoor_widget_next_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/bakoor_widget_next" android:textSize="12sp" android:textColor="@color/bakoor_widget_muted" android:textAlignment="viewStart" android:maxLines="1" />
-
-  <LinearLayout android:id="@+id/bakoor_widget_prayer_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-    <TextView android:id="@+id/bakoor_widget_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/bakoor_widget_gold_text" android:maxLines="1" />
-    <TextView android:id="@+id/bakoor_widget_prayer_time" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="20sp" android:textColor="@color/bakoor_widget_ink" android:textDirection="ltr" android:textAlignment="viewStart" android:maxLines="1" />
-    <Chronometer android:id="@+id/bakoor_widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="14sp" android:textColor="@color/bakoor_widget_muted" android:maxLines="1" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <TextView android:id="@+id/bakoor_widget_next_label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/bakoor_widget_next" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/bakoor_widget_muted" android:textAlignment="viewStart" android:maxLines="1" />
+    <TextView android:id="@+id/bakoor_widget_tasks" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:background="@drawable/bakoor_widget_pill" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/bakoor_widget_gold_text" android:maxLines="1" android:visibility="gone" />
   </LinearLayout>
 
-  <TextView android:id="@+id/bakoor_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/bakoor_widget_open_title" android:textSize="15sp" android:textStyle="bold" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" />
-  <TextView android:id="@+id/bakoor_widget_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/bakoor_widget_open_text" android:textSize="13sp" android:textColor="@color/bakoor_widget_muted" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" />
+  <LinearLayout android:id="@+id/bakoor_widget_prayer_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:baselineAligned="true">
+    <TextView android:id="@+id/bakoor_widget_prayer_name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/bakoor_widget_ink" android:maxLines="1" />
+    <TextView android:id="@+id/bakoor_widget_prayer_time" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="24sp" android:fontFamily="sans-serif-medium" android:textColor="@color/bakoor_widget_gold_text" android:textDirection="ltr" android:textAlignment="viewStart" android:maxLines="1" />
+    <Chronometer android:id="@+id/bakoor_widget_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textSize="13sp" android:textColor="@color/bakoor_widget_muted" android:maxLines="1" />
+  </LinearLayout>
 
-  <LinearLayout android:id="@+id/bakoor_widget_dots" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal" android:gravity="center_vertical">
-      <ImageView android:id="@+id/bakoor_widget_dot1" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="6dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
-      <ImageView android:id="@+id/bakoor_widget_dot2" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="6dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
-      <ImageView android:id="@+id/bakoor_widget_dot3" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="6dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
-      <ImageView android:id="@+id/bakoor_widget_dot4" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="6dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
-      <ImageView android:id="@+id/bakoor_widget_dot5" android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="6dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
+  <TextView android:id="@+id/bakoor_widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="@string/bakoor_widget_open_title" android:textSize="13sp" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" />
+  <TextView android:id="@+id/bakoor_widget_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/bakoor_widget_open_text" android:textSize="13sp" android:textColor="@color/bakoor_widget_muted" android:textAlignment="viewStart" android:maxLines="2" android:ellipsize="end" />
+
+  <LinearLayout android:id="@+id/bakoor_widget_dots" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:importantForAccessibility="noHideDescendants">
+      <ImageView android:id="@+id/bakoor_widget_dot1" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
+      <TextView android:id="@+id/bakoor_widget_p1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="11sp" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:importantForAccessibility="noHideDescendants">
+      <ImageView android:id="@+id/bakoor_widget_dot2" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
+      <TextView android:id="@+id/bakoor_widget_p2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="11sp" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:importantForAccessibility="noHideDescendants">
+      <ImageView android:id="@+id/bakoor_widget_dot3" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
+      <TextView android:id="@+id/bakoor_widget_p3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="11sp" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:importantForAccessibility="noHideDescendants">
+      <ImageView android:id="@+id/bakoor_widget_dot4" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
+      <TextView android:id="@+id/bakoor_widget_p4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="11sp" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:importantForAccessibility="noHideDescendants">
+      <ImageView android:id="@+id/bakoor_widget_dot5" android:layout_width="8dp" android:layout_height="8dp" android:src="@drawable/bakoor_widget_dot_open" android:importantForAccessibility="no" />
+      <TextView android:id="@+id/bakoor_widget_p5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textSize="11sp" android:textColor="@color/bakoor_widget_ink" android:textAlignment="viewStart" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    </LinearLayout>
   </LinearLayout>
 </LinearLayout>

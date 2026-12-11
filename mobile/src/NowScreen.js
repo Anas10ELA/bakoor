@@ -16,6 +16,8 @@ import { NowWaiting, OverdueReview } from "./day/TaskCarry";
 import { FocusRecovery } from "./FocusScreen";
 import Reservoir from "./Reservoir";
 import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
+import TomorrowSheet from "./day/TomorrowSheet";
+import { Sunrise } from "./icons";
 import QiblaScreen from "./QiblaScreen";
 import { colors, radius } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
@@ -43,6 +45,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
   const [reviewOpen, setReviewOpen] = useState(false);
   const [routine, setRoutine] = useState(null);
   const [qibla, setQibla] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const now = useClock(fast);
   const active = activeDay(now, day.dayStart, day.dayEnd);
   const isCurrentPlan = approved && day.date === active.date;
@@ -92,7 +95,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
           </View>
         )}
         {state.next && <NextRow block={state.next} />}
-        {isCurrentPlan && harvestTime(state) && <HarvestCard harvest={day.harvest} busy={day.taskBusy} onMove={day.moveToTomorrow} />}
+        {isCurrentPlan && harvestTime(state) && <HarvestCard harvest={day.harvest} prep={day.prep} onPrepare={() => setPreparing(true)} />}
         {day.overdue.count > 0 && (waitingOpen ? <OverdueReview day={day} onDismiss={() => setWaitingOpen(false)} /> : <NowWaiting count={day.overdue.count} onOpen={() => setWaitingOpen(true)} />)}
         {isCurrentPlan && (
           <View style={styles.footer}>
@@ -113,6 +116,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
       </ScrollView>
       <CheckInSheets day={day} />
       {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
+      {preparing && day.prep && <TomorrowSheet prep={day.prep} onPrepare={day.prepareTomorrow} onClose={() => setPreparing(false)} />}
       {qibla && <QiblaScreen preference={day.data?.preference || null} onClose={() => setQibla(false)} />}
       {reviewOpen && <ReviewSheet day={day} onClose={() => setReviewOpen(false)} onPlanTomorrow={onPlanTomorrow} />}
       {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
@@ -121,10 +125,13 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
 }
 
 // «احصد يومك» after Isha or at the day's end: what was done, what is
-// still open, and one secondary button to move those to tomorrow.
-function HarvestCard({ harvest, busy, onMove }) {
+// still open, and one secondary button «جهّز الغد» (post-beta batch 2:
+// it moves those to tomorrow and adds what repeats, in one sheet).
+function HarvestCard({ harvest, prep, onPrepare }) {
   if (!harvest?.total) return null;
   const open = harvest.open;
+  const ready = (prep?.carry.length || 0) + (prep?.repeat.filter((item) => item.picked).length || 0);
+  const offer = Boolean(prep && (prep.carry.length || prep.repeat.length));
   return (
     <View style={styles.harvest}>
       <Row style={{ gap: 8 }}>
@@ -138,7 +145,12 @@ function HarvestCard({ harvest, busy, onMove }) {
             {open.slice(0, 3).map((task) => <Txt key={task.id} style={styles.small14} numberOfLines={2}>{`• ${task.title}`}</Txt>)}
             {open.length > 3 && <Txt style={styles.small14} color={colors.muted}>{t(lang(), "demoCarryMore", { count: open.length - 3 })}</Txt>}
           </View>
-          <Button kind="secondary" label={t(lang(), "harvestMove", { count: open.length })} onPress={() => onMove(open)} busy={busy} icon={<CalendarDays size={18} color={colors.indigo} />} />
+        </>
+      )}
+      {offer && (
+        <>
+          {ready > 0 && <Txt size="meta" color={colors.muted}>{t(lang(), "prepCardText", { count: ready })}</Txt>}
+          <Button kind="secondary" label={t(lang(), "prepOpen")} onPress={onPrepare} icon={<Sunrise size={18} color={colors.indigo} />} />
         </>
       )}
     </View>

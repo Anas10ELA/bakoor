@@ -61,3 +61,28 @@ test("after approval: free time, the block, then «انتهى مسار اليو�
   // No prayer times on the phone yet: no states, only the fallback.
   assert.deepEqual(widgetStates({ days: [], planDate: "2026-12-07", now: at(7, 10) }).states, []);
 });
+
+test("post-beta batch 2: the five-prayer strip and the tasks left", () => {
+  const schedule = [
+    { id: "prayer-Fajr", kind: "prayer", title: "الفجر", start: 300, end: 330 },
+    { id: "review", kind: "task", title: "مراجعة الدرس", start: 630, end: 690 },
+    { id: "call", kind: "fixed", title: "اتصال", start: 800, end: 830 },
+  ];
+  const data = widgetStates({ days, planDate: "2026-12-07", schedule, completedIds: new Set(["prayer-Fajr", "call"]), approved: true, now: at(7, 13) });
+  const state = widgetStateAt(data, at(7, 13));
+  // Fajr done, Dhuhr's time passed unmarked, Asr next, then later.
+  assert.deepEqual(state.row.map((prayer) => prayer.state), ["done", "past", "next", "later", "later"]);
+  assert.equal(state.row[2].name, t("ar", "prayerAsr"));
+  assert.equal(state.tasks, "المهام الباقية: 1");
+  // Every task closed: the pill says so.
+  const finished = widgetStates({ days, planDate: "2026-12-07", schedule, completedIds: new Set(["review", "call"]), approved: true, now: at(7, 13) });
+  assert.equal(widgetStateAt(finished, at(7, 13)).tasks, t("ar", "widgetTasksDone"));
+  // After Isha the strip is tomorrow's, nothing done yet; today's tasks
+  // stay until midnight, then the pill goes.
+  const evening = widgetStateAt(data, at(7, 21));
+  assert.deepEqual(evening.row.map((prayer) => prayer.state), ["next", "later", "later", "later", "later"]);
+  assert.equal(evening.tasks, "المهام الباقية: 1");
+  assert.equal(widgetStateAt(data, at(8, 1)).tasks, "");
+  // Not approved: no pill.
+  assert.equal(widgetStateAt(widgetStates({ days, planDate: "2026-12-07", schedule, now: at(7, 13) }), at(7, 13)).tasks, "");
+});

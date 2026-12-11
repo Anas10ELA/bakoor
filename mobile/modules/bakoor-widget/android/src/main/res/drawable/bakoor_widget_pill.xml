@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tasks-left pill (post-beta batch 2): gold-soft, fully round. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <solid android:color="@color/bakoor_widget_gold_soft" />
+  <corners android:radius="999dp" />
+</shape>

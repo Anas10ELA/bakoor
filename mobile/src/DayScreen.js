@@ -21,6 +21,7 @@ import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
 import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
 import DeleteSheet from "./day/DeleteSheet";
+import TomorrowSheet from "./day/TomorrowSheet";
 import { closable } from "@/lib/taskStates";
 import { storage } from "./prayerTimes";
 import { dayTitle, formatDuration } from "./day/format";
@@ -302,7 +303,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
       {openGap && <GapSheet key={gapInitial?.at || "gap"} gap={openGap} initial={gapInitial} onClose={closeGap} onSubmit={async (entry) => { await day.fillGap(entry); closeGap(); }} />}
       <CheckInSheets day={day} />
       {deleting && <DeleteSheet block={deleting} onDelete={day.deleteFromDay} onClose={() => setDeleting(null)} />}
-      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} onShare={() => setSheet("share")} />}
+      {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} onShare={() => setSheet("share")} onPrepare={day.prep && (day.prep.carry.length || day.prep.repeat.length) ? () => setSheet("prepare") : null} />}
+      {sheet === "prepare" && day.prep && <TomorrowSheet prep={day.prep} onPrepare={day.prepareTomorrow} onClose={() => setSheet(null)} />}
       {sheet === "share" && <ShareSheet schedule={day.schedule} habits={day.data?.habits || []} author={author} planDay={weekdayOf(day.date)} onClose={() => setSheet(null)} />}
       {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
       {sheet === "rescue" && <RescueSheet day={day} onClose={() => setSheet(null)} />}

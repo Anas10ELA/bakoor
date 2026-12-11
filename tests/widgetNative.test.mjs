@@ -41,3 +41,18 @@ test("only the launcher reaches the widget; the boundary alarm stays private", (
   assert.doesNotMatch(kotlin, /RTC_WAKEUP/);
   assert.match(read("mobile/modules/bakoor-widget/expo-module.config.json"), /expo\.modules\.bakoorwidget\.BakoorWidgetModule/);
 });
+
+test("post-beta batch 2: the strip's three looks and the tasks pill have their resources", () => {
+  for (const name of ["bakoor_widget_dot_done", "bakoor_widget_dot_next", "bakoor_widget_dot_open", "bakoor_widget_pill"]) {
+    assert.match(kotlin + Object.values(layouts).join(""), new RegExp(`R\\.drawable\\.${name}|@drawable/${name}`), name);
+    assert.ok(read(`${base}/res/drawable/${name}.xml`).includes("<shape"), name);
+  }
+  // Gold marks done and next only; an open prayer is a muted outline.
+  assert.match(read(`${base}/res/drawable/bakoor_widget_dot_open.xml`), /@color\/bakoor_widget_muted/);
+  // One large size: the next prayer (name and time); everything else is small.
+  for (const xml of Object.values(layouts)) {
+    const sizes = [...xml.matchAll(/android:textSize="(\d+)sp"/g)].map((match) => Number(match[1]));
+    assert.equal(sizes.filter((size) => size > 14).length, 2);
+  }
+  assert.match(kotlin, /"next" -> R\.color\.bakoor_widget_gold_text/);
+});

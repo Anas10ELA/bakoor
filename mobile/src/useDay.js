@@ -19,6 +19,7 @@ import { createRecord, dayPlanRepository, loadDayData, newId, onAccountChange, s
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 import { lang } from "./lang";
 import { dayCalendarBlocks, onCalendarChange } from "./phoneCalendar";
+import { prepWrites, tomorrowPrep } from "@/lib/tomorrowPrep";
 import { closedIds as closedOf, deleteBlock, deleteReason, restoreBlocks, skipBlock } from "@/lib/taskStates";
 
 // The prayers done each day, kept on the phone for the week strip's dots
@@ -583,6 +584,30 @@ export function useDay(user, date) {
     setMessage(saved ? { text: t(lang(), "carryMoved", { count: items.length }) } : { text: t(lang(), "carryError"), error: true });
   };
 
+  // «تجهيز الغد» (post-beta batch 2): open tasks move and repeated ones are
+  // added, in one batch. Shown at once; an error says so and nothing is lost
+  // (each move goes back, the records that were saved stay).
+  const prep = useMemo(() => (data && head && date === today ? tomorrowPrep({ schedule: snapshot?.schedule || [], completedIds, tasks: allTasks, today, tomorrow }) : null), [data, head, date, today, tomorrow, snapshot, completedIds]);
+  const prepareTomorrow = async (picked) => {
+    const { moves, records } = prepWrites(prep, picked, tomorrow);
+    const count = moves.length + records.length;
+    if (!count) return false;
+    setMessage({ text: t(lang(), "prepDone", { count }) });
+    feedback("success");
+    const [moved, created] = await Promise.all([
+      moves.length ? changeTasks(moves) : true,
+      Promise.allSettled(records.map((record) => createRecord("Task", user, record))),
+    ]);
+    const saved = (created || []).filter((result) => result.status === "fulfilled").map((result) => result.value);
+    if (saved.length) setData((current) => ({ ...current, tasks: [...current.tasks, ...saved] }));
+    tasksChanged();
+    if (!moved || saved.length < records.length) {
+      setMessage({ text: t(lang(), "prepFailed"), error: true });
+      return false;
+    }
+    return true;
+  };
+
   // «راجع يومي»: one review per day, updated when saved again.
   const review = data?.reviews?.find((item) => item.review_date === date) || null;
   const saveReview = async (summary, answers, quiet = false) => {
@@ -668,7 +693,7 @@ export function useDay(user, date) {
     date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, skippedIds, closedIds, past, skip, deleteFromDay, logPastPrayers, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
     overdue, carryTasks, suggestions, taskBusy, accepting, resolveOverdue, keepEssential, carryOver, acceptSuggestion,
-    harvest, moveToTomorrow, streak, review, saveReview, completeRoutineStep,
+    harvest, moveToTomorrow, prep, prepareTomorrow, streak, review, saveReview, completeRoutineStep,
     snapshot, conflicts, resolve, rescue, editing: Boolean(draft), startEdit, cancelEdit, moveInDraft, saveEdit,
     saving, message, clearMessage: () => setMessage(null), notify: (text) => setMessage({ text }), showMessage: (text) => setMessage({ text, error: true }), approve, toggle, fillGap, checkIn, closeCheckIn: () => setCheckIn(null), completeTask, finishFocus, submitHabit, openRecovery, recover, addTask, removeTask, addBlock, setBounds: changeBounds,
     ready: data !== null && head !== undefined,

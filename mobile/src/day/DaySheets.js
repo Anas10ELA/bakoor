@@ -4,7 +4,7 @@ import { minutesToTime } from "@/lib/dayPath";
 import { conflictVersions, estimateAccuracy, rescueStats } from "@/lib/dayEdit";
 import { DEFERRED_REASONS, reviewAnswers, reviewSummary } from "@/lib/dayReview";
 import { t } from "@/lib/i18n";
-import { BriefcaseBusiness, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, Share2, ShieldCheck, Star, TriangleAlert } from "../icons";
+import { BriefcaseBusiness, CalendarClock, Check, CheckCircle2, ChevronDown, ClipboardCheck, Ellipsis, Gauge, GripVertical, Lightbulb, LifeBuoy, Minimize2, Share2, ShieldCheck, Star, Sunrise, TriangleAlert } from "../icons";
 import Sheet from "../Sheet";
 import { colors, radius } from "../theme";
 import { Button, Field, Num, Row, Txt } from "../ui";
@@ -25,7 +25,7 @@ export function DayMenuButton({ onPress }) {
 
 // «خيارات اليوم» (the website's DayActionsMenu): edit the path, rescue the
 // rest of the day, review it, and how close the recorded times came to the plan.
-export function DayMenu({ day, onClose, onEdit, onRescue, onReview, onShare = null }) {
+export function DayMenu({ day, onClose, onEdit, onRescue, onReview, onShare = null, onPrepare = null }) {
   const estimate = estimateAccuracy(day.schedule, day.snapshot?.actual_by_block || {});
   const items = [
     { key: "edit", Icon: GripVertical, label: t(lang(), "editDayPath"), onPress: onEdit },
@@ -33,6 +33,8 @@ export function DayMenu({ day, onClose, onEdit, onRescue, onReview, onShare = nu
     { key: "review", Icon: day.review ? CheckCircle2 : ClipboardCheck, label: t(lang(), day.review ? "reviewCompleted" : "reviewMyDay"), onPress: onReview },
     // «شارك روتيني» (letter N): the day's habits and tasks as a template link.
     ...(onShare ? [{ key: "share", Icon: Share2, label: t(lang(), "blueprintShareMenu"), onPress: onShare }] : []),
+    // «جهّز الغد» (post-beta batch 2): today only, when there is something to carry or repeat.
+    ...(onPrepare ? [{ key: "prepare", Icon: Sunrise, label: t(lang(), "prepOpen"), onPress: onPrepare }] : []),
   ];
   return (
     <Sheet title={t(lang(), "dayActions")} onClose={onClose}>

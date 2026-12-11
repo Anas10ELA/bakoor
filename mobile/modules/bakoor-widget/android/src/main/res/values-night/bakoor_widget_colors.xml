@@ -6,5 +6,6 @@
   <color name="bakoor_widget_muted">#B9C0CC</color>
   <color name="bakoor_widget_gold_text">#E4B04E</color>
   <color name="bakoor_widget_gold">#E4B04E</color>
+  <color name="bakoor_widget_gold_soft">#382E1A</color>
   <color name="bakoor_widget_hairline">#454A55</color>
 </resources>

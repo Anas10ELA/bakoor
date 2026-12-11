@@ -108,6 +108,9 @@ export const appCopy = {
     widgetDayDoneText: "رتّب غدك قبل النوم.",
     widgetOpenTitle: "بكور",
     widgetOpenText: "افتح بكور لتظهر مواقيتك ويومك.",
+    // Post-beta batch 2: the widget's tasks line.
+    widgetTasksLeft: "المهام الباقية: {count}",
+    widgetTasksDone: "أنهيت مهام اليوم",
     // Letter Y: the qibla compass.
     qiblaOpen: "القبلة",
     qiblaTitle: "اتجاه القبلة",
@@ -159,6 +162,19 @@ export const appCopy = {
     deleteNoReason: "احذفها دون سبب",
     taskDeletedToast: "حُذفت «{title}» من يومك.",
     taskGestureHint: "اسحبها يميناً لتحذفها، أو اضغط عليها مطوّلاً لتتخطّاها.",
+    // Post-beta batch 2: «تجهيز الغد».
+    prepOpen: "جهّز الغد",
+    prepKicker: "تجهيز الغد",
+    prepTitle: "غدك بلمسة واحدة",
+    prepLead: "ما لم يكتمل اليوم ينتقل إلى الغد، وما تكرّره يُضاف إليه. يرتّبها بكور حول الصلوات حين تفتح الغد.",
+    prepCarryGroup: "لم تكتمل اليوم",
+    prepRepeatGroup: "كرّرها غداً",
+    prepRoutine: "تتكرّر عندك",
+    prepMoves: "تنتقل كما هي",
+    prepAction: "جهّز الغد ({count})",
+    prepDone: "جهّزت غدك: {count} في قائمة الغد.",
+    prepFailed: "لم يُحفظ بعض ما جهّزته. حاول مرة أخرى.",
+    prepCardText: "{count} جاهزة لتنتقل إلى الغد.",
   },
   en: {
     appName: "Bakoor",
@@ -266,6 +282,9 @@ export const appCopy = {
     widgetDayDoneText: "Plan tomorrow before you sleep.",
     widgetOpenTitle: "Bakoor",
     widgetOpenText: "Open Bakoor to see your prayer times and day.",
+    // Post-beta batch 2: the widget's tasks line.
+    widgetTasksLeft: "Tasks left: {count}",
+    widgetTasksDone: "Today's tasks are done",
     // Letter Y: the qibla compass.
     qiblaOpen: "Qibla",
     qiblaTitle: "Qibla direction",
@@ -317,5 +336,18 @@ export const appCopy = {
     deleteNoReason: "Delete without a reason",
     taskDeletedToast: "Deleted “{title}” from your day.",
     taskGestureHint: "Swipe right to delete, or press and hold to skip.",
+    // Post-beta batch 2: «تجهيز الغد».
+    prepOpen: "Prepare tomorrow",
+    prepKicker: "Prepare tomorrow",
+    prepTitle: "Tomorrow in one tap",
+    prepLead: "What's left today moves to tomorrow, and what you repeat is added. Bakoor fits them around the prayers when you open tomorrow.",
+    prepCarryGroup: "Not finished today",
+    prepRepeatGroup: "Repeat tomorrow",
+    prepRoutine: "A routine",
+    prepMoves: "Moves as it is",
+    prepAction: "Prepare tomorrow ({count})",
+    prepDone: "Tomorrow is ready: {count} on tomorrow's list.",
+    prepFailed: "Some of it wasn't saved. Try again.",
+    prepCardText: "{count} ready to move to tomorrow.",
   },
 };

@@ -9,8 +9,13 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Build
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.AlarmManagerCompat
@@ -28,6 +33,7 @@ object BakoorWidget {
   private const val ALARM_REQUEST = 7311
   private const val OPEN_REQUEST = 7312
   private val DOTS = intArrayOf(R.id.bakoor_widget_dot1, R.id.bakoor_widget_dot2, R.id.bakoor_widget_dot3, R.id.bakoor_widget_dot4, R.id.bakoor_widget_dot5)
+  private val NAMES = intArrayOf(R.id.bakoor_widget_p1, R.id.bakoor_widget_p2, R.id.bakoor_widget_p3, R.id.bakoor_widget_p4, R.id.bakoor_widget_p5)
 
   fun save(context: Context, data: String) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(DATA, data).apply()
@@ -84,6 +90,8 @@ object BakoorWidget {
       views.setViewVisibility(R.id.bakoor_widget_next_label, View.GONE)
       views.setViewVisibility(R.id.bakoor_widget_prayer_row, View.GONE)
       views.setViewVisibility(R.id.bakoor_widget_dots, View.GONE)
+      views.setViewVisibility(R.id.bakoor_widget_tasks, View.GONE)
+      views.setViewVisibility(R.id.bakoor_widget_text, View.VISIBLE)
       views.setTextViewText(R.id.bakoor_widget_title, fallback?.optString("title")?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.bakoor_widget_open_title))
       views.setTextViewText(R.id.bakoor_widget_text, fallback?.optString("text")?.takeIf { it.isNotEmpty() } ?: context.getString(R.string.bakoor_widget_open_text))
       return views
@@ -98,14 +106,53 @@ object BakoorWidget {
     val base = SystemClock.elapsedRealtime() + (prayer.optLong("at") - now)
     views.setChronometer(R.id.bakoor_widget_countdown, base, data.optString("countdown").ifEmpty { "%s" }, true)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) views.setChronometerCountDown(R.id.bakoor_widget_countdown, true)
-    views.setTextViewText(R.id.bakoor_widget_title, state.optString("title"))
-    views.setTextViewText(R.id.bakoor_widget_text, state.optString("text"))
+    // Post-beta batch 2: the day in one line, the title in bold and the
+    // rest muted, so the next prayer keeps the only large type.
+    views.setTextViewText(R.id.bakoor_widget_title, dayLine(context, state.optString("title"), state.optString("text")))
+    views.setViewVisibility(R.id.bakoor_widget_text, View.GONE)
+    val tasks = state.optString("tasks")
+    views.setViewVisibility(R.id.bakoor_widget_tasks, if (tasks.isEmpty()) View.GONE else View.VISIBLE)
+    views.setTextViewText(R.id.bakoor_widget_tasks, tasks)
+    // The five prayers: done (gold dot), next (gold ring, gold bold name),
+    // past (muted), later (ink). Older data without a row: the dots only.
     val dots = state.optJSONArray("dots") ?: JSONArray()
+    val row = state.optJSONArray("row") ?: JSONArray()
     DOTS.forEachIndexed { index, id ->
-      views.setImageViewResource(id, if (dots.optBoolean(index)) R.drawable.bakoor_widget_dot_done else R.drawable.bakoor_widget_dot_open)
+      val prayer = row.optJSONObject(index)
+      val look = prayer?.optString("state") ?: if (dots.optBoolean(index)) "done" else "later"
+      views.setImageViewResource(id, when (look) {
+        "done" -> R.drawable.bakoor_widget_dot_done
+        "next" -> R.drawable.bakoor_widget_dot_next
+        else -> R.drawable.bakoor_widget_dot_open
+      })
+      val name = NAMES[index]
+      if (prayer == null) {
+        views.setViewVisibility(name, View.GONE)
+      } else {
+        views.setViewVisibility(name, View.VISIBLE)
+        val label = SpannableStringBuilder(prayer.optString("name"))
+        if (look == "next") label.setSpan(StyleSpan(Typeface.BOLD), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        views.setTextViewText(name, label)
+        views.setTextColor(name, context.getColor(when (look) {
+          "next" -> R.color.bakoor_widget_gold_text
+          "later" -> R.color.bakoor_widget_ink
+          else -> R.color.bakoor_widget_muted
+        }))
+      }
     }
     views.setContentDescription(R.id.bakoor_widget_dots, state.optString("dotsLabel"))
     return views
+  }
+
+  private fun dayLine(context: Context, title: String, text: String): CharSequence {
+    val line = SpannableStringBuilder(title)
+    line.setSpan(StyleSpan(Typeface.BOLD), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    if (text.isNotEmpty()) {
+      val from = line.length
+      line.append(" · ").append(text)
+      line.setSpan(ForegroundColorSpan(context.getColor(R.color.bakoor_widget_muted)), from, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return line
   }
 
   private fun openApp(context: Context): PendingIntent? {
