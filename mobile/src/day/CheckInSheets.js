@@ -4,6 +4,7 @@ import { dayEndMinutes, minuteOnPlanDate, minutesToTime, timeToMinutes } from "@
 import { buildHabitResultPayload, clearedHabitResult, habitOutcome, habitQuickAmounts, initialCheckInAmount } from "@/lib/habitOutcome";
 import { localizeTitle, t } from "@/lib/i18n";
 import { habitUnitLabel } from "@/lib/habitForm";
+import { amountWithUnit } from "@/lib/unitCount";
 import { recoverySuggestions } from "@/lib/liveDay";
 import { CalendarDays, Check, CircleCheckBig, Clock3, Gauge, Lightbulb, Minimize2, Minus, MoonStar, Plus, X } from "../icons";
 import { ArrowForward } from "../directionIcons";
@@ -140,8 +141,8 @@ export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, k
     save(buildHabitResultPayload({ habit, logDate, actualAmount: actual, durationMinutes: duration, note }));
   };
   const chips = [
-    ["full", t(lang(), "habitQuickFull"), `${quick.full} ${unit}`, status === "full", () => setAmount(String(quick.full))],
-    ...(quick.hasDistinctMinimum ? [["minimum", t(lang(), "habitQuickMinimum"), `${quick.minimum} ${unit}`, status === "minimum" && actual === quick.minimum, () => setAmount(String(quick.minimum))]] : []),
+    ["full", t(lang(), "habitQuickFull"), amountWithUnit(quick.full, habit.unit, lang()), status === "full", () => setAmount(String(quick.full))],
+    ...(quick.hasDistinctMinimum ? [["minimum", t(lang(), "habitQuickMinimum"), amountWithUnit(quick.minimum, habit.unit, lang()), status === "minimum" && actual === quick.minimum, () => setAmount(String(quick.minimum))]] : []),
     ["some", t(lang(), "habitQuickSome"), t(lang(), "habitActualAmount"), status === "partial", () => { if (actual >= quick.minimum) setAmount(""); }],
   ];
   const StatusIcon = status === "full" ? CircleCheckBig : status === "minimum" ? Minimize2 : Gauge;
@@ -163,7 +164,7 @@ export function HabitCheckInSheet({ habit, existing, defaultDuration, logDate, k
             <StatusIcon size={20} color={status === "partial" ? colors.indigo : colors.green} />
             <View style={styles.flex}>
               <Txt weight={600}>{t(lang(), `habitResult_${status}`)}</Txt>
-              <Txt size="meta" color={colors.muted}>{t(lang(), "habitResultTarget", { value: quick.full, unit })}</Txt>
+              <Txt size="meta" color={colors.muted}>{t(lang(), "habitResultTargetAmount", { amount: amountWithUnit(quick.full, habit.unit, lang()) })}</Txt>
             </View>
           </Row>
         )}

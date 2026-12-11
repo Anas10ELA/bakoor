@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HABIT_LIBRARY, SLEEP_GOALS, habitFromLibrary, libraryItem, libraryItemAdded } from "@/lib/habitLibrary";
 import { localizeTitle, t } from "@/lib/i18n";
+import { amountWithUnit } from "@/lib/unitCount";
 import { prayerMethods, validPrayerMethod } from "@/lib/prayerMethods";
 import { guessRegion, methodForCountry } from "@/lib/regionDefaults";
 import { INTENTION_KEYS, WAKE_CHOICES, parseClock, quickStartDay, quickStartProfile, validQuickStartPlace } from "@/lib/quickStart";
@@ -249,7 +250,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
                     const added = libraryItemAdded(item, habits);
                     const on = intention === key;
                     const title = localizeTitle(item.title, lang());
-                    const minimum = t(lang(), "quickMinimum", { value: item.minimum_amount, unit: t(lang(), `habitUnit_${item.unit}`) });
+                    const minimum = t(lang(), "quickMinimumAmount", { amount: amountWithUnit(item.minimum_amount, item.unit, lang()) });
                     return (
                       <Pressable key={key} onPress={() => setIntention(on ? "" : key)} disabled={added} accessibilityRole="radio" accessibilityState={{ checked: on || added, disabled: added }} accessibilityLabel={`${title}${t(lang(), "listComma")}${minimum}`} style={[styles.intention, (on || added) && styles.intentionOn, added && { opacity: 0.6 }]}>
                         <View style={[styles.flex, { gap: 0 }]}>

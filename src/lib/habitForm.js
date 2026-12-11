@@ -5,6 +5,7 @@ import { habitBelongsToDate } from "./dayPath.js";
 import { canUpdateHabitResult, habitLogCountsAsDone, habitOutcome } from "./habitOutcome.js";
 import { habitWeekDots, habitWeekResult, missedYesterday } from "./habitStats.js";
 import { localizeTitle, t } from "./i18n.js";
+import { amountWithUnit } from "./unitCount.js";
 
 export const HABIT_CATEGORIES = ["worship", "health", "knowledge", "family", "personal"];
 export const HABIT_UNITS = ["minutes", "pages", "hizb", "repetitions", "rakahs", "kilometers"];
@@ -85,8 +86,8 @@ export function habitRow(habit, { logs = [], today, dates, language = "ar" }) {
   const meta = paused
     ? t(language, "habitPaused")
     : log
-      ? t(language, "habitLoggedLine", { value: log.actual_amount, unit: habitUnitLabel(log.actual_unit || habit.unit, language), result: t(language, `habitResult_${habitOutcome(log, habit)}`) })
-      : [`${habit.amount} ${unit}`, t(language, `habitAnchor_${habit.preferred_anchor || "flexible"}`), ...(due ? [] : [t(language, "notScheduledToday")])].join(" · ");
+      ? t(language, "habitLoggedAmount", { amount: amountWithUnit(log.actual_amount, log.actual_unit || habit.unit, language), result: t(language, `habitResult_${habitOutcome(log, habit)}`) })
+      : [amountWithUnit(habit.amount, habit.unit, language), t(language, `habitAnchor_${habit.preferred_anchor || "flexible"}`), ...(due ? [] : [t(language, "notScheduledToday")])].join(" · ");
   return {
     id: habit.id,
     title: localizeTitle(habit.title, language),

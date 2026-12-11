@@ -38,14 +38,15 @@ test("a row: today's result, the week's dots, and yesterday still open", () => {
   const dates = weekDatesEndingOn(today);
   const habit = { id: "h1", title: "ورد قرآني", amount: 4, unit: "pages", minimum_amount: 1, preferred_anchor: "after_fajr", created_date: "2026-11-01" };
   const fresh = habitRow(habit, { logs: [], today, dates });
-  assert.equal(fresh.meta, "4 صفحة · بعد الفجر والأذكار");
+  // Counted as Arabic counts (src/lib/unitCount.js), no longer «4 صفحة».
+  assert.equal(fresh.meta, "4 صفحات · بعد الفجر والأذكار");
   assert.equal(fresh.canCheck, true);
   assert.equal(fresh.lateDate, "2026-12-04");
   assert.equal(fresh.dots.at(-1).state, "today");
   const logs = [{ habit_id: "h1", log_date: today, actual_amount: 2, actual_unit: "pages" }, { habit_id: "h1", log_date: "2026-12-04", actual_amount: 4 }];
   const row = habitRow(habit, { logs, today, dates });
   assert.equal(row.done, true, "2 pages is past the minimum");
-  assert.equal(row.meta, "2 صفحة · حفظت الاستمرارية بالحد الأدنى");
+  assert.equal(row.meta, "صفحتان · حفظت الاستمرارية بالحد الأدنى");
   assert.equal(row.lateDate, null);
   assert.deepEqual(row.week, { completed: 2, expected: 7, rate: 29 });
   const paused = habitRow({ ...habit, active: false }, { logs: [], today, dates });
@@ -54,5 +55,5 @@ test("a row: today's result, the week's dots, and yesterday still open", () => {
   const older = habitRow({ ...habit, unit: "صفحات" }, { logs: [{ habit_id: "h1", log_date: today, actual_amount: 3, actual_unit: "صفحات" }], today, dates });
   assert.equal(older.meta.startsWith("3 صفحات · "), true, "a unit saved as a word is never shown as a key");
   const friday = habitRow({ ...habit, repeat_days: [5] }, { logs: [], today, dates });
-  assert.equal(friday.meta, "4 صفحة · بعد الفجر والأذكار · يوم راحة");
+  assert.equal(friday.meta, "4 صفحات · بعد الفجر والأذكار · يوم راحة");
 });

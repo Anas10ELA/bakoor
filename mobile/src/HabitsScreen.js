@@ -6,6 +6,7 @@ import { habitBelongsToDate } from "@/lib/dayPath";
 import { buildHabitResultPayload, habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
 import { adviceChanges, buildExtras, comeback, difficultyAdvice, identityVotes, prepIdeas, prepsByPrayer, readSetup, snoozeChanges, votesLabel } from "@/lib/habitGrowth";
 import { rememberPreps } from "./reminders";
+import { amountWithUnit } from "@/lib/unitCount";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { localizeTitle, t } from "@/lib/i18n";
 import { starterBlueprint } from "@/lib/blueprint";
@@ -82,7 +83,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     identity: habit.habit_identity || "",
     votes: identityVotes(habit, logs),
     setup: readSetup(habit),
-    minimum: { value: Math.min(Number(habit.amount || 1), Number(habit.minimum_amount || 1)), unit: habitUnitLabel(habit.unit, lang()) },
+    minimum: { amount: amountWithUnit(Math.min(Number(habit.amount || 1), Number(habit.minimum_amount || 1)), habit.unit, lang()) },
   })), [habits, logs, today, dates]);
   // Zayd's one suggestion (the Goldilocks rule), first habit that has one.
   const advice = useMemo(() => {
@@ -338,7 +339,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
 function ZaidAdvice({ advice, onAnswer }) {
   const { habit } = advice;
   const text = t(lang(), advice.kind === "raise" ? "zaidRaise" : "zaidEase", {
-    title: localizeTitle(habit.title, lang()), amount: advice.amount, unit: habitUnitLabel(habit.unit, lang()), count: advice.missed ? timesLabel(advice.missed, lang()) : "",
+    title: localizeTitle(habit.title, lang()), amount: amountWithUnit(advice.amount, habit.unit, lang()), count: advice.missed ? timesLabel(advice.missed, lang()) : "",
   });
   return (
     <View style={[styles.card, { gap: 10 }]}>
@@ -470,7 +471,7 @@ function HabitLibrary({ habits, onAdd }) {
                   {busy === item.key ? <ActivityIndicator size="small" color={colors.indigo} /> : <Icon size={16} color={colors.indigo} />}
                   <View style={[styles.flex, { gap: 0 }]}>
                     <Txt weight={600}>{localizeTitle(item.title, lang())}</Txt>
-                    <Txt size="meta" color={colors.muted}>{`${item.amount} ${unitLabel(item.unit)} · ${t(lang(), `habitAnchor_${item.preferred_anchor}`)}`}</Txt>
+                    <Txt size="meta" color={colors.muted}>{`${amountWithUnit(item.amount, item.unit, lang())} · ${t(lang(), `habitAnchor_${item.preferred_anchor}`)}`}</Txt>
                   </View>
                   <Plus size={16} color={colors.gold} />
                 </Pressable>

@@ -2,6 +2,7 @@ import { localizeMinimumVersion, localizeTitle, t } from "@/lib/i18n";
 import { JUMUAH_AFTER_ADHAN, jumuahDay, ramadanDay } from "./prayerRules.js";
 import { inferTaskIcon } from "@/lib/taskIcons";
 import { habitLogCountsAsDone } from "@/lib/habitOutcome";
+import { amountWithUnit } from "./unitCount.js";
 import { DAY_MINUTES, dayEndMinutes, minuteOnPlanDate, minuteToClock, prayerMinutes } from "@/lib/dayClock";
 
 export { activeDay, crossesMidnight, dayEndMinutes, minuteOnPlanDate, prayerMinutes, validDayBounds } from "@/lib/dayClock";
@@ -229,13 +230,12 @@ export function buildHabitTasks(habits = [], habitLogs = [], date = getLocalDate
     .map((habit) => {
       const amount = Number(habit.amount || 1);
       const minimumAmount = Math.min(amount, Number(habit.minimum_amount || 1));
-      // A known unit is translated; one the person typed is shown as written.
-      const unitKey = `habitUnit_${habit.unit}`;
-      const unit = t(language, unitKey) === unitKey ? String(habit.unit || "") : t(language, unitKey);
+      // A known unit is translated and counted («4 صفحات»); one the person
+      // typed is shown as written.
       return {
         id: `habit-${habit.id}-${date}`,
         // Shown in the person's language (stored titles are Arabic); habit_title keeps the stored one.
-        title: `${localizeTitle(habit.title, language)} · ${amount} ${unit}`,
+        title: `${localizeTitle(habit.title, language)} · ${amountWithUnit(amount, habit.unit, language)}`,
         description: t(language, "habitScheduledDescription"),
         status: "planned",
         category: habit.category || "personal",
@@ -244,7 +244,7 @@ export function buildHabitTasks(habits = [], habitLogs = [], date = getLocalDate
         energy_required: habit.energy_required || "low",
         scheduled_date: date,
         duration_minutes: Number(habit.duration_minutes || 20),
-        minimum_version: t(language, "habitMinimumTarget", { value: minimumAmount, unit }),
+        minimum_version: t(language, "habitMinimumReach", { amount: amountWithUnit(minimumAmount, habit.unit, language) }),
         minimum_duration_minutes: Number(habit.minimum_duration_minutes || 5),
         preferred_anchor: habit.preferred_anchor || "flexible",
         recurrence_key: `habit-${habit.id}`,
