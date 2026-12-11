@@ -222,7 +222,9 @@ export function buildHabitTasks(habits = [], habitLogs = [], date = getLocalDate
   const partialAmount = (habit) => logsForDate
     .filter((log) => log.habit_id === habit.id)
     .reduce((max, log) => Math.max(max, Number(log.actual_amount || 0)), 0);
+  // A habit to break (post-beta batch 3) is never booked in the day.
   return habits
+    .filter((habit) => habit.habit_type !== "break")
     .filter((habit) => habitBelongsToDate(habit, date) && !isDone(habit))
     .map((habit) => {
       const amount = Number(habit.amount || 1);

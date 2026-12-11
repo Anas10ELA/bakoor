@@ -23,6 +23,7 @@ import Setup from "./day/Setup";
 import DeleteSheet from "./day/DeleteSheet";
 import TomorrowSheet from "./day/TomorrowSheet";
 import { closable } from "@/lib/taskStates";
+import { buildHabits } from "@/lib/habitKinds";
 import { storage } from "./prayerTimes";
 import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
@@ -305,7 +306,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
       {deleting && <DeleteSheet block={deleting} onDelete={day.deleteFromDay} onClose={() => setDeleting(null)} />}
       {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} onShare={() => setSheet("share")} onPrepare={day.prep && (day.prep.carry.length || day.prep.repeat.length) ? () => setSheet("prepare") : null} />}
       {sheet === "prepare" && day.prep && <TomorrowSheet prep={day.prep} onPrepare={day.prepareTomorrow} onClose={() => setSheet(null)} />}
-      {sheet === "share" && <ShareSheet schedule={day.schedule} habits={day.data?.habits || []} author={author} planDay={weekdayOf(day.date)} onClose={() => setSheet(null)} />}
+      {sheet === "share" && <ShareSheet schedule={day.schedule} habits={buildHabits(day.data?.habits || [])} author={author} planDay={weekdayOf(day.date)} onClose={() => setSheet(null)} />}
       {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}
       {sheet === "rescue" && <RescueSheet day={day} onClose={() => setSheet(null)} />}
       {sheet === "review" && <ReviewSheet day={day} onClose={() => setSheet(null)} onPlanTomorrow={day.date === day.today ? onPlanTomorrow : null} />}

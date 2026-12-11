@@ -7,8 +7,10 @@ import { habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { localizeTitle, t } from "@/lib/i18n";
 import { starterBlueprint } from "@/lib/blueprint";
+import { buildHabits, buildStreak, habitType, historyDates, isBreakHabit, slipPayload } from "@/lib/habitKinds";
+import { BreakComposer, BreakHabitCard, KindSwitch, SlipSheet } from "./BreakHabits";
 import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Share2, Sparkles, Zap } from "./icons";
-import { createRecord, habitWeek, onAccountChange, saveHabitLog, updateRecord } from "./backend";
+import { createRecord, deleteRecord, habitWeek, onAccountChange, saveHabitLog, updateRecord } from "./backend";
 import { HabitCheckInSheet } from "./day/CheckInSheets";
 import { ShareSheet, StarterTemplates } from "./Blueprints";
 import WeekRoutine from "./WeekRoutine";
@@ -39,29 +41,36 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
   // «عاداتي» (today's list) or «أسبوعي» (the week, day by day).
   const [view, setView] = useState("list");
   const [share, setShare] = useState(null);
+  // A slip just logged: «زيد» asks when and offers what to do instead.
+  const [slip, setSlip] = useState(null);
+  // Sixty days of results (post-beta batch 3): streaks and days free.
+  const history = useMemo(() => historyDates(today, 60), [today]);
 
   const load = useCallback(async () => {
     try {
-      setData(await habitWeek(dates));
+      setData(await habitWeek(history));
       setLoadError(false);
     } catch (error) {
       setLoadError(error?.code === "OFFLINE" ? "offline" : true);
     }
-  }, [dates]);
+  }, [history]);
   // Results saved in today's plan count at once, before their HabitLog is written.
   const planResults = todayDay.date === today ? todayDay.snapshot?.habit_results || null : null;
   const planKey = JSON.stringify(planResults || {});
   useEffect(() => { load(); }, [load, planKey, refreshKey]);
   useEffect(() => onAccountChange(load), [load]);
 
-  const habits = data?.habits || [];
+  const allHabits = data?.habits || [];
+  // Build habits keep every place they had; habits to break have their own cards.
+  const habits = useMemo(() => buildHabits(allHabits), [allHabits]);
+  const breaking = allHabits.filter(isBreakHabit);
   const logs = useMemo(() => {
     const fromPlan = Object.values(planResults || {}).filter((payload) => payload.log_date === today);
     const replaced = new Set(fromPlan.map((payload) => payload.habit_id));
     return [...(data?.logs || []).filter((log) => !(log.log_date === today && replaced.has(log.habit_id))), ...fromPlan];
   }, [data, planKey, today]);
   const stats = useMemo(() => weeklyStats(habits, logs, today), [habits, logs, today]);
-  const rows = useMemo(() => habits.map((habit) => habitRow(habit, { logs, today, dates, language: lang() })), [habits, logs, today, dates]);
+  const rows = useMemo(() => habits.map((habit) => ({ ...habitRow(habit, { logs, today, dates, language: lang() }), streak: buildStreak(habit, logs, today) })), [habits, logs, today, dates]);
   const due = habits.filter((habit) => habitBelongsToDate(habit, today));
   const doneToday = rows.filter((row) => row.done && due.some((habit) => habit.id === row.id)).length;
 
@@ -121,6 +130,35 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     if (changes.length) changed();
   };
   const activeCount = habits.filter((habit) => habit.active !== false).length;
+  // «تعثّرت اليوم»: counted at once, saved after; the sheet adds when and what instead.
+  const logSlip = async (habit, details = {}) => {
+    const payload = slipPayload(habit, today, details);
+    setData((current) => ({ ...current, logs: [...(current?.logs || []).filter((log) => !(log.habit_id === habit.id && log.log_date === today)), payload] }));
+    try {
+      await saveHabitLog(user, payload);
+      load();
+      return true;
+    } catch {
+      setNote({ text: t(lang(), "slipSaveError"), error: true });
+      load();
+      return false;
+    }
+  };
+  const slipNow = async (habit) => {
+    setNote(null);
+    feedback("lift");
+    setSlip(habit);
+    await logSlip(habit);
+  };
+  const undoSlip = async (log) => {
+    setData((current) => ({ ...current, logs: (current?.logs || []).filter((item) => item !== log && item.id !== log.id) }));
+    try {
+      await deleteRecord("HabitLog", log.id);
+    } catch {
+      setNote({ text: t(lang(), "habitSaveError"), error: true });
+    }
+    load();
+  };
   const togglePause = async (habit) => {
     try {
       await updateHabit(habit.id, { active: habit.active === false });
@@ -175,7 +213,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
             onSaveChanges={saveChanges}
             onShare={(day) => setShare({ day })}
           />
-        ) : habits.length === 0 ? (
+        ) : allHabits.length === 0 ? (
           <View style={[styles.card, styles.empty]}>
             <Repeat2 size={28} color={colors.gold} />
             <Txt weight={700} align="center">{t(lang(), "noHabitsTitle")}</Txt>
@@ -183,7 +221,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
             <HabitLibrary habits={habits} onAdd={addHabit} />
             <Button kind="secondary" label={t(lang(), "buildOwnHabit")} onPress={() => setComposer({ habit: null })} icon={<Pencil size={16} color={colors.indigo} />} style={{ alignSelf: "stretch" }} />
           </View>
-        ) : (
+        ) : habits.length === 0 ? null : (
           <View style={[styles.card, { paddingVertical: 4 }]} accessibilityLabel={t(lang(), "habitsAndAwrad")}>
             {rows.map((row, index) => {
               const habit = habits.find((item) => item.id === row.id);
@@ -201,6 +239,10 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
           </View>
         )}
 
+        {view === "list" && breaking.map((habit) => (
+          <BreakHabitCard key={habit.id} habit={habit} logs={logs} today={today} onSlip={slipNow} onUndo={undoSlip} onMenu={() => setMenu(habit)} />
+        ))}
+
         {habits.length > 0 && view === "list" && (
           <View style={{ gap: 12 }}>
             <Button kind="secondary" label={t(lang(), "habitsDiscover")} onPress={() => setDiscover((value) => !value)} icon={<Sparkles size={16} color={colors.indigo} />} />
@@ -209,6 +251,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
         )}
       </ScrollView>
 
+      {slip && <SlipSheet habit={slip} logs={logs} onSave={(details) => logSlip(slip, details).then((saved) => { if (saved) setNote({ text: t(lang(), "slipSaved") }); })} onClose={() => setSlip(null)} />}
       {composer && (
         <HabitComposer
           habit={composer.habit}
@@ -220,7 +263,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
       {menu && (
         <HabitMenu
           habit={menu}
-          lateDate={rows.find((row) => row.id === menu.id)?.lateDate || null}
+          lateDate={isBreakHabit(menu) ? null : rows.find((row) => row.id === menu.id)?.lateDate || null}
           onLate={(date) => { setMenu(null); openCheckIn(menu, date); }}
           onEdit={() => { setMenu(null); setComposer({ habit: menu }); }}
           onPause={() => { setMenu(null); togglePause(menu); }}
@@ -270,6 +313,7 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
         <View style={[styles.flex, { gap: 2 }]}>
           <Txt weight={600} numberOfLines={2} style={row.done && { color: colors.muted }}>{row.title}</Txt>
           <Txt size="meta" color={colors.muted} numberOfLines={2}>{row.meta}</Txt>
+          {row.streak >= 2 && !row.paused && <Txt size="meta" weight={600} color={colors.green}>{t(lang(), "habitStreak", { count: row.streak })}</Txt>}
         </View>
         <View style={styles.dots} accessibilityRole="image" accessibilityLabel={t(lang(), "habitWeekDotsAria", { done: row.week.completed, expected: row.week.expected })}>
           {row.dots.map((dot) => <View key={dot.date} style={[styles.dot, styles[`dot_${dot.state}`]]} />)}
@@ -380,6 +424,9 @@ function Label({ children }) {
 // ask the time again; the minimum keeps the habit alive on a hard day.
 function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
   const editing = Boolean(habit);
+  // Post-beta batch 3: build or break; an existing habit keeps its kind.
+  const [kind, setKind] = useState(() => habitType(habit));
+  const kindSwitch = editing ? null : <KindSwitch kind={kind} onChange={setKind} />;
   const [form, setForm] = useState(() => habitFormStart(habit, presetDays));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -401,6 +448,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
       setSaving(false);
     }
   };
+  if (kind === "break") return <BreakComposer habit={habit} top={kindSwitch} onSave={onSave} onClose={onClose} />;
   return (
     <Sheet
       kicker={t(lang(), "measurableHabit")}
@@ -408,6 +456,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
       onClose={onClose}
       footer={<Button label={t(lang(), editing ? "saveHabitChanges" : "addHabit")} onPress={submit} busy={saving} icon={editing ? <Check size={18} color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />} />}
     >
+      {kindSwitch}
       <View style={{ gap: 6 }}>
         <Label>{t(lang(), "habitName")}</Label>
         <Field value={form.title} onChangeText={(title) => set({ title })} placeholder={t(lang(), "habitNamePlaceholder")} maxLength={120} autoFocus={!editing} />
@@ -459,6 +508,9 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
         <View style={styles.chips}>
           {HABIT_ANCHORS.map((value) => <Chip key={value} label={t(lang(), `habitAnchor_${value}`)} on={form.anchor === value} onPress={() => set({ anchor: value })} />)}
         </View>
+        {form.anchor !== "flexible" && !!form.title.trim() && (
+          <Txt size="meta" color={colors.goldText}>{`${t(lang(), "habitCueTitle")}: ${t(lang(), "habitCueLine", { anchor: t(lang(), `habitAnchor_${form.anchor}`), title: form.title.trim() })}`}</Txt>
+        )}
       </View>
       <View style={{ gap: 6 }}>
         <Label>{t(lang(), "repeatOn")}</Label>

@@ -133,3 +133,14 @@ test("the privacy page says where a delete reason goes (post-beta batch 1)", () 
   // It goes into the revision's event, and only from the closed list.
   assert.match(mobile, /\{ type: "delete", block_id: block\.id, \.\.\.\(deleteReason\(reason\) \? \{ reason: deleteReason\(reason\) \} : \{\}\) \}/);
 });
+
+test("the privacy page says what a habit to break keeps, and that its ideas use no AI (batch 3)", () => {
+  // Zayd is not named while his AI chat is off (feedbackNote.test.mjs).
+  assert.match(page, /واقتراحات البدائل ثابتة على هاتفك، لا ذكاء اصطناعي فيها ولا تُرسل إلى أي جهة/);
+  assert.match(page, /The suggested alternatives are fixed on your phone: no AI, sent nowhere/);
+  // The ideas are a fixed list in shared code; no network module is imported.
+  const kinds = read("src/lib/habitKinds.js");
+  assert.match(kinds, /export const INSTEAD_IDEAS = Object\.freeze\(\[/);
+  assert.doesNotMatch(kinds, /fetch\(|InvokeLLM|from "\.\/zaid/);
+  assert.doesNotMatch(read("mobile/src/BreakHabits.js"), /fetch\(|InvokeLLM|backend/);
+});

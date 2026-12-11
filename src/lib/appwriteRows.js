@@ -23,7 +23,7 @@ export const APPWRITE_TABLES = Object.freeze({
   },
   Habit: {
     id: "habit",
-    columns: ["title", "category", "amount", "unit", "duration_minutes", "energy_required", "minimum_amount", "minimum_unit", "minimum_duration_minutes", "preferred_anchor", "repeat_days", "frequency_per_week", "completed_today", "completion_count", "active"],
+    columns: ["title", "category", "amount", "unit", "duration_minutes", "energy_required", "minimum_amount", "minimum_unit", "minimum_duration_minutes", "preferred_anchor", "repeat_days", "frequency_per_week", "completed_today", "completion_count", "active", "habit_type"],
   },
   HabitLog: {
     id: "habit_log",

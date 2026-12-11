@@ -32,7 +32,13 @@
     "frequency_per_week": { "type": "integer", "minimum": 1, "maximum": 7, "default": 7 },
     "completed_today": { "type": "boolean", "default": false },
     "completion_count": { "type": "integer", "minimum": 0, "default": 0 },
-    "active": { "type": "boolean", "default": true }
+    "active": { "type": "boolean", "default": true },
+    "habit_type": {
+      "type": "string",
+      "enum": ["build", "break"],
+      "default": "build",
+      "description": "Post-beta batch 3: build a habit (booked after a prayer) or break one (days free, never booked)"
+    }
   },
   "required": ["title", "amount", "unit", "minimum_amount", "minimum_unit"],
   "rls": {
