@@ -5,6 +5,7 @@ import { AppState, Image, Linking, Pressable, StyleSheet, View } from "react-nat
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarDays, CloudOff, Focus, Repeat2, UserRound } from "./src/icons";
 import { getLocalDate, getTomorrowDate } from "@/lib/dayPath";
+import { canOpenDay } from "@/lib/weekStrip";
 import { t } from "@/lib/i18n";
 import { prayerRequest } from "@/lib/liveDay";
 import { applyOffsets, normalizeRules } from "@/lib/prayerRules";
@@ -162,7 +163,8 @@ function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBl
   const today = getLocalDate();
   const tomorrow = getTomorrowDate();
   const [selected, setSelected] = useState(today);
-  const date = selected === today || selected === tomorrow ? selected : today;
+  // Today, tomorrow, or a past day to put right (post-beta batch 1).
+  const date = canOpenDay(selected, today, tomorrow) ? selected : today;
   const todayDay = useDay(user, today);
   const otherDay = useDay(user, date === today ? null : date);
   const day = date === today ? todayDay : otherDay;
@@ -252,10 +254,10 @@ function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBl
     notify.permission().then((state) => {
       if (cancelled) return;
       if (!todayDay.head || todayDay.conflicts.length || !saved || !liveSetting() || state !== "granted") { stopLive(); return; }
-      showLive(liveSegments({ schedule: saved, completedIds: todayDay.completedIds, planDate: today, zone: todayDay.snapshot?.timezone || null, language: lang() }));
+      showLive(liveSegments({ schedule: saved, completedIds: todayDay.closedIds, planDate: today, zone: todayDay.snapshot?.timezone || null, language: lang() }));
     });
     return () => { cancelled = true; };
-  }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, saved, todayDay.completedIds, today, liveTick]);
+  }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, saved, todayDay.closedIds, today, liveTick]);
 
   // The home-screen widget (letter X): the week's adhans (the reminders'
   // place and mosque minutes) and today's approved path, handed to the
@@ -267,8 +269,8 @@ function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBl
     const inputs = readInputs();
     if (!inputs?.request) return;
     const days = reminderDates(today).map((date) => ({ date, ...(todayTimes(inputs.request, date) || {}) }));
-    showWidget(widgetStates({ days, rules: inputs.rules, schedule: saved, completedIds: todayDay.completedIds, planDate: today, zone: todayDay.snapshot?.timezone || null, approved: Boolean(todayDay.head) && !todayDay.conflicts.length, language }));
-  }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, todayDay.timings, saved, todayDay.completedIds, today, liveTick, preference, language]);
+    showWidget(widgetStates({ days, rules: inputs.rules, schedule: saved, completedIds: todayDay.closedIds, planDate: today, zone: todayDay.snapshot?.timezone || null, approved: Boolean(todayDay.head) && !todayDay.conflicts.length, language }));
+  }, [todayDay.ready, todayDay.head, todayDay.conflicts.length, todayDay.timings, saved, todayDay.closedIds, today, liveTick, preference, language]);
 
   // A template (letter N): where each item would land in that day, by the
   // planner itself (the website's previewFork), then «أضف» saves habits or

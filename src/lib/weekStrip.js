@@ -24,6 +24,31 @@ export function weekDates(today, startsOn = 6) {
   return Array.from({ length: 7 }, (_, index) => toIso(new Date(base.getTime() + (index - back) * 86400000)));
 }
 
+// Post-beta batch 1: past days open too, two weeks back, so what was
+// forgotten can be put right (the phone keeps three weeks of plans and dots).
+export const PAST_DAYS_OPEN = 14;
+const shift = (iso, days) => toIso(new Date(toDate(iso).getTime() + days * 86400000));
+export function canOpenDay(date, today, tomorrow) {
+  return date === today || date === tomorrow || (date < today && date >= shift(today, -PAST_DAYS_OPEN));
+}
+
+// Seven days, `offset` pages from this week's (0 this week, -1 the seven
+// days before). This week also shows tomorrow when tomorrow starts a new
+// week, so every page moves by seven days from that one: no day is skipped.
+export function stripDates(today, tomorrow, offset = 0, startsOn = 6) {
+  const week = weekDates(today, startsOn);
+  const current = week.includes(tomorrow) ? week : [...week.slice(1), tomorrow];
+  return offset ? current.map((date) => shift(date, offset * 7)) : current;
+}
+
+// How far back the strip pages: to the page holding the earliest open day.
+export function earliestWeekOffset(today, tomorrow, startsOn = 6) {
+  const earliest = shift(today, -PAST_DAYS_OPEN);
+  let offset = 0;
+  while (stripDates(today, tomorrow, offset, startsOn)[0] > earliest) offset -= 1;
+  return offset;
+}
+
 const locale = (language, calendar) => `${language === "ar" ? "ar" : "en"}-u-${calendar === "hijri" ? "ca-islamic-umalqura-" : ""}nu-latn`;
 
 function parts(iso, language, calendar, options) {

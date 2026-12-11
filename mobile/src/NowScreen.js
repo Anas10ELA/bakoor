@@ -47,7 +47,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
   const active = activeDay(now, day.dayStart, day.dayEnd);
   const isCurrentPlan = approved && day.date === active.date;
   const minute = active.minute;
-  const state = getNowState({ schedule: day.schedule, completedIds: day.completedIds, approved: isCurrentPlan, minute, dayStart: day.dayStart, dayEnd: day.dayEnd, timings: day.timings });
+  const state = getNowState({ schedule: day.schedule, completedIds: day.closedIds, approved: isCurrentPlan, minute, dayStart: day.dayStart, dayEnd: day.dayEnd, timings: day.timings });
   useEffect(() => { setFast(Boolean(state.current)); }, [Boolean(state.current)]);
 
   if (!day.ready || (!day.timings && !day.prayerFailed)) {
@@ -73,7 +73,7 @@ export default function NowScreen({ day, focus = null, bottomInset, onPlan, onOp
         <PrayerWindowHeader window={day.timings ? state.window : null} now={now} approved={isCurrentPlan} free={free} onQibla={() => setQibla(true)} />
         {isCurrentPlan && <PrayerDots schedule={day.schedule} completedIds={day.completedIds} />}
         {isCurrentPlan && day.streak >= 2 && <Txt size="meta" weight={600} align="center" color={colors.goldText} style={styles.streak}>{t(lang(), "streakLine", { count: day.streak })}</Txt>}
-        {isCurrentPlan && !day.conflicts.length && <RoutineStart offer={routineOffer(day.schedule, day.completedIds, minute)} onStart={setRoutine} />}
+        {isCurrentPlan && !day.conflicts.length && <RoutineStart offer={routineOffer(day.schedule, day.closedIds, minute)} onStart={setRoutine} />}
         {state.current ? (
           <CurrentAction key={state.current.id} block={state.current} now={now} planDate={day.date} complete={day.completedIds.has(state.current.id)} onToggle={() => day.toggle(state.current, minute)} onRecover={() => day.openRecovery(state.current)} onFocus={focus?.canStart ? () => focus.start(state.current) : null} />
         ) : (

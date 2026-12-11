@@ -126,3 +126,10 @@ test("while the website is on Base44, the page never says its edits reach the ap
   assert.match(page, /حساب الموقع ما زال في Base44، منفصلاً عن حساب التطبيق/);
   assert.match(page, /The website's account is still in Base44, separate from the app's/);
 });
+
+test("the privacy page says where a delete reason goes (post-beta batch 1)", () => {
+  assert.match(page, /يُحفظ السبب مع خطة ذلك اليوم في حسابك وحده/);
+  assert.match(page, /The reason is saved with that day's plan in your account only/);
+  // It goes into the revision's event, and only from the closed list.
+  assert.match(mobile, /\{ type: "delete", block_id: block\.id, \.\.\.\(deleteReason\(reason\) \? \{ reason: deleteReason\(reason\) \} : \{\}\) \}/);
+});

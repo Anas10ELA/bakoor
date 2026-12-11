@@ -6,3 +6,4 @@ import { isEnglish } from "./lang";
 export const ArrowForward = (props) => (isEnglish() ? <ArrowRight {...props} /> : <ArrowLeft {...props} />);
 export const ArrowBack = (props) => (isEnglish() ? <ArrowLeft {...props} /> : <ArrowRight {...props} />);
 export const ChevronForward = (props) => (isEnglish() ? <ChevronRight {...props} /> : <ChevronLeft {...props} />);
+export const ChevronBack = (props) => (isEnglish() ? <ChevronLeft {...props} /> : <ChevronRight {...props} />);

@@ -1,10 +1,11 @@
 import { memo, useMemo, useRef, useState } from "react";
-import { PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import {
   BedDouble, BookOpen, BriefcaseBusiness, CalendarCheck2, Car, Check, ChefHat, CircleDollarSign, ClipboardList,
   ChevronDown, ChevronUp, Dumbbell, Focus, GraduationCap, GripVertical, HeartHandshake, HeartPulse, Home, Laptop, Mail, MoonStar, NotebookPen, Paintbrush,
-  Phone, Pill, Plane, Plus, RotateCcw, ShoppingCart, ShowerHead, Sparkles, Users, Utensils, WashingMachine,
+  Phone, Pill, Plane, Plus, RotateCcw, ShoppingCart, ShowerHead, Sparkles, Trash2, Users, Utensils, WashingMachine,
 } from "../icons";
+import { closable } from "@/lib/taskStates";
 import { minutesToTime } from "@/lib/dayPath";
 import { planMove, stepMove } from "@/lib/moveTask";
 import { freeDurationText } from "@/lib/dayGaps";
@@ -47,7 +48,7 @@ const capsuleRow = (block) => capsuleHeight(block.end - block.start);
 // `edit` ({ boundsFor, onMove, onReject, onDragging }): the path is being
 // edited; a long press lifts a task and the website's move rules
 // (lib/moveTask.js) place it and make room; prayers never move.
-export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedIds, nowMinute, active, interactive, onToggle, onRecover, onFocus, onOpenGap, onLayoutActive, edit = null }) {
+export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedIds, skippedIds = new Set(), nowMinute, active, interactive, onToggle, onRecover, onFocus, onOpenGap, onLayoutActive, onSkip = null, onDelete = null, edit = null }) {
   const [measured, setMeasured] = useState({});
   // While editing, the free-time pills step aside (the website hides them).
   const shownGaps = edit ? [] : gaps;
@@ -105,9 +106,11 @@ export default function Timeline({ schedule, gaps, dayStart, dayEnd, completedId
         const room = roomFor(block);
         const pushed = Boolean(preview) && !dragged && previewStarts.get(block.id) !== block.start;
         const props = { block, top, room, done: completedIds.has(block.id), state: !edit && active.block?.id === block.id ? (active.current ? t(lang(), "currentTask") : t(lang(), "nextTask")) : null, interactive: interactive && !edit, onToggle, onRecover, onFocus };
+        // Skip and delete (post-beta batch 1): on the live day, never while editing.
+        const closing = interactive && !edit && closable(block) ? { onSkip, onDelete } : {};
         return isCompactBlock(block)
           ? <PrayerRow key={block.id} {...props} onLayoutActive={props.state ? onLayoutActive : null} />
-          : <Capsule key={block.id} {...props} onGrow={grow} onLayoutActive={props.state ? onLayoutActive : null} drag={dragHandlers && !block.locked ? dragHandlers : null} lifted={dragged} pushed={pushed} />;
+          : <Capsule key={block.id} {...props} {...closing} skipped={skippedIds.has(block.id)} onGrow={grow} onLayoutActive={props.state ? onLayoutActive : null} drag={dragHandlers && !block.locked ? dragHandlers : null} lifted={dragged} pushed={pushed} />;
       })}
       {shownGaps.map((gap) => (
         <GapPill key={`gap-${gap.start}`} gap={gap} usable={onOpenGap ? offerGap(gap, nowMinute) : null} top={layout.yForMinute(gap.start) + ROW_GUTTER / 2} height={layout.yForMinute(gap.end) - layout.yForMinute(gap.start)} onOpen={onOpenGap} />
@@ -184,34 +187,92 @@ function useLongPressDrag(block, drag, onTap) {
   }, [enabled]);
 }
 
+// Swipe right to delete (post-beta batch 1): the card follows the finger
+// sideways only (a vertical move still scrolls the day); past 96 it asks
+// why, and springs back either way: the day removes it once confirmed.
+const SWIPE_DELETE = 96;
+function useSwipeDelete(block, onDelete) {
+  const offset = useRef(new Animated.Value(0)).current;
+  const latest = useRef({ block, onDelete });
+  latest.current = { block, onDelete };
+  const enabled = Boolean(onDelete);
+  const handlers = useMemo(() => {
+    if (!enabled) return {};
+    const back = () => Animated.spring(offset, { toValue: 0, useNativeDriver: false, bounciness: 4 }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => gesture.dx > 12 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 2,
+      onPanResponderMove: (_, gesture) => offset.setValue(Math.max(0, Math.min(gesture.dx, 160))),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderRelease: (_, gesture) => {
+        back();
+        if (gesture.dx >= SWIPE_DELETE) latest.current.onDelete?.(latest.current.block);
+      },
+      onPanResponderTerminate: back,
+    }).panHandlers;
+  }, [enabled]);
+  return { offset, handlers };
+}
+
 // A task, habit or booked time as a capsule: icon, title (two lines at
 // most), time range and length, check. Its room grows to fit its content.
-const Capsule = memo(function Capsule({ block, top, room, done, state, interactive, onToggle, onRecover, onFocus, onGrow, onLayoutActive, drag = null, lifted = false, pushed = false }) {
+const Capsule = memo(function Capsule({ block, top, room, done, skipped = false, state, interactive, onToggle, onRecover, onFocus, onGrow, onLayoutActive, onSkip = null, onDelete = null, drag = null, lifted = false, pushed = false }) {
   const [color, soft] = tonePair(taskTone(block.icon, block.kind));
   const Icon = icons[block.icon] || ClipboardList;
   const [steps, setSteps] = useState(false);
   const handlers = useLongPressDrag(block, drag, () => setSteps((value) => !value));
+  // A long press skips (or brings back) a block that is not done; a swipe
+  // right deletes it. Both have screen-reader actions too.
+  const canSkip = Boolean(onSkip) && !drag && !done;
+  const canDelete = Boolean(onDelete) && !drag && !done;
+  const swipe = useSwipeDelete(block, canDelete ? onDelete : null);
+  const quiet = done || skipped;
   // Focus and «تعذر تنفيذها» sit under the time, so the title keeps its width.
-  const canFocus = interactive && onFocus && ["task", "fixed"].includes(block.kind) && !done;
-  const canRecover = interactive && onRecover && block.kind === "task" && !block.sourceHabitId && !done;
+  const canFocus = interactive && onFocus && ["task", "fixed"].includes(block.kind) && !quiet;
+  const canRecover = interactive && onRecover && block.kind === "task" && !block.sourceHabitId && !quiet;
+  const closeActions = [
+    ...(canSkip ? [{ name: "skip", label: t(lang(), skipped ? "taskUnskip" : "taskSkip") }] : []),
+    ...(canDelete ? [{ name: "delete", label: t(lang(), "taskDelete") }] : []),
+  ];
+  const actions = drag ? [{ name: "decrement", label: t(lang(), "moveEarlier") }, { name: "increment", label: t(lang(), "moveLater") }] : closeActions;
+  const onAction = (event) => {
+    const name = event.nativeEvent.actionName;
+    if (drag) drag.step(block, name === "increment" ? 15 : -15);
+    else if (name === "skip") onSkip(block);
+    else if (name === "delete") onDelete(block);
+  };
+  const revealed = swipe.offset.interpolate({ inputRange: [0, SWIPE_DELETE], outputRange: [0, 1], extrapolate: "clamp" });
   return (
-    <View
+    <>
+      {canDelete && (
+        <Animated.View pointerEvents="none" importantForAccessibility="no" accessibilityElementsHidden style={[styles.swipeBehind, { top, height: room, opacity: revealed }]}>
+          <Trash2 size={20} color={colors.muted} />
+        </Animated.View>
+      )}
+    <Animated.View
       onLayout={(event) => {
         const height = Math.ceil(event.nativeEvent.layout.height);
         if (height > room + 1) onGrow(block.id, height);
         onLayoutActive?.(top);
       }}
       {...handlers}
-      accessibilityActions={drag ? [{ name: "decrement", label: t(lang(), "moveEarlier") }, { name: "increment", label: t(lang(), "moveLater") }] : undefined}
-      onAccessibilityAction={drag ? (event) => drag.step(block, event.nativeEvent.actionName === "increment" ? 15 : -15) : undefined}
-      style={[styles.card, { top, minHeight: room, backgroundColor: done ? colors.surface : soft }, state && { borderColor: color, borderWidth: 1.5 }, done && styles.doneCard, drag && styles.noSelect, pushed && styles.pushed, lifted && styles.lifted]}
+      {...swipe.handlers}
+      accessibilityActions={actions.length ? actions : undefined}
+      onAccessibilityAction={actions.length ? onAction : undefined}
+      style={[styles.card, { top, minHeight: room, backgroundColor: quiet ? colors.surface : soft, transform: [{ translateX: swipe.offset }] }, state && !skipped && { borderColor: color, borderWidth: 1.5 }, done && styles.doneCard, skipped && styles.skippedCard, drag && styles.noSelect, pushed && styles.pushed, lifted && styles.lifted]}
     >
+      <Pressable
+        disabled={!canSkip}
+        onLongPress={canSkip ? () => onSkip(block) : undefined}
+        delayLongPress={450}
+        accessible={false}
+        style={[styles.flex, styles.cardBody]}
+      >
       <View style={[styles.icon, { backgroundColor: colors.surface }]}>
-        <Icon size={20} color={done ? colors.muted : color} />
+        <Icon size={20} color={quiet ? colors.muted : color} />
       </View>
       <View style={styles.flex}>
-        {state && <Txt size="meta" weight={600} color={color}>{state}</Txt>}
-        <Txt weight={600} numberOfLines={2} color={done ? colors.muted : colors.ink} style={done && styles.struck}>{block.title}</Txt>
+        {skipped ? <Txt size="meta" weight={600} color={colors.muted}>{t(lang(), "taskSkipped")}</Txt> : state && <Txt size="meta" weight={600} color={color}>{state}</Txt>}
+        <Txt weight={600} numberOfLines={2} color={quiet ? colors.muted : colors.ink} style={done && styles.struck}>{block.title}</Txt>
         <Txt size="meta" color={colors.muted}>
           <Num size="meta" color={colors.muted}>{minutesToTime(block.start % 1440)} – {minutesToTime(block.end % 1440)}</Num>{` · ${formatDuration(block.duration)}`}
         </Txt>
@@ -240,9 +301,11 @@ const Capsule = memo(function Capsule({ block, top, room, done, state, interacti
           </View>
         )}
       </View>
+      </Pressable>
       {interactive && <CheckButton done={done} onPress={() => onToggle(block)} label={`${done ? t(lang(), "appReopen") : t(lang(), "notificationDone")}: ${block.title}`} />}
       {drag && <View style={styles.checkHit} accessibilityElementsHidden importantForAccessibility="no"><GripVertical size={20} color={colors.muted} /></View>}
-    </View>
+    </Animated.View>
+    </>
   );
 });
 
@@ -287,6 +350,9 @@ const styles = styleSheet(() => ({
   action: { width: 36, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: colors.wash },
   card: { position: "absolute", right: AXIS, left: 0, borderRadius: radius.card, paddingVertical: 12, paddingHorizontal: 12, flexDirection: "row-reverse", alignItems: "center", gap: 12, ...shadow },
   doneCard: { opacity: 0.7 },
+  skippedCard: { opacity: 0.55, borderWidth: 1, borderStyle: "dashed", borderColor: colors.hairline, shadowOpacity: 0, elevation: 0 },
+  cardBody: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
+  swipeBehind: { position: "absolute", left: 0, width: 64, alignItems: "center", justifyContent: "center" },
   lifted: { zIndex: 10, transform: [{ scale: 1.02 }], borderWidth: 1.5, borderColor: colors.gold, shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   pushed: { borderWidth: 1, borderColor: colors.gold },
   noSelect: { userSelect: "none" },

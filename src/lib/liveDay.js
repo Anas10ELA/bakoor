@@ -93,11 +93,15 @@ export function markBlock(snapshot, block, done, { habit = null, logDate, minute
   const actualByBlock = { ...snapshot.actual_by_block };
   const habitResults = { ...(snapshot.habit_results || {}) };
   const taskOverrides = { ...(snapshot.task_overrides || {}) };
+  const skippedIds = new Set(snapshot.skipped_ids || []);
   const sourceId = block.kind === "task" && !block.sourceHabitId ? block.sourceId : null;
   if (done) {
     completedIds.add(block.id);
+    skippedIds.delete(block.id);
     if (minutes !== undefined) actualByBlock[block.id] = minutes;
     if (sourceId && taskFinished) taskOverrides[sourceId] = { status: "completed" };
+    // Done after all: a skip of this task is undone.
+    else if (sourceId && taskOverrides[sourceId]?.status === "cancelled") delete taskOverrides[sourceId];
     if (block.sourceHabitId && habit) {
       habitResults[habit.id] = buildHabitResultPayload({ habit, logDate, actualAmount: habitQuickAmounts(habit).full, durationMinutes: block.duration });
       actualByBlock[block.id] = block.duration;
@@ -110,7 +114,7 @@ export function markBlock(snapshot, block, done, { habit = null, logDate, minute
       habitResults[block.sourceHabitId] = { ...habitResults[block.sourceHabitId], actual_amount: 0, actual_duration_minutes: 0, completed_target: false, used_minimum: false };
     }
   }
-  return { completedIds, actualByBlock, habitResults, taskOverrides };
+  return { completedIds, actualByBlock, habitResults, taskOverrides, skippedIds };
 }
 
 // What completing a block asks first (the website's toggleComplete): a

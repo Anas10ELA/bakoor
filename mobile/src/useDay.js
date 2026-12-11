@@ -19,6 +19,7 @@ import { createRecord, dayPlanRepository, loadDayData, newId, onAccountChange, s
 import { refreshMonths, storage, todayTimes } from "./prayerTimes";
 import { lang } from "./lang";
 import { dayCalendarBlocks, onCalendarChange } from "./phoneCalendar";
+import { closedIds as closedOf, deleteBlock, deleteReason, restoreBlocks, skipBlock } from "@/lib/taskStates";
 
 // The prayers done each day, kept on the phone for the week strip's dots
 // (the website keeps the same record in the browser).
@@ -172,6 +173,11 @@ export function useDay(user, date) {
   }, [date, repo, draft, local, loadError, load]);
   const schedule = draft?.schedule || snapshot?.schedule || proposal?.schedule || [];
   const completedIds = useMemo(() => new Set(snapshot?.completed_ids || []), [snapshot]);
+  // Skipped on purpose (post-beta batch 1), and done-or-skipped: what «الآن»,
+  // the live notification and the widget treat as closed.
+  const skippedIds = useMemo(() => new Set(snapshot?.skipped_ids || []), [snapshot]);
+  const closedIds = useMemo(() => closedOf(snapshot), [snapshot]);
+  const past = Boolean(date) && date < today;
 
   // The week strip's dots for this day, and (today) the days in a row with
   // all five prayers, read after today's dots are written.
@@ -226,6 +232,7 @@ export function useDay(user, date) {
     previous,
     habitResults: changes.habitResults,
     taskOverrides: changes.taskOverrides,
+    skippedIds: changes.skippedIds,
     // «تم تحديث المسار» stays with the day until another rescue replaces it.
     rescueSummary: changes.rescueSummary || previous?.rescue_summary || null,
   });
@@ -245,10 +252,15 @@ export function useDay(user, date) {
     ...(changes.actualByBlock ? { actual_by_block: changes.actualByBlock } : {}),
     ...(changes.habitResults ? { habit_results: changes.habitResults } : {}),
     ...(changes.taskOverrides ? { task_overrides: changes.taskOverrides } : {}),
+    ...(changes.skippedIds ? { skipped_ids: [...changes.skippedIds] } : {}),
   });
 
   const complete = useCallback((block, options = {}) => {
     const habit = block.sourceHabitId ? data.habits.find((item) => item.id === block.sourceHabitId) : null;
+    if (skippedIds.has(block.id)) {
+      const last = schedule.every((item) => item.sourceId !== block.sourceId || item.id === block.id || completedIds.has(item.id));
+      reopenTask(block, last ? { status: "completed" } : null);
+    }
     show(markBlock(snapshot, block, true, { habit, logDate: date, ...options }));
     feedback(completionMoment(block.id, new Set([...completedIds, block.id]), schedule.filter((item) => item.kind === "prayer").map((item) => item.id)));
     if (block.kind === "prayer") {
@@ -261,7 +273,7 @@ export function useDay(user, date) {
       setMessage({ text: t(lang(), "appDoneTitle", { title: block.title }), undo: () => toggleBack(block) });
     }
     return persist((previous) => snapshotFrom(previous, markBlock(previous, block, true, { habit, logDate: date, ...options })), { type: "complete", block_id: block.id });
-  }, [snapshot, schedule, completedIds, data, date, persist]);
+  }, [snapshot, schedule, completedIds, skippedIds, data, date, persist]);
 
   const toggle = useCallback((block, nowMinute) => {
     // Two versions of the day: nothing changes until one is chosen.
@@ -378,6 +390,64 @@ export function useDay(user, date) {
       setMessage({ text: t(lang(), "appTaskDeleteFailed"), error: true });
     }
   }, [data]);
+
+  // A skipped or deleted task is "cancelled" in its record, and the day reads
+  // only open tasks: bringing it back writes its status itself, so it returns
+  // even after the day was read again (its earlier status, or completed when
+  // this was its last open session).
+  const reopenTask = (block, changes = null) => {
+    if (block.kind !== "task" || !block.sourceId || block.sourceHabitId) return;
+    const status = snapshot?.task_baselines?.[block.sourceId]?.status || "planned";
+    updateRecord("Task", block.sourceId, changes || { status: status === "cancelled" ? "planned" : status }).catch(() => {});
+  };
+
+  // A long press (post-beta batch 1): skipped at once, saved after; again to
+  // bring it back. Done blocks and prayers are not skipped.
+  const skip = useCallback((block) => {
+    if (!head || conflicts.length || completedIds.has(block.id)) return null;
+    const skipped = !skippedIds.has(block.id);
+    const changes = skipBlock(snapshot, block, skipped);
+    if (skipped && !changes.skippedIds.has(block.id)) return null;
+    show(changes);
+    feedback(skipped ? "lift" : "success");
+    setMessage({ text: t(lang(), skipped ? "taskSkippedToast" : "taskReopenedToast", { title: block.title }), ...(skipped ? { undo: () => skipBack(block) } : {}) });
+    if (!skipped) reopenTask(block);
+    return persist((previous) => snapshotFrom(previous, skipBlock(previous, block, skipped)), { type: skipped ? "skip" : "unskip", block_id: block.id });
+  }, [head, conflicts, completedIds, skippedIds, snapshot, persist]);
+  const skipBack = (block) => {
+    reopenTask(block);
+    persist((previous) => snapshotFrom(previous, skipBlock(previous, block, false)), { type: "unskip", block_id: block.id });
+    setMessage(null);
+  };
+
+  // A swipe and its reason (post-beta batch 1): the block leaves the day at
+  // once; the task is closed ("cancelled", as «إزالة» does on the setup
+  // screen). The reason is kept in this revision's event only.
+  const deleteFromDay = useCallback((block, reason = null) => {
+    if (!head || conflicts.length) return null;
+    const changes = deleteBlock(snapshot, block);
+    if (!changes.removed.length) return null;
+    show(changes);
+    feedback("success");
+    const sourceId = block.kind === "task" && !block.sourceHabitId ? block.sourceId : null;
+    setMessage({
+      text: t(lang(), "taskDeletedToast", { title: block.title }),
+      undo: () => {
+        if (sourceId) reopenTask(block, changes.override);
+        persist((previous) => snapshotFrom(previous, restoreBlocks(previous, changes.removed, sourceId, changes.override)), { type: "undelete", block_id: block.id });
+        setMessage(null);
+      },
+    });
+    return persist((previous) => snapshotFrom(previous, deleteBlock(previous, block)), { type: "delete", block_id: block.id, ...(deleteReason(reason) ? { reason: deleteReason(reason) } : {}) });
+  }, [head, conflicts, snapshot, persist]);
+
+  // A past day that was never planned: its prayers only, to mark what was
+  // prayed (no tasks are placed in the past).
+  const logPastPrayers = useCallback(() => {
+    if (!past || head || !timings || !data) return null;
+    const prayersOnly = buildDayPathVariants({ tasks: [], learningTasks: [], blocks: [], timings, dayStart, dayEnd, date, language: lang(), profile: preference || {}, notBefore: null, today, prayerRules: rules }).balanced;
+    return persist((previous) => snapshotFrom(previous, { schedule: prayersOnly.schedule }), { type: "past_prayers" });
+  }, [past, head, timings, data, dayStart, dayEnd, date, preference, today, rules, persist]);
 
   // A booked time (TimeBlock): from the setup screen or a free-time pill.
   const addBlock = useCallback(async ({ title, start, end, link = null }) => {
@@ -595,7 +665,7 @@ export function useDay(user, date) {
   }, [repo, date, conflicts, user, data]);
 
   return {
-    date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, timings, rules, prayerFailed, habitTasks,
+    date, today, data, loadError, variants, variant, recommendation, chooseVariant: setChosenVariant, reload: load, head, proposal, schedule, completedIds, skippedIds, closedIds, past, skip, deleteFromDay, logPastPrayers, timings, rules, prayerFailed, habitTasks,
     dayStart: snapshot?.day_start || dayStart, dayEnd: snapshot?.day_end || dayEnd,
     overdue, carryTasks, suggestions, taskBusy, accepting, resolveOverdue, keepEssential, carryOver, acceptSuggestion,
     harvest, moveToTomorrow, streak, review, saveReview, completeRoutineStep,

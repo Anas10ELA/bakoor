@@ -20,6 +20,9 @@ import { routineOffer } from "@/lib/routine";
 import RoutinePlayer, { RoutineStart } from "./RoutinePlayer";
 import { FocusRecovery } from "./FocusScreen";
 import Setup from "./day/Setup";
+import DeleteSheet from "./day/DeleteSheet";
+import { closable } from "@/lib/taskStates";
+import { storage } from "./prayerTimes";
 import { dayTitle, formatDuration } from "./day/format";
 import { colors, radius, shadow } from "./theme";
 import { Button, Num, Row, Txt } from "./ui";
@@ -32,6 +35,9 @@ const STATUS = {
   tight: () => ["appPathTight", colors.goldText, colors.goldSoft],
   overloaded: () => ["appPathOverloaded", colors.coral, colors.coralSoft],
 };
+
+// The swipe and long-press hint shows until either is used once.
+const GESTURE_HINT_KEY = "bakoor-gesture-hint-v1";
 
 // The clock, ticking every 30 seconds (the website's live day does the same).
 function useNow() {
@@ -56,14 +62,19 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
   const [sheet, setSheet] = useState(null);
   const [routine, setRoutine] = useState(null);
   const [dragging, setDragging] = useState(false);
-  const { schedule, completedIds, head, proposal, editing } = day;
+  // The block whose swipe asks «لماذا تحذفها؟» (post-beta batch 1).
+  const [deleting, setDeleting] = useState(null);
+  const [hintSeen, setHintSeen] = useState(() => storage.getString(GESTURE_HINT_KEY) === "1");
+  const gestureUsed = () => { if (!hintSeen) { storage.set(GESTURE_HINT_KEY, "1"); setHintSeen(true); } };
+  const { schedule, completedIds, head, proposal, editing, past } = day;
   const approved = Boolean(head);
   const startMinutes = timeToMinutes(day.dayStart);
   const endMinutes = dayEndMinutes(startMinutes, day.dayEnd);
   const nowMinute = minuteOnPlanDate(day.date, now);
   const { gaps: allGaps, capacity } = useMemo(() => timelineGaps(schedule, startMinutes, endMinutes), [schedule, startMinutes, endMinutes]);
   const gaps = useMemo(() => shrinkSpentGaps(allGaps, nowMinute), [allGaps, Math.floor(nowMinute / 5)]);
-  const active = approved ? activeBlock(schedule, completedIds, nowMinute) : { block: null, current: false };
+  // A past day has no «الآن» or «التالي».
+  const active = approved && !past ? activeBlock(schedule, day.closedIds, nowMinute) : { block: null, current: false };
   const nextGap = gaps.map((gap) => offerGap(gap, nowMinute)).find(Boolean) || null;
   const done = schedule.filter((block) => completedIds.has(block.id)).length;
   const locked = day.conflicts.length > 0;
@@ -80,7 +91,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
   // next free time's sheet, as the floating «+» opens it; with no free time
   // left, App.js tries tomorrow once, then says so.
   const [gapInitial, setGapInitial] = useState(null);
-  const canFill = Boolean(nextGap) && !locked && !editing;
+  const canFill = Boolean(nextGap) && !locked && !editing && !past;
   useEffect(() => {
     if (!incoming || !day.ready || !day.timings) return;
     const place = incomingPlacement({ approved, hasGap: canFill, triedTomorrow: Boolean(incoming.tomorrow) });
@@ -125,6 +136,25 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
     );
   }
 
+  // A past day never planned in Bakoor: no planning in the past, only its
+  // prayers to mark (post-beta batch 1).
+  if (!approved && past) {
+    return (
+      <View style={styles.flex}>
+        <ScrollView key="past" contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 24 }]}>
+          {header}
+          <View style={styles.header}>
+            <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>
+            <Txt size="title" weight={700}>{t(lang(), "pastDayTitle")}</Txt>
+            <Txt color={colors.muted}>{t(lang(), "pastDayEmpty")}</Txt>
+          </View>
+          <Button label={t(lang(), "pastDayLogPrayers")} onPress={day.logPastPrayers} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+        </ScrollView>
+        {day.message && <Toast message={day.message} onClose={day.clearMessage} bottom={bottomInset + 16} />}
+      </View>
+    );
+  }
+
   if (!approved && step === "setup") {
     return (
       <View style={styles.flex}>
@@ -143,7 +173,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
   const unscheduled = proposal?.unscheduled?.length || 0;
   const [statusKey, statusColor, statusSoft] = STATUS[dayRisk(schedule, capacity)]();
   const statusText = t(lang(), statusKey);
-  const allDone = approved && !schedule.some((block) => ["task", "fixed"].includes(block.kind) && !completedIds.has(block.id));
+  const allDone = approved && !schedule.some((block) => ["task", "fixed"].includes(block.kind) && !day.closedIds.has(block.id)) && !(past && !schedule.some(closable));
+  const showGestureHint = approved && !editing && !locked && !hintSeen && schedule.some((block) => closable(block) && !day.closedIds.has(block.id));
 
   return (
     <View style={styles.flex}>
@@ -167,9 +198,9 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
             <Row style={{ gap: 8, alignItems: "flex-start" }}>
               <View style={styles.flex}>
                 <Txt size="meta" weight={600} color={colors.goldText}>{dayTitle(day.date)}</Txt>
-                <Txt size="title" weight={700}>{editing ? t(lang(), "editDayPath") : day.date === day.today ? t(lang(), "appTodayAhead") : t(lang(), "appTomorrowPlan")}</Txt>
+                <Txt size="title" weight={700}>{editing ? t(lang(), "editDayPath") : past ? t(lang(), "pastDayTitle") : day.date === day.today ? t(lang(), "appTodayAhead") : t(lang(), "appTomorrowPlan")}</Txt>
               </View>
-              {!editing && !locked && <DayMenuButton onPress={() => setSheet("menu")} />}
+              {!editing && !locked && !past && <DayMenuButton onPress={() => setSheet("menu")} />}
             </Row>
           )}
           {editing && (
@@ -183,6 +214,8 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
               {tasksPlaced.length ? t(lang(), "appPlacedSummary", { count: tasksPlaced.length, duration: formatDuration(tasksPlaced.reduce((sum, block) => sum + block.duration, 0)) }) : t(lang(), "appNothingPlaced")}
             </Txt>
           )}
+          {approved && past && <Txt size="meta" color={colors.muted}>{t(lang(), "pastDayHint")}</Txt>}
+          {showGestureHint && <Txt size="meta" color={colors.muted}>{t(lang(), "taskGestureHint")}</Txt>}
           {allDone && (
             <Row style={{ gap: 6 }}>
               <CheckCircle2 size={18} color={colors.green} />
@@ -193,7 +226,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
         {!approved && <PlanOptions day={day} />}
         {approved && !editing && <RescueSummary summary={day.snapshot?.rescue_summary} />}
-        {approved && !editing && !locked && day.date === day.today && <RoutineStart offer={routineOffer(schedule, completedIds, nowMinute)} onStart={setRoutine} />}
+        {approved && !editing && !locked && day.date === day.today && <RoutineStart offer={routineOffer(schedule, day.closedIds, nowMinute)} onStart={setRoutine} />}
 
         <View style={styles.ribbon}>
           {approved && (
@@ -229,14 +262,17 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
           dayStart={startMinutes}
           dayEnd={endMinutes}
           completedIds={completedIds}
+          skippedIds={day.skippedIds}
           nowMinute={nowMinute}
           active={active}
           interactive={approved && !locked}
           edit={edit}
           onToggle={(block) => day.toggle(block, nowMinute)}
-          onRecover={day.openRecovery}
-          onFocus={focus?.canStart ? focus.start : null}
-          onOpenGap={locked ? null : setOpenGap}
+          onRecover={past ? null : day.openRecovery}
+          onFocus={focus?.canStart && !past ? focus.start : null}
+          onOpenGap={locked || past ? null : setOpenGap}
+          onSkip={(block) => { gestureUsed(); day.skip(block); }}
+          onDelete={(block) => { gestureUsed(); setDeleting(block); }}
           onLayoutActive={(top) => {
             if (scrolled.current) return;
             scrolled.current = true;
@@ -251,7 +287,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
           <Button kind="secondary" label={t(lang(), "cancelEditing")} onPress={day.cancelEdit} disabled={day.saving} />
         </View>
       ) : approved ? (
-        nextGap && !locked && (
+        nextGap && !locked && !past && (
           <Pressable accessibilityRole="button" accessibilityLabel={t(lang(), "appAddToDay")} onPress={() => { setGapInitial(null); setOpenGap(nextGap); }} style={[styles.fab, { bottom: bottomInset + 16 }]}>
             <Plus size={24} color={colors.dawnInk} />
           </Pressable>
@@ -265,6 +301,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
 
       {openGap && <GapSheet key={gapInitial?.at || "gap"} gap={openGap} initial={gapInitial} onClose={closeGap} onSubmit={async (entry) => { await day.fillGap(entry); closeGap(); }} />}
       <CheckInSheets day={day} />
+      {deleting && <DeleteSheet block={deleting} onDelete={day.deleteFromDay} onClose={() => setDeleting(null)} />}
       {sheet === "menu" && <DayMenu day={day} onClose={() => setSheet(null)} onEdit={day.startEdit} onRescue={() => setSheet("rescue")} onReview={() => setSheet("review")} onShare={() => setSheet("share")} />}
       {sheet === "share" && <ShareSheet schedule={day.schedule} habits={day.data?.habits || []} author={author} planDay={weekdayOf(day.date)} onClose={() => setSheet(null)} />}
       {routine && <RoutinePlayer day={day} offer={routine} onClose={() => setRoutine(null)} />}

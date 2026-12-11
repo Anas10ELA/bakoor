@@ -77,6 +77,7 @@ export function restoreEmptyParts(record) {
       task_baselines: snapshot.task_baselines || {},
       habit_results: snapshot.habit_results || {},
       task_overrides: snapshot.task_overrides || {},
+      skipped_ids: Array.isArray(snapshot.skipped_ids) ? snapshot.skipped_ids : [],
     } : snapshot,
   };
 }
@@ -112,7 +113,7 @@ export function createDayPlanRepository(source) {
   };
 }
 
-export function buildPlanSnapshot({ schedule, completedIds, actualByBlock, dayStart, dayEnd, variant, energy, language, timezone, tasks = [], previous, rescueSummary = null, habitResults, taskOverrides }) {
+export function buildPlanSnapshot({ schedule, completedIds, actualByBlock, dayStart, dayEnd, variant, energy, language, timezone, tasks = [], previous, rescueSummary = null, habitResults, taskOverrides, skippedIds }) {
   const ids = new Set(schedule.map((block) => block.id));
   const baselines = { ...(previous?.task_baselines || {}) };
   const taskById = new Map(tasks.map((item) => [item.id, item]));
@@ -127,6 +128,8 @@ export function buildPlanSnapshot({ schedule, completedIds, actualByBlock, daySt
     task_baselines: baselines, ...(rescueSummary ? { rescue_summary: rescueSummary } : {}),
     habit_results: habitResults || previous?.habit_results || {},
     task_overrides: taskOverrides || previous?.task_overrides || {},
+    // Skipped on purpose (post-beta batch 1): still in the day, never also done.
+    skipped_ids: [...(skippedIds || previous?.skipped_ids || [])].filter((id) => ids.has(id) && !completedIds.has(id)),
   })));
 }
 
