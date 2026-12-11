@@ -36,7 +36,9 @@ export function eveningSetting(preference) {
 // provider's times), soonest first. A day without times is skipped, never
 // filled from another day. Each item: { id, kind, prayer, date, at, title,
 // body, channel, category }.
-export function phoneReminders({ days = [], rules = null, now = new Date(), prayers = true, lead = 0, evening = null, language = "ar", limit = REMINDER_LIMIT }) {
+// `preps` (post-beta batch 5): { Fajr: ["المصحف على السجادة"] }, the habits'
+// setup steps, added to that prayer's reminder (habitGrowth.prepsByPrayer).
+export function phoneReminders({ days = [], rules = null, now = new Date(), prayers = true, lead = 0, evening = null, language = "ar", limit = REMINDER_LIMIT, preps = {} }) {
   const prayerRules = normalizeRules(rules);
   const early = PRAYER_LEADS.includes(Number(lead)) ? Number(lead) : 0;
   const all = [];
@@ -63,7 +65,7 @@ export function phoneReminders({ days = [], rules = null, now = new Date(), pray
         date: day.date,
         at: event.at,
         title: t(language, event.lead ? "prayerReminderSoonTitle" : "prayerReminderTitle", { prayer: name, minutes: event.lead }),
-        body: t(language, event.lead ? "prayerReminderSoonBody" : "phonePrayerBody", { prayer: name, time, minutes: event.lead }),
+        body: [t(language, event.lead ? "prayerReminderSoonBody" : "phonePrayerBody", { prayer: name, time, minutes: event.lead }), ...(preps[event.prayer]?.length ? [t(language, "habitPrepReminder", { prep: preps[event.prayer].join(language === "en" ? ", " : "، ") })] : [])].join("\n"),
         channel: "adhan",
         // «تم» only once the prayer's time has come (AUDIT.md A-22).
         category: event.lead ? null : PRAYER_DONE_CATEGORY,

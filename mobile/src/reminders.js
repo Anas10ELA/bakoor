@@ -17,6 +17,16 @@ const store = {
 };
 const INPUTS_KEY = "bakoor-reminder-inputs-v1";
 const SIGNATURE_KEY = "bakoor-reminders-scheduled-v1";
+// The habits' setup steps by prayer (post-beta batch 5), kept so the
+// background renewal can add them without the account.
+const PREPS_KEY = "bakoor-habit-preps-v1";
+const readPreps = () => { try { return JSON.parse(storage.getString(PREPS_KEY) || "{}") || {}; } catch { return {}; } };
+export function rememberPreps(preps) {
+  const text = JSON.stringify(preps || {});
+  if ((storage.getString(PREPS_KEY) || "{}") === text) return;
+  try { storage.set(PREPS_KEY, text); } catch { return; }
+  syncReminders().catch(() => {});
+}
 
 export const reminderSettings = () => ({ prayers: readPrayerRemindersSetting(store), lead: readPrayerLead(store) });
 export function saveReminderSettings({ prayers, lead }) {
@@ -43,7 +53,7 @@ export function syncReminders({ force = false } = {}) {
     const days = reminderDates(getLocalDate()).map((date) => ({ date, ...(todayTimes(inputs.request, date) || {}) }));
     // The Fajr alarm (letter L) is set with the week, before the check below.
     syncFajrAlarm(inputs, allowed);
-    const items = allowed ? phoneReminders({ days, rules: inputs.rules, now: new Date(), prayers: settings.prayers, lead: settings.lead, evening: inputs.evening, language: lang() }) : [];
+    const items = allowed ? phoneReminders({ days, rules: inputs.rules, now: new Date(), prayers: settings.prayers, lead: settings.lead, evening: inputs.evening, language: lang(), preps: readPreps() }) : [];
     const signature = reminderSignature(items);
     if (!force && storage.getString(SIGNATURE_KEY) === signature) return items.length;
     await os.replaceScheduled(items);
@@ -55,7 +65,7 @@ export function syncReminders({ force = false } = {}) {
 
 // Signing out: nothing more arrives for that account's place and settings.
 export async function stopReminders() {
-  try { storage.remove(INPUTS_KEY); storage.remove(SIGNATURE_KEY); } catch { /* cleared below */ }
+  try { storage.remove(INPUTS_KEY); storage.remove(SIGNATURE_KEY); storage.remove(PREPS_KEY); } catch { /* cleared below */ }
   stopFajrAlarm();
   await os.cancelAll();
 }

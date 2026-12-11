@@ -155,3 +155,14 @@ test("the privacy page names what the plan of a habit to break keeps (batch 4)",
   assert.match(kinds, /const PLAN_KEYS = \{ reward: BREAK_REWARDS, when: URGE_TIMES, instead: INSTEAD_IDEAS, friction: FRICTION_STEPS \}/);
   assert.match(kinds, /one\("when", URGE_TIMES\), one\("where", URGE_PLACES\), one\("feel", URGE_FEELINGS\), one\("instead", INSTEAD_IDEAS\), many\("won"\), many\("lost"\)/);
 });
+
+test("the privacy page says what a habit to build keeps, and that the target advice uses no AI (batch 5)", () => {
+  assert.match(page, /إن كتبت من تريد أن تكون، وما تجهّزه قبلها، وما تربطها به، تُحفظ هذه في حسابك مع العادة/);
+  assert.match(page, /ما تجهّزه يُضاف إلى تنبيه الصلاة على هاتفك فقط/);
+  assert.match(page, /if you write who you want to be, what you set up before it and what you pair it with/);
+  assert.match(page, /worked out on your phone from your log, with no AI/);
+  // Exactly these: the setup's keys, and no network in the advice.
+  const growth = read("src/lib/habitGrowth.js");
+  assert.match(growth, /prep: clean\(prep, max\)\.trim\(\), pair: clean\(pair, max\)\.trim\(\), snooze:/);
+  assert.doesNotMatch(growth, /fetch\(|InvokeLLM|from "\.\/zaid/);
+});

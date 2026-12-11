@@ -3,11 +3,13 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 import { HABIT_ANCHORS, HABIT_CATEGORIES, HABIT_DURATIONS, HABIT_ENERGIES, HABIT_MINIMUM_DURATIONS, HABIT_UNITS, WEEKDAYS, habitFormFields, habitFormStart, habitRow, habitUnitLabel, toggleWeekday } from "@/lib/habitForm";
 import { availableLibraryItems, habitFromLibrary } from "@/lib/habitLibrary";
 import { habitBelongsToDate } from "@/lib/dayPath";
-import { habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
+import { buildHabitResultPayload, habitLogCountsAsDone, habitOutcome } from "@/lib/habitOutcome";
+import { adviceChanges, buildExtras, comeback, difficultyAdvice, identityVotes, prepIdeas, prepsByPrayer, readSetup, snoozeChanges, votesLabel } from "@/lib/habitGrowth";
+import { rememberPreps } from "./reminders";
 import { weekDatesEndingOn, weeklyStats } from "@/lib/habitStats";
 import { localizeTitle, t } from "@/lib/i18n";
 import { starterBlueprint } from "@/lib/blueprint";
-import { breakDayLog, buildHabits, buildStreak, habitType, historyDates, isBreakHabit } from "@/lib/habitKinds";
+import { breakDayLog, buildHabits, buildStreak, habitType, historyDates, isBreakHabit, timesLabel } from "@/lib/habitKinds";
 import { BreakComposer, BreakHabitCard, KindSwitch, SlipSheet, UrgeSheet } from "./BreakHabits";
 import { Activity, BookOpen, CalendarCheck2, Check, CircleCheckBig, Dumbbell, Ellipsis, Gauge, HeartHandshake, Minimize2, MoonStar, Pause, Pencil, Play, Plus, Repeat2, Share2, Sparkles, Zap } from "./icons";
 import { createRecord, deleteRecord, habitWeek, onAccountChange, saveHabitLog, updateRecord } from "./backend";
@@ -72,7 +74,26 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     return [...(data?.logs || []).filter((log) => !(log.log_date === today && replaced.has(log.habit_id))), ...fromPlan];
   }, [data, planKey, today]);
   const stats = useMemo(() => weeklyStats(habits, logs, today), [habits, logs, today]);
-  const rows = useMemo(() => habits.map((habit) => ({ ...habitRow(habit, { logs, today, dates, language: lang() }), streak: buildStreak(habit, logs, today) })), [habits, logs, today, dates]);
+  // Post-beta batch 5: the streak, «لا تفوّت مرتين», the identity's votes, the setup.
+  const rows = useMemo(() => habits.map((habit) => ({
+    ...habitRow(habit, { logs, today, dates, language: lang() }),
+    streak: buildStreak(habit, logs, today),
+    comeback: comeback(habit, logs, today),
+    identity: habit.habit_identity || "",
+    votes: identityVotes(habit, logs),
+    setup: readSetup(habit),
+    minimum: { value: Math.min(Number(habit.amount || 1), Number(habit.minimum_amount || 1)), unit: habitUnitLabel(habit.unit, lang()) },
+  })), [habits, logs, today, dates]);
+  // Zayd's one suggestion (the Goldilocks rule), first habit that has one.
+  const advice = useMemo(() => {
+    for (const habit of habits) {
+      const found = difficultyAdvice(habit, logs, today);
+      if (found) return { habit, ...found };
+    }
+    return null;
+  }, [habits, logs, today]);
+  // The setup steps go with the prayers' reminders on this phone.
+  useEffect(() => { if (data) rememberPreps(prepsByPrayer(habits)); }, [data, habits]);
   const due = habits.filter((habit) => habitBelongsToDate(habit, today));
   const doneToday = rows.filter((row) => row.done && due.some((habit) => habit.id === row.id)).length;
 
@@ -132,6 +153,22 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
     if (changes.length) changed();
   };
   const activeCount = habits.filter((habit) => habit.active !== false).length;
+  // «سجّل الحد الأدنى» after a missed day: one tap.
+  const logMinimum = (habit) => submitResult(buildHabitResultPayload({ habit, logDate: today, actualAmount: Math.min(Number(habit.amount || 1), Number(habit.minimum_amount || 1)), durationMinutes: habit.minimum_duration_minutes }), habit)
+    .catch(() => setNote({ text: t(lang(), "habitSaveError"), error: true }));
+  // Zayd's suggestion: shown changed at once, then saved.
+  const answerAdvice = async (accept) => {
+    const { habit } = advice;
+    const changes = accept ? adviceChanges(habit, advice, today) : snoozeChanges(habit, today);
+    setData((current) => ({ ...current, habits: (current?.habits || []).map((item) => (item.id === habit.id ? { ...item, ...changes } : item)) }));
+    try {
+      await updateHabit(habit.id, changes);
+      if (accept) { feedback("success"); setNote({ text: t(lang(), "zaidAdjusted") }); }
+    } catch {
+      setNote({ text: t(lang(), "habitSaveError"), error: true });
+      load();
+    }
+  };
   // A habit to break keeps one log a day (a slip, urges resisted, the cue):
   // each change shows at once, then is saved (post-beta batches 3 and 4).
   const changeBreakDay = async (habit, change) => {
@@ -210,6 +247,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
         {habits.length > 0 && view === "list" && <Txt size="meta" color={colors.muted}>{t(lang(), "habitsSummaryLine", { done: doneToday, total: due.length, rate: stats.rate })}</Txt>}
         {note && <Txt size="meta" color={note.error ? colors.coral : colors.green} accessibilityLiveRegion="polite">{note.text}</Txt>}
 
+        {advice && view === "list" && <ZaidAdvice advice={advice} onAnswer={answerAdvice} />}
         {onOpenBlueprint && activeCount < 3 && view === "list" && <StarterTemplates onOpen={(template) => onOpenBlueprint(starterBlueprint(template))} />}
         {habits.length > 0 && view === "week" ? (
           <WeekRoutine
@@ -238,6 +276,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
                   first={index === 0}
                   celebrating={celebrating?.id === row.id ? celebrating : null}
                   onCheck={() => openCheckIn(habit)}
+                  onMinimum={() => logMinimum(habit)}
                   onMenu={() => setMenu(habit)}
                 />
               );
@@ -295,7 +334,28 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
 
 // One habit: the 28 result circle in a 48 target, the name and one line,
 // the week's dots (oldest at the start), and the borderless «…».
-function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
+// Zayd's suggestion card: a little more, or a little less (one tap).
+function ZaidAdvice({ advice, onAnswer }) {
+  const { habit } = advice;
+  const text = t(lang(), advice.kind === "raise" ? "zaidRaise" : "zaidEase", {
+    title: localizeTitle(habit.title, lang()), amount: advice.amount, unit: habitUnitLabel(habit.unit, lang()), count: advice.missed ? timesLabel(advice.missed, lang()) : "",
+  });
+  return (
+    <View style={[styles.card, { gap: 10 }]}>
+      <Row style={{ gap: 6 }}>
+        <Sparkles size={16} color={colors.indigo} />
+        <Txt size="meta" weight={700} color={colors.indigo}>{t(lang(), "zaidKicker")}</Txt>
+      </Row>
+      <Txt>{text}</Txt>
+      <Row style={{ gap: 8 }}>
+        <Button label={t(lang(), "zaidAdjust")} onPress={() => onAnswer(true)} style={styles.flex} />
+        <Button kind="text" label={t(lang(), "zaidLater")} onPress={() => onAnswer(false)} />
+      </Row>
+    </View>
+  );
+}
+
+function HabitListRow({ row, first, celebrating, onCheck, onMinimum, onMenu }) {
   return (
     <View style={[styles.row, !first && styles.rowLine, row.paused && { opacity: 0.6 }]}>
       {celebrating && (
@@ -321,6 +381,12 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
           <Txt weight={600} numberOfLines={2} style={row.done && { color: colors.muted }}>{row.title}</Txt>
           <Txt size="meta" color={colors.muted} numberOfLines={2}>{row.meta}</Txt>
           {row.streak >= 2 && !row.paused && <Txt size="meta" weight={600} color={colors.green}>{t(lang(), "habitStreak", { count: row.streak })}</Txt>}
+          {!!row.identity && <Txt size="meta" color={colors.muted} numberOfLines={2}>{t(lang(), "habitIdentityLine", { identity: row.identity, votes: votesLabel(row.votes, lang()) })}</Txt>}
+          {(!!row.setup.prep || !!row.setup.pair) && !row.paused && (
+            <Txt size="meta" color={colors.muted} numberOfLines={2}>
+              {[row.setup.prep ? t(lang(), "habitPrepLine", { prep: row.setup.prep }) : null, row.setup.pair ? t(lang(), "habitPairLine", { pair: row.setup.pair }) : null].filter(Boolean).join(" · ")}
+            </Txt>
+          )}
         </View>
         <View style={styles.dots} accessibilityRole="image" accessibilityLabel={t(lang(), "habitWeekDotsAria", { done: row.week.completed, expected: row.week.expected })}>
           {row.dots.map((dot) => <View key={dot.date} style={[styles.dot, styles[`dot_${dot.state}`]]} />)}
@@ -329,6 +395,15 @@ function HabitListRow({ row, first, celebrating, onCheck, onMenu }) {
           <Ellipsis size={20} color={colors.muted} />
         </Pressable>
       </Row>
+      {!!row.comeback && row.canCheck && (
+        <View style={styles.comeback}>
+          <Txt size="meta" color={colors.ink}>{t(lang(), `comeback_${row.comeback}`)}</Txt>
+          <Pressable onPress={onMinimum} accessibilityRole="button" style={({ pressed }) => [styles.minimumNow, pressed && styles.pressed]}>
+            <Minimize2 size={15} color={colors.indigo} />
+            <Txt size="meta" weight={700} color={colors.indigo}>{t(lang(), "habitMinimumNow", row.minimum)}</Txt>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -435,6 +510,9 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
   const [kind, setKind] = useState(() => habitType(habit));
   const kindSwitch = editing ? null : <KindSwitch kind={kind} onChange={setKind} />;
   const [form, setForm] = useState(() => habitFormStart(habit, presetDays));
+  // Post-beta batch 5: identity, the cue's setup, what it is paired with.
+  const [closer, setCloser] = useState(() => ({ identity: habit?.habit_identity || "", ...readSetup(habit) }));
+  const setClose = (changes) => setCloser((current) => ({ ...current, ...changes }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = (changes) => setForm((current) => ({ ...current, ...changes }));
@@ -447,7 +525,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
     setSaving(true);
     setError("");
     try {
-      await onSave(result.fields);
+      await onSave({ ...result.fields, ...buildExtras(closer, habit) });
       feedback("success");
       onClose();
     } catch {
@@ -519,6 +597,26 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
           <Txt size="meta" color={colors.goldText}>{`${t(lang(), "habitCueTitle")}: ${t(lang(), "habitCueLine", { anchor: t(lang(), `habitAnchor_${form.anchor}`), title: form.title.trim() })}`}</Txt>
         )}
       </View>
+      <View style={styles.closer}>
+        <Txt weight={700}>{t(lang(), "habitCloserTitle")}</Txt>
+        <View style={{ gap: 6 }}>
+          <Label>{t(lang(), "habitIdentityLabel")}</Label>
+          <Field value={closer.identity} onChangeText={(identity) => setClose({ identity })} placeholder={t(lang(), "habitIdentityPlaceholder")} maxLength={150} />
+          <Txt size="meta" color={colors.muted}>{t(lang(), "habitIdentityHint")}</Txt>
+        </View>
+        <View style={{ gap: 6 }}>
+          <Label>{t(lang(), "habitPrepLabel")}</Label>
+          <Field value={closer.prep} onChangeText={(prep) => setClose({ prep })} placeholder={t(lang(), "habitPrepPlaceholder")} maxLength={100} />
+          <View style={styles.chips}>
+            {prepIdeas(form.category).map((key) => <Chip key={key} label={t(lang(), key)} on={closer.prep === t(lang(), key)} onPress={() => setClose({ prep: t(lang(), key) })} />)}
+          </View>
+          {form.anchor !== "flexible" && form.anchor !== "morning" && <Txt size="meta" color={colors.muted}>{t(lang(), "habitPrepHint")}</Txt>}
+        </View>
+        <View style={{ gap: 6 }}>
+          <Label>{t(lang(), "habitPairLabel")}</Label>
+          <Field value={closer.pair} onChangeText={(pair) => setClose({ pair })} placeholder={t(lang(), "habitPairPlaceholder")} maxLength={100} />
+        </View>
+      </View>
       <View style={{ gap: 6 }}>
         <Label>{t(lang(), "repeatOn")}</Label>
         <Row style={{ gap: 4, justifyContent: "space-between" }}>
@@ -566,6 +664,9 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
 }
 
 const styles = styleSheet(() => ({
+  comeback: { gap: 8, marginTop: 8, padding: 10, borderRadius: radius.control, backgroundColor: colors.indigoSoft },
+  minimumNow: { minHeight: 48, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.control, backgroundColor: colors.surface, paddingHorizontal: 12 },
+  closer: { gap: 12, padding: 12, borderRadius: radius.control, borderWidth: 1, borderColor: colors.hairline },
   flex: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: 16, paddingTop: 16, gap: 14 },
