@@ -48,7 +48,7 @@ test("Data safety says what the privacy page says", () => {
   assert.match(doc, /\| الصوت \| لا \|/);
   assert.match(page, /No ads and no analytics tools in the app/);
   assert.match(doc, /\| معرّفات الجهاز أو الإعلانات \| لا \|/);
-  assert.match(doc, /https:\/\/bakoor-42e34f57\.base44\.app\/privacy\.html/);
+  assert.match(doc, /https:\/\/6b16e555003b8d554288\.appwrite\.network\/privacy\.html/);
   assert.ok(existsSync(new URL("../public/privacy.html", import.meta.url)));
 });
 

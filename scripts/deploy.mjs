@@ -4,17 +4,13 @@
 //   2. every unit test passes;
 //   3. build;
 //   4. a copy of the build in ../_backups/bakoor-app-dist-<label>-live-<date>;
-//   5. `base44 site deploy` (the site only: entities are never pushed here);
+//   5. upload to Appwrite Sites (appwrite.config.json: the site `bakoor-web`,
+//      static, nothing built there), with the Appwrite CLI signed in by the
+//      owner (`appwrite login`);
 //   6. git tag live-<date>-<label> on that commit.
 // It deploys only with --yes, which is given only after the owner approves
-// that release (CLAUDE.md). --dry-run does 1–4 and stops.
-//
-// `--target appwrite` (docs/website-move-plan.md, W3) builds the Appwrite
-// version (`--mode appwrite`) and uploads that build to Appwrite Sites
-// (appwrite.config.json: the site `bakoor-web`, static, nothing built
-// there), with the Appwrite CLI signed in by the owner (`appwrite login`).
-// Until the switch day (W4) it is not the published site: its tag is
-// appwrite-<date>-<label>, its backup …-appwrite-<date>.
+// that release (CLAUDE.md). --dry-run does 1–4 and stops. (Base44 was
+// dropped on 2026-12-13: docs/website-move-plan.md.)
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -26,12 +22,10 @@ const flag = (name) => args.includes(name);
 const value = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : ""; };
 const label = value("--label");
 const dryRun = flag("--dry-run");
-const target = value("--target") || "base44";
 const fail = (message) => { console.error(`deploy: ${message}`); process.exit(1); };
 
 if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(label)) fail("give a short --label, e.g. --label batch6");
 if (!dryRun && !flag("--yes")) fail("deploying needs --yes (only after the owner approves this release), or use --dry-run");
-if (!["base44", "appwrite"].includes(target)) fail("--target is base44 (the default) or appwrite");
 
 const run = (command, commandArgs, options = {}) => {
   const result = spawnSync(command, commandArgs, { cwd: root, stdio: options.capture ? "pipe" : "inherit", encoding: "utf8", shell: false });
@@ -51,28 +45,25 @@ if (dirty) fail(`commit first; uncommitted:\n${dirty}`);
 const commit = run("git", ["rev-parse", "--short", "HEAD"], { capture: true });
 const today = new Date();
 const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-const stage = target === "appwrite" ? "appwrite" : "live";
+const stage = "live";
 const tag = `${stage}-${stamp}-${label}`;
 if (run("git", ["tag", "--list", tag], { capture: true })) fail(`tag ${tag} already exists`);
 const backup = path.resolve(root, "..", "_backups", `bakoor-app-dist-${label}-${stage}-${stamp.replaceAll("-", "")}`);
 if (existsSync(backup)) fail(`backup ${backup} already exists`);
 
-if (target === "appwrite" && !dryRun) appwrite(["whoami"], { capture: true, failure: "the Appwrite CLI is not signed in: the owner runs `appwrite login` once" });
+if (!dryRun) appwrite(["whoami"], { capture: true, failure: "the Appwrite CLI is not signed in: the owner runs `appwrite login` once" });
 
 console.log(`deploy: ${commit} as ${tag}${dryRun ? " (dry run)" : ""}`);
 run(process.execPath, ["--test", "tests/*.test.mjs"]);
-run(process.execPath, ["node_modules/vite/bin/vite.js", "build", ...(target === "appwrite" ? ["--mode", "appwrite"] : [])]);
-// Which commit Appwrite serves, at a .well-known address: it also shows
-// whether the host serves that folder (assetlinks.json needs it, W5).
-if (target === "appwrite") {
-  mkdirSync(path.join(root, "dist", ".well-known"), { recursive: true });
-  writeFileSync(path.join(root, "dist", ".well-known", "bakoor-build.txt"), `${commit}
+run(process.execPath, ["node_modules/vite/bin/vite.js", "build"]);
+// Which commit Appwrite serves, at a .well-known address (assetlinks.json
+// is served from the same folder).
+mkdirSync(path.join(root, "dist", ".well-known"), { recursive: true });
+writeFileSync(path.join(root, "dist", ".well-known", "bakoor-build.txt"), `${commit}
 `);
-}
 cpSync(path.join(root, "dist"), backup, { recursive: true });
 console.log(`deploy: build copied to ${backup}`);
 if (dryRun) { console.log("deploy: dry run, nothing deployed or tagged"); process.exit(0); }
-if (target === "base44") run(process.execPath, ["node_modules/base44/bin/run.js", "site", "deploy", "-y"]);
-else appwrite(["push", "sites", "--site-id", "bakoor-web", "--force", "--activate", "true"]);
+appwrite(["push", "sites", "--site-id", "bakoor-web", "--force", "--activate", "true"]);
 run("git", ["tag", tag, commit]);
-console.log(target === "base44" ? `deploy: live, tagged ${tag}. Next: pnpm test:live` : `deploy: on Appwrite Sites, tagged ${tag}. Not the published site until the switch (W4).`);
+console.log(`deploy: live on Appwrite Sites, tagged ${tag}. Next: pnpm test:live`);

@@ -1,6 +1,6 @@
 # Bakoor (بكور)
 
-Arabic-first, right-to-left day planner built around the five prayers. React + Vite PWA on Base44.
+Arabic-first, right-to-left day planner built around the five prayers. React + Vite PWA on Appwrite (Sites for hosting, the phone app's project for accounts; Base44 dropped 2026-12-13).
 
 ## Design
 

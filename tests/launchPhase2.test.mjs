@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 
 const library = await import("../src/lib/habitLibrary.js");
 
-const schema = JSON.parse((await readFile(new URL("../base44/entities/habit.jsonc", import.meta.url), "utf8")).replace(/^\s*\/\/.*$/gm, ""));
+const schema = JSON.parse((await readFile(new URL("../schema/habit.jsonc", import.meta.url), "utf8")).replace(/^\s*\/\/.*$/gm, ""));
 
 test("every preset is a valid Habit record for the Base44 schema", () => {
   const props = schema.properties;

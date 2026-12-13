@@ -151,7 +151,7 @@ test("wiring: the three prayer-time requests, the day, the composer, Settings, t
   assert.match(read("src/hooks/usePrayerTimes.js"), /applyOffsets\(rawTimings, offsets\)/);
   const settings = read("src/components/SettingsView.jsx");
   for (const key of ["offsetsLabel", "jumuahLabel", "jumuahLeadLabel", "ramadanLabel"]) assert.match(settings, new RegExp(`t\\(language, "${key}"\\)`));
-  const schema = JSON.parse(read("base44/entities/user-preference.jsonc"));
+  const schema = JSON.parse(read("schema/user-preference.jsonc"));
   const field = schema.properties.prayer_rules;
   assert.equal(field.type, "object");
   assert.deepEqual(field.properties.jumuah.properties.lead.enum, JUMUAH_LEADS);

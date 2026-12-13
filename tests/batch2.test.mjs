@@ -27,7 +27,7 @@ test("A-04: the Zaid preview key works on a development machine only", () => {
   assert.equal(ZAID_ENABLED, false);
   assert.equal(zaidEnabled(storage, "localhost"), true);
   assert.equal(zaidEnabled(storage, "127.0.0.1"), true);
-  assert.equal(zaidEnabled(storage, "bakoor-42e34f57.base44.app"), false, "the published site ignores it");
+  assert.equal(zaidEnabled(storage, "6b16e555003b8d554288.appwrite.network"), false, "the published site ignores it");
   assert.equal(zaidEnabled(storage, ""), false);
   assert.equal(zaidEnabled({ getItem: () => null }, "localhost"), false);
 });

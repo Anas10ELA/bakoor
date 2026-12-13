@@ -425,14 +425,13 @@ a.settings-link { text-decoration: none; }
    says how the day keeps the prayer and where the block will show. */
 .planner-app .composer-prayer-note { margin: 0; padding: var(--space-2, 8px) var(--space-3, 12px); border-radius: 8px; background: var(--planner-gold-soft); color: var(--planner-ink); font-size: 13px; line-height: 20px; }
 
-/* Bottom bar and the Base44 badge (2026-11-30, the owner's brief). The badge
-   is fixed 16px from the bottom and 40px high, so on phones the bar floats
-   56px up, rounded, with a light shadow; nothing tappable is under the badge.
-   --bakoor-nav-lift is the one value to set to the safe area alone if the
-   badge ever goes (paid plan). The bar's own safe-area padding moves into the
+/* Bottom bar (2026-11-30, the owner's brief): on phones it floats, rounded,
+   with a light shadow, 12px from the sides and the bottom. It sat 56px up
+   over Base44's badge until Base44 went (2026-12-13). Everything above the
+   bar adds --bakoor-nav-lift. The bar's own safe-area padding moves into the
    lift. */
 @media (max-width: 600px) {
-  :root { --bakoor-nav-lift: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  :root { --bakoor-nav-lift: calc(12px + env(safe-area-inset-bottom, 0px)); }
   .planner-app .workspace-nav {
     position: fixed; bottom: var(--bakoor-nav-lift); inset-inline: 12px; z-index: 60;
     min-height: 80px; padding: var(--space-3) 0 var(--space-4);

@@ -5,7 +5,7 @@
 
 export const APPWRITE_DATABASE = "bakoor";
 
-// Entity name -> Appwrite table id and its columns (base44/entities/*.jsonc;
+// Entity name -> Appwrite table id and its columns (schema/*.jsonc;
 // tests/appwriteRows.test.mjs checks the lists still match those files).
 export const APPWRITE_TABLES = Object.freeze({
   UserPreference: {

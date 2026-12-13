@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { APPWRITE_TABLES, fromRow, rowPermissions, tableId, toRow } from "../src/lib/appwriteRows.js";
 
 // The app's rows in Appwrite (docs/native-app-plan.md §2.2).
-const entitiesDir = new URL("../base44/entities/", import.meta.url);
+const entitiesDir = new URL("../schema/", import.meta.url);
 const entities = Object.fromEntries(readdirSync(entitiesDir).filter((name) => name.endsWith(".jsonc")).map((name) => {
   const schema = JSON.parse(readFileSync(new URL(name, entitiesDir), "utf8").replace(/^\s*\/\/.*$/gm, ""));
   return [schema.name, schema];

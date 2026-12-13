@@ -7,7 +7,6 @@ register("./aliasHooks.mjs", import.meta.url);
 const { ACCOUNT_DELETE_SCREEN, notePayload } = await import("../src/lib/feedbackNote.js");
 const { EXPORT_COLLECTIONS, collectAccountExport, exportRecordCount } = await import("../src/lib/accountExport.js");
 const { demoStartStore } = await import("../src/lib/localRecords.js");
-const { migrationRows } = await import("../src/lib/base44Migration.js");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 test("«احذف حسابي» on the phone sends the website's request, and deletes nothing itself", () => {
@@ -34,10 +33,7 @@ test("the phone's «تنزيل بياناتي» file is the website's, and moves
   assert.equal(file.format, "bakoor-account-export");
   assert.equal(exportRecordCount(file), Object.values(store).reduce((sum, list) => sum + list.length, 0));
   assert.deepEqual(Object.keys(file.data), EXPORT_COLLECTIONS.map(([key]) => key));
-  // The same file is what scripts/migrate-base44.mjs reads.
-  const { rows, skipped } = migrationRows(file, "u1");
-  assert.equal(rows.length + skipped.length, exportRecordCount(file));
-  // A demo's file is marked, and the migration refuses it.
+  // A demo's file is marked.
   const demoFile = await collectAccountExport({ entities, list: (name) => store[name] || [], user: null, demo: true });
-  assert.throws(() => migrationRows(demoFile, "u1"), /MIGRATION_DEMO_EXPORT/);
+  assert.equal(demoFile.demo, true);
 });

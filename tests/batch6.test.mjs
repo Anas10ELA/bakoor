@@ -35,12 +35,6 @@ test("A-15: tabs and sheets have their own error boundary that keeps the error",
   for (const key of ["sectionErrorTitle", "sectionErrorBody", "sectionErrorClose", "sectionErrorBack"]) assert.equal((read("src/lib/i18n.js").match(new RegExp(`\\b${key}:`, "g")) || []).length, 2, key);
 });
 
-test("A-17: the Base44 site settings use pnpm, like the project", () => {
-  const config = read("base44/config.jsonc");
-  assert.match(config, /"installCommand": "pnpm install --frozen-lockfile"/);
-  assert.doesNotMatch(config, /"npm (install|run)/);
-});
-
 test("operations: one deploy command, which refuses without a label or the owner's --yes", () => {
   const scripts = JSON.parse(read("package.json")).scripts;
   assert.equal(scripts["deploy:site"], "node scripts/deploy.mjs");
@@ -53,7 +47,7 @@ test("operations: one deploy command, which refuses without a label or the owner
   assert.equal(noYes.status, 1);
   assert.match(noYes.stderr, /--yes/);
   const code = read("scripts/deploy.mjs");
-  const order = ["git\", [\"status\", \"--porcelain\"]", "\"--test\", \"tests/*.test.mjs\"", "vite.js\", \"build\"", "cpSync(", "\"site\", \"deploy\", \"-y\"", "[\"tag\", tag, commit]"].map((part) => code.indexOf(part));
+  const order = ["git\", [\"status\", \"--porcelain\"]", "\"--test\", \"tests/*.test.mjs\"", "vite.js\", \"build\"", "cpSync(", "\"push\", \"sites\"", "[\"tag\", tag, commit]"].map((part) => code.indexOf(part));
   assert.ok(order.every((at) => at > 0), String(order));
   assert.deepEqual([...order].sort((a, b) => a - b), order, "commit check, tests, build, backup, deploy, tag — in that order");
   assert.doesNotMatch(code, /entities", "push"/, "the deploy command never pushes entities");

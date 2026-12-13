@@ -14,26 +14,21 @@ pnpm dev
 
 Open `http://localhost:5173/?demo=1` to explore the seeded demo day without an
 account. Authenticated users store their tasks, blocks, habits, goals, and
-reviews in Base44.
+reviews in Appwrite (the phone app's project, so the website and the app share one account).
 
 Open `http://localhost:5173/?showcase=1` for the public-facing, no-account
 showcase flow. It starts in day preparation, uses clearly labeled sample prayer
 times, and keeps showcase edits in session storage so they are discarded when
 the tab is closed. Use this route for visual previews, not as a production plan.
 
-## Base44 resources
+## Accounts and hosting (Appwrite)
 
-```bash
-pnpm base44 whoami
-pnpm base44 types generate
-pnpm base44 entities push
-pnpm base44 auth password-login enable
-pnpm base44 auth push
-```
-
-Local schemas configure owner-only row-level security. Verify deployed rules
-with two independent accounts before release; local configuration is not proof
-of production isolation. See `RELEASE_READINESS.md` for the current release gate.
+The record schemas are `schema/*.jsonc`; `src/lib/appwriteRows.js` maps them
+to Appwrite tables with owner-only row permissions. The site is deployed to
+Appwrite Sites with `pnpm deploy:site -- --label <name> --yes` (owner's
+approval only). Base44 was dropped on 2026-12-13 (`docs/website-move-plan.md`).
+Verify row permissions with two independent accounts before release; local
+configuration is not proof of production isolation. See `RELEASE_READINESS.md` for the current release gate.
 
 ## Planning and sleep assistants
 
@@ -70,7 +65,7 @@ and mocked prayer responses; they do not modify authenticated users' records.
 duplicate-time protection, stale-tab conflicts, retry after failed saving, habit
 results, and task deferral. Run it with the same browser environment settings.
 
-Deploy `base44/entities/day-plan.jsonc` before publishing the day-memory frontend.
+The DayPlan table (`schema/day-plan.jsonc`) must exist before publishing the day-memory frontend.
 The cloud save path intentionally fails visibly if that entity is unavailable.
 
 `tests/reliability.browser.mjs` mocks authenticated API responses to exercise
@@ -82,7 +77,7 @@ contract tests, not real login or production security tests.
 `tests/nowView.browser.mjs` checks the current-action screen, decreasing time,
 focus pause/resume, midnight rollover, and responsive Arabic/English layouts.
 
-The release-hardening batch also changes `base44/entities/task.jsonc` to allow
+The release-hardening batch also changes `schema/task.jsonc` to allow
 cumulative measured minutes across sessions. Deploy and verify that schema
 along with DayPlan before releasing the client. No cloud deployment was made
 by the local hardening work.

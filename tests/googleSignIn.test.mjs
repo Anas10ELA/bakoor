@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GOOGLE_SIGN_IN_ENABLED, googleReturnUrl, googleStartIssue, inAppBrowser, readGoogleReturn } from "../src/lib/googleSignIn.js";
-import { checkGoogleSignIn } from "../scripts/check-google-sign-in.mjs";
 
 // «المتابعة عبر Google» (2026-11-30).
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -52,7 +51,7 @@ test("every message exists in Arabic and English, and the button says «المت
 
 test("the sign-in screen: the SDK does the sign-in, nothing of Google's is stored, password and code untouched", () => {
   const screen = read("src/components/AuthScreen.jsx");
-  assert.match(screen, /base44\.auth\.loginWithProvider\("google", googleReturnUrl\(window\.location\.href\)\)/);
+  assert.match(screen, /account\.auth\.loginWithProvider\("google", googleReturnUrl\(window\.location\.href\)\)/);
   assert.match(screen, /if \(googleLoading\) return;/, "a second tap does nothing");
   assert.match(screen, /\(mode === "login" \|\| mode === "register"\) && GOOGLE_SIGN_IN_ENABLED/);
   assert.match(screen, /<button type="button" className="google-button"/, "a real button");
@@ -61,15 +60,3 @@ test("the sign-in screen: the SDK does the sign-in, nothing of Google's is store
   assert.match(read("public/sw.js"), /if \(url\.pathname\.startsWith\("\/api\/"\)\) return;/, "the trip to Google is never answered from the offline copy");
 });
 
-test("the live check: Google reached through Base44, asking only openid email profile", async () => {
-  const hops = (final) => {
-    const chain = [
-      ["https://site.example/api/apps/auth/login", 307, "https://app.base44.com/api/apps/auth/login?x=1"],
-      ["https://app.base44.com/api/apps/auth/login", 302, final],
-    ];
-    return async (url) => { const step = chain.find(([prefix]) => url.startsWith(prefix)); return { status: step ? step[1] : 200, headers: { get: () => (step ? step[2] : null) } }; };
-  };
-  assert.deepEqual(await checkGoogleSignIn("https://site.example", hops("https://accounts.google.com/o/oauth2/v2/auth?scope=openid+email+profile")), { ok: true, scopes: ["email", "openid", "profile"] });
-  assert.equal((await checkGoogleSignIn("https://site.example", hops("https://accounts.google.com/o/oauth2/v2/auth?scope=openid+email+profile+https://www.googleapis.com/auth/drive"))).ok, false);
-  assert.equal((await checkGoogleSignIn("https://site.example", hops(null))).ok, false, "switched off: no way to Google");
-});

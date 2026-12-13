@@ -120,7 +120,7 @@ Try it without an account, then move what you added to your account whenever you
 
 ## 4. محتوى التطبيق (App content)
 
-- **سياسة الخصوصية:** `https://bakoor-42e34f57.base44.app/privacy.html`
+- **سياسة الخصوصية:** `https://6b16e555003b8d554288.appwrite.network/privacy.html`
 - **الإعلانات:** لا يحتوي إعلانات.
 - **الوصول إلى التطبيق (للمراجِع):** كل الوظائف متاحة بلا حساب من «استكشف يومًا تجريبيًا» في أول شاشة (Explore a demo day بالإنجليزية). لا حاجة لبيانات دخول.
 - **الجمهور المستهدف:** 13 سنة فأكثر (لا يستهدف الأطفال، فلا تنطبق سياسة «العائلات»).

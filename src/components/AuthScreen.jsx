@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { client as base44 } from "@/api/accountClient";
+import { client as account } from "@/api/accountClient";
 import { BakoorLogo } from "@/components/BakoorLogo";
 import { t } from "@/lib/i18n";
 import { habitCount } from "@/lib/blueprint";
@@ -50,10 +50,10 @@ function authErrorMessage(error, language) {
 }
 
 export default function AuthScreen({ language, onLanguageChange, onAuthenticated, onDemo, blueprint = null }) {
-  // The link in a recovery email (Appwrite only: Base44 links to its own
-  // page) opens the new-password form.
+  // The link in a recovery email (Appwrite sends it to this page)
+  // opens the new-password form.
   const [recovery] = useState(() => {
-    try { return typeof base44.auth.completeRecovery === "function" ? readRecoveryLink(window.location.href) : null; } catch { return null; }
+    try { return typeof account.auth.completeRecovery === "function" ? readRecoveryLink(window.location.href) : null; } catch { return null; }
   });
   // «أنشئ حساباً» from the demo opens the sign-up form directly.
   const [mode, setMode] = useState(() => {
@@ -116,7 +116,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
     setGoogleIssue("");
     setGoogleLoading(true);
     try {
-      base44.auth.loginWithProvider("google", googleReturnUrl(window.location.href));
+      account.auth.loginWithProvider("google", googleReturnUrl(window.location.href));
     } catch {
       setGoogleLoading(false);
       setGoogleIssue("googleFailed");
@@ -162,12 +162,12 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
 
     try {
       if (mode === "register") {
-        await base44.auth.register({ email: email.trim(), password });
+        await account.auth.register({ email: email.trim(), password });
         setMode("verify");
         setResendWait(60);
         setNotice(t(language, "verificationNotice"));
       } else if (mode === "verify") {
-        await base44.auth.verifyOtp({ email: email.trim(), otpCode: otp });
+        await account.auth.verifyOtp({ email: email.trim(), otpCode: otp });
         setOtp("");
         if (!password) {
           // Reached the code screen without a password in memory (e.g. after
@@ -176,19 +176,19 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
           setNotice(t(language, "verifiedSignIn"));
           return;
         }
-        const response = await base44.auth.loginViaEmailPassword(email.trim(), password);
-        if (name.trim()) await base44.auth.updateMe({ full_name: name.trim() });
+        const response = await account.auth.loginViaEmailPassword(email.trim(), password);
+        if (name.trim()) await account.auth.updateMe({ full_name: name.trim() });
         onAuthenticated({ ...response.user, full_name: name.trim() || response.user.full_name });
       } else if (mode === "reset") {
-        await base44.auth.resetPasswordRequest(email.trim());
+        await account.auth.resetPasswordRequest(email.trim());
         setNotice(t(language, "resetNotice"));
       } else if (mode === "newPassword") {
-        await base44.auth.completeRecovery({ userId: recovery?.userId, secret: recovery?.secret, password });
+        await account.auth.completeRecovery({ userId: recovery?.userId, secret: recovery?.secret, password });
         setPassword("");
         setMode("login");
         setNotice(t(language, "newPasswordDone"));
       } else {
-        const response = await base44.auth.loginViaEmailPassword(email.trim(), password);
+        const response = await account.auth.loginViaEmailPassword(email.trim(), password);
         onAuthenticated(response.user);
       }
     } catch (requestError) {
@@ -211,7 +211,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
     setError("");
     setNotice("");
     try {
-      await base44.auth.resendOtp(email.trim());
+      await account.auth.resendOtp(email.trim());
       setNotice(t(language, "resendCodeSent"));
       setResendWait(60);
     } catch (requestError) {
@@ -356,7 +356,7 @@ export default function AuthScreen({ language, onLanguageChange, onAuthenticated
             </>
           )}
           {(mode === "login" || mode === "register") && !GOOGLE_SIGN_IN_ENABLED && import.meta.env.DEV && (
-            <p className="form-message" role="note">Google sign-in is hidden: GOOGLE_SIGN_IN_ENABLED is false in src/lib/googleSignIn.js. Turn Google on in Base44 (Authentication), run scripts/check-google-sign-in.mjs, then set it to true.</p>
+            <p className="form-message" role="note">Google sign-in is hidden: GOOGLE_SIGN_IN_ENABLED is false in src/lib/googleSignIn.js. Turn Google on in Appwrite (Auth › Google), then set it to true.</p>
           )}
 
           <div className="auth-switch">

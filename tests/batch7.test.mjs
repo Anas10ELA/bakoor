@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { freeUntilNextPrayer, getPrayerWindow } from "../src/lib/nowView.js";
-import { CSP, CSP_DIRECTIVES, cspMeta } from "../src/lib/csp.js";
+import { APPWRITE_ORIGIN, CSP_DIRECTIVES, cspFor, cspMeta } from "../src/lib/csp.js";
 
 // AUDIT.md batch 7 (2026-11-30): A-20 free time until the next prayer in
-// «الآن»; A-16 the site's Content-Security-Policy; A-29 the privacy page names
-// Base44's referrer cookie.
+// «الآن»; A-16 the site's Content-Security-Policy; A-29 the privacy page
+// (Base44's referrer cookie went with Base44, 2026-12-13).
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const timings = { Fajr: "05:00", Dhuhr: "12:00", Asr: "15:00", Maghrib: "17:00", Isha: "18:30" };
 
@@ -32,15 +32,16 @@ test("A-20: free minutes from now to the next prayer, overlapping blocks counted
   assert.match(now, /free\.minutes >= 5 \? t\(language, "nowFreeUntil"/);
 });
 
-test("A-16: the CSP keeps scripts and connections to Bakoor, Base44 and the prayer times", () => {
+test("A-16: the CSP keeps scripts and connections to Bakoor, Appwrite and the prayer times", () => {
   assert.deepEqual(CSP_DIRECTIVES["object-src"], ["'none'"]);
   assert.deepEqual(CSP_DIRECTIVES["base-uri"], ["'self'"]);
   assert.deepEqual(CSP_DIRECTIVES["default-src"], ["'self'"]);
   for (const name of ["script-src", "connect-src", "img-src", "frame-src", "form-action"]) {
-    for (const source of CSP_DIRECTIVES[name]) assert.match(source, /^('self'|'unsafe-inline'|'none'|data:|blob:|https:\/\/(\*\.)?base44\.(app|com)|wss:\/\/(\*\.)?base44\.(app|com)|https:\/\/api\.aladhan\.com)$/, `${name}: ${source}`);
+    for (const source of CSP_DIRECTIVES[name]) assert.ok(["'self'", "'none'", "data:", "blob:", "https://api.aladhan.com", APPWRITE_ORIGIN].includes(source), `${name}: ${source}`);
   }
   assert.ok(CSP_DIRECTIVES["connect-src"].includes("https://api.aladhan.com"));
-  assert.doesNotMatch(CSP, /unsafe-eval|\*(?!\.)|https:(?!\/\/)/, "no eval, no wildcard host, no bare scheme");
+  const CSP = cspFor();
+  assert.doesNotMatch(CSP, /unsafe-eval|\*|https:(?!\/\/)/, "no eval, no wildcard host, no bare scheme");
   assert.equal(cspMeta(), `<meta http-equiv="Content-Security-Policy" content="${CSP}" />`);
   const config = read("vite.config.js");
   assert.match(config, /apply: 'build'/, "build only: the dev server's live reload is not blocked");
@@ -48,12 +49,9 @@ test("A-16: the CSP keeps scripts and connections to Bakoor, Base44 and the pray
   assert.ok(config.includes('html.replace(/<meta charset="UTF-8" \\/>/'), "placed right after <meta charset>");
 });
 
-test("A-29: the privacy page names Base44's referrer cookie, in both languages, dated", () => {
+test("A-29: the privacy page names no Base44 cookie now Base44 is gone, and is dated", () => {
   const page = read("public/privacy.html");
-  assert.match(page, /ملف تعريف \(cookie\) يذكر الموقع الذي جئت منه/);
-  assert.match(page, /لمدة 30 يوماً/);
-  assert.match(page, /keeps a cookie in your browser naming the site you came to Bakoor from/);
-  assert.equal((page.match(/Global Privacy Control/g) || []).length, 2);
+  assert.doesNotMatch(page, /Base44|يذكر الموقع الذي جئت منه|naming the site you came to Bakoor from/);
   // The page is dated; later batches move the date (launch batch 1 pins the current one).
   assert.match(page, /آخر تحديث: \d{1,2} \S+ 20\d\d/);
   assert.match(page, /Last updated: \d{1,2} [A-Z][a-z]+ 20\d\d/);

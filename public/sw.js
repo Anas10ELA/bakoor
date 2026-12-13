@@ -1,6 +1,6 @@
 // Bakoor service worker: lets the app open without a connection and shows
 // reminders the open app schedules. It only caches this site's own files;
-// account data (Base44) and prayer times (api.aladhan.com) are other origins
+// account data (Appwrite) and prayer times (api.aladhan.com) are other origins
 // and are never stored here (prayer times have their own cache in the app).
 const VERSION = "bakoor-shell-v6";
 // AUDIT.md A-09: the small images the screens show (the 512/192 PNGs stay for

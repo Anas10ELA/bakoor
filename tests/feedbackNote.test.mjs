@@ -27,7 +27,7 @@ test("a failed send says why", () => {
 });
 
 test("the Feedback entity: anyone signed in sends, only the admin reads all or changes", () => {
-  const entity = JSON.parse(readFileSync(new URL("../base44/entities/feedback.jsonc", import.meta.url), "utf8"));
+  const entity = JSON.parse(readFileSync(new URL("../schema/feedback.jsonc", import.meta.url), "utf8"));
   assert.equal(entity.name, "Feedback");
   assert.deepEqual(entity.required, ["message"]);
   assert.deepEqual(entity.properties.category.enum, ["bug", "idea", "other"]);

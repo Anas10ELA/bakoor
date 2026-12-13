@@ -8,7 +8,7 @@ import { buildDayPath, buildHabitTasks, buildProfileTimeBlocks, taskDuplicatesHa
 
 // The website: a shared link opens there for anyone, and in the app where it
 // is installed and allowed to open the site's links.
-export const SITE_ORIGIN = "https://bakoor-42e34f57.base44.app";
+export const SITE_ORIGIN = "https://6b16e555003b8d554288.appwrite.network";
 
 // The week from its first day (Saturday in Arabic, as on the website).
 export const weekOrder = (weekStartsOn = 6) => [...ALL_DAYS.slice(weekStartsOn), ...ALL_DAYS.slice(0, weekStartsOn)];

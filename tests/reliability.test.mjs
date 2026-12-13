@@ -104,7 +104,7 @@ test("device clock must match the city for the chosen date, including aliases an
 });
 
 test("task cumulative actual minutes are not capped below valid session totals", async () => {
-  const schema = JSON.parse(await readFile(new URL("../base44/entities/task.jsonc", import.meta.url), "utf8"));
+  const schema = JSON.parse(await readFile(new URL("../schema/task.jsonc", import.meta.url), "utf8"));
   assert.equal(schema.properties.actual_minutes.minimum, 0);
   assert.equal(schema.properties.actual_minutes.maximum, undefined);
   assert.deepEqual(schema.rls.read, { created_by: "{{user.email}}" });

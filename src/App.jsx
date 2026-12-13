@@ -1,8 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, LogOut, RotateCcw, WifiOff } from "lucide-react";
-// Base44 or Appwrite, chosen at build time (accountClient.js); the name
-// stays until the move ends (docs/website-move-plan.md, W5).
-import { client as base44, forgetSession, hasSavedSession } from "@/api/accountClient";
+// The account platform: Appwrite (accountClient.js).
+import { client as account, forgetSession, hasSavedSession } from "@/api/accountClient";
 import Dashboard from "@/components/Dashboard";
 import { BakoorMark } from "@/components/BakoorLogo";
 import { initialDemoState } from "@/data/demoData";
@@ -79,7 +78,7 @@ export default function App() {
   // closed, also across sign-in. The hash leaves the address bar at once.
   const [pendingBlueprint, setPendingBlueprint] = useState(() => {
     const store = (() => { try { return window.sessionStorage; } catch { return null; } })();
-    // index.html keeps the link's hash before the Base44 SDK removes it.
+    // index.html keeps the link's hash before anything tidies the address.
     const kept = (() => { try { const value = store?.getItem("bakoor-blueprint-link"); store?.removeItem("bakoor-blueprint-link"); return value; } catch { return null; } })();
     const fromLink = readBlueprintHash(window.location.hash) || readBlueprintHash(kept);
     if (fromLink) {
@@ -130,7 +129,7 @@ export default function App() {
     setBooting(true);
     setBootError("");
     try {
-      const restored = await base44.auth.me();
+      const restored = await account.auth.me();
       if (!restored?.id) throw new Error("INVALID_SESSION_RESPONSE");
       setUser(restored);
     } catch (error) {
@@ -177,7 +176,7 @@ export default function App() {
 
     restoreSession();
 
-    return () => base44.cleanup();
+    return () => account.cleanup();
   }, [restoreSession]);
 
   useEffect(() => {
@@ -210,13 +209,13 @@ export default function App() {
     setDataError("");
     try {
       const [tasks, blocks, habits, habitLogs, goals, reviews, preferences] = await Promise.all([
-        listAllRecords(base44.entities.Task),
-        listAllRecords(base44.entities.TimeBlock),
-        listAllRecords(base44.entities.Habit),
-        listAllRecords(base44.entities.HabitLog),
-        listAllRecords(base44.entities.Goal),
-        listAllRecords(base44.entities.DailyReview),
-        listAllRecords(base44.entities.UserPreference, { sort: "-created_date" }),
+        listAllRecords(account.entities.Task),
+        listAllRecords(account.entities.TimeBlock),
+        listAllRecords(account.entities.Habit),
+        listAllRecords(account.entities.HabitLog),
+        listAllRecords(account.entities.Goal),
+        listAllRecords(account.entities.DailyReview),
+        listAllRecords(account.entities.UserPreference, { sort: "-created_date" }),
       ]);
       if (version !== loadVersion.current) return;
       setDataState({ tasks, blocks, habits, habitLogs, goals, reviews, preferences });
@@ -248,7 +247,7 @@ export default function App() {
       if (bootError === "sessionNetworkError") restoreSession();
       else if (offlineSince) {
         // Quietly, so the open screen is not replaced by the loading screen.
-        base44.auth.me()
+        account.auth.me()
           .then((restored) => { if (restored?.id) setUser(restored); else throw new Error("INVALID_SESSION_RESPONSE"); })
           .catch((error) => {
             if (!isExpiredSession(error)) return;
@@ -307,7 +306,7 @@ export default function App() {
     if (offlineSince && !isDemo) throw new OfflineError(t(language, "offlineWriteBlocked"));
     const created = isDemo
       ? localRecord(payload)
-      : await base44.entities[config.entity].create(payload);
+      : await account.entities[config.entity].create(payload);
     setDataState((current) => ({ ...current, [config.key]: [...(current[config.key] || []), created] }));
     return created;
   };
@@ -318,7 +317,7 @@ export default function App() {
     if (offlineSince && !isDemo) throw new OfflineError(t(language, "offlineWriteBlocked"));
     const updated = isDemo
       ? { ...(dataState[config.key] || []).find((item) => item.id === id), ...changes }
-      : await base44.entities[config.entity].update(id, changes);
+      : await account.entities[config.entity].update(id, changes);
     setDataState((current) => ({
       ...current,
       [config.key]: (current[config.key] || []).map((item) => (item.id === id ? { ...item, ...updated } : item)),
@@ -331,18 +330,18 @@ export default function App() {
     const config = collectionConfig[type];
     if (!config) return;
     if (offlineSince && !isDemo) throw new OfflineError(t(language, "offlineWriteBlocked"));
-    if (!isDemo) await base44.entities[config.entity].delete(id);
+    if (!isDemo) await account.entities[config.entity].delete(id);
     setDataState((current) => ({ ...current, [config.key]: (current[config.key] || []).filter((item) => item.id !== id) }));
   };
 
-  // «زيد»: one answer from the AI through Base44 (no key in the app). The
+  // «زيد»: one answer from the AI (no key in the app; switched off: on Appwrite it needs a function of its own). The
   // prompt carries prayer windows and habit titles only, never the e-mail.
   const askZaid = async (prompt) => {
     const fail = (code) => Object.assign(new Error(code), { code });
     if (isDemo) throw fail("DEMO");
     if (offlineSince || (typeof navigator !== "undefined" && navigator.onLine === false)) throw fail("OFFLINE");
     try {
-      const result = await base44.integrations.Core.InvokeLLM({ prompt, model: "gemini_3_flash", response_json_schema: ZAID_SCHEMA });
+      const result = await account.integrations.Core.InvokeLLM({ prompt, model: "gemini_3_flash", response_json_schema: ZAID_SCHEMA });
       return result && typeof result === "object" && !("reply" in result) && (result.response || result.data) ? (result.response || result.data) : result;
     } catch (error) {
       console.warn("[bakoor] Zaid did not answer", error?.status || "", error?.message || error);
@@ -385,7 +384,7 @@ export default function App() {
         await updateRecord("task", update.id, update.changes);
       }
       for (const payload of Object.values(snapshot.habit_results || {})) {
-        const records = isDemo ? dataRef.current.habitLogs : await base44.entities.HabitLog.filter({ habit_id: payload.habit_id, log_date: payload.log_date });
+        const records = isDemo ? dataRef.current.habitLogs : await account.entities.HabitLog.filter({ habit_id: payload.habit_id, log_date: payload.log_date });
         const existing = records.find((item) => item.habit_id === payload.habit_id && item.log_date === payload.log_date);
         if (existing && Object.entries(payload).every(([key, value]) => existing[key] === value)) continue;
         if (existing) await updateRecord("habitLog", existing.id, payload);
@@ -410,7 +409,7 @@ export default function App() {
     } else {
       if (offlineSince || (typeof navigator !== "undefined" && navigator.onLine === false)) throw offline();
       try {
-        payload = await collectAccountExport({ entities: base44.entities, list: (entity) => listAllRecords(entity), user });
+        payload = await collectAccountExport({ entities: account.entities, list: (entity) => listAllRecords(entity), user });
       } catch (error) {
         throw looksOffline(error) ? offline() : error;
       }
@@ -426,7 +425,7 @@ export default function App() {
     if (isDemo) throw fail("DEMO");
     if (offlineSince || (typeof navigator !== "undefined" && navigator.onLine === false)) throw fail("OFFLINE");
     try {
-      return await base44.entities.Feedback.create({ ...record, app_version: typeof __BAKOOR_BUILD__ === "string" ? __BAKOOR_BUILD__ : "" });
+      return await account.entities.Feedback.create({ ...record, app_version: typeof __BAKOOR_BUILD__ === "string" ? __BAKOOR_BUILD__ : "" });
     } catch (error) {
       console.warn("[bakoor] feedback not sent", error?.status || "", error?.message || error);
       throw looksOffline(error) ? fail("OFFLINE") : error;
@@ -463,7 +462,7 @@ export default function App() {
     signingOut.current = true;
     clearOfflineSnapshot(store);
     clearAccountDevice(store, user?.id, (() => { try { return window.sessionStorage; } catch { return null; } })());
-    base44.auth.logout(window.location.origin);
+    account.auth.logout(window.location.origin);
   };
 
   if (booting) {
@@ -479,7 +478,7 @@ export default function App() {
     <BakoorMark className="boot-mark" /><WifiOff size={26} />
     <h1>{t(language, "sessionRecoveryTitle")}</h1><p role="alert">{t(language, bootError)}</p>
     <button type="button" className="primary-button" onClick={restoreSession}><RotateCcw size={18} />{t(language, "memoryRetry")}</button>
-    <button type="button" className="secondary-button" onClick={() => { clearOfflineSnapshot(deviceStorage()); base44.auth.logout(window.location.origin); }}><LogOut size={18} />{t(language, "logout")}</button>
+    <button type="button" className="secondary-button" onClick={() => { clearOfflineSnapshot(deviceStorage()); account.auth.logout(window.location.origin); }}><LogOut size={18} />{t(language, "logout")}</button>
   </main>;
 
   if (!user && !isDemo) {

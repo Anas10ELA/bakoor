@@ -16,9 +16,9 @@ test("the privacy page describes the Android app in both languages", () => {
   assert.match(read("mobile/src/backend.js"), /APPWRITE_ENDPOINT = "https:\/\/fra\.cloud\.appwrite\.io\/v1"/);
   assert.match(page, /Appwrite، على خوادمها في فرانكفورت/);
   assert.match(page, /Appwrite, on its servers in Frankfurt/);
-  // Google sign-in names both platforms.
-  assert.match(page, /لمنصة Base44 في الموقع، ولمنصة Appwrite في تطبيق أندرويد/);
-  assert.match(page, /to Base44 on the website, and to Appwrite in the Android app/);
+  // Google sign-in: one platform for the site and the app.
+  assert.match(page, /لتسجيل دخولك في Appwrite، في الموقع وفي تطبيق أندرويد/);
+  assert.match(page, /to sign you in to Appwrite, on the website and in the Android app/);
 });
 
 test("each claim about the app matches its code", () => {
@@ -117,14 +117,12 @@ test("the copy of the account on the phone (letter U) is described as the code k
   assert.match(page, /deletes the copy of your account from the phone/);
 });
 
-test("while the website is on Base44, the page never says its edits reach the app", () => {
-  // The website reads and writes Base44 (src/api/base44Client.js); the app,
-  // Appwrite. Until the website moves, the two accounts are separate.
-  const websiteOnBase44 = /createClient/.test(read("src/api/base44Client.js"));
-  if (!websiteOnBase44) return;
-  assert.doesNotMatch(page, /تعديلاتك من الموقع|edits made on the website/);
-  assert.match(page, /حساب الموقع ما زال في Base44، منفصلاً عن حساب التطبيق/);
-  assert.match(page, /The website's account is still in Base44, separate from the app's/);
+test("the website and the app share one Appwrite account, and the page says so (2026-12-13)", () => {
+  // The website's client is Appwrite's, on the phone app's project.
+  assert.match(read("src/api/accountClient.js"), /export const BACKEND = "appwrite";/);
+  assert.doesNotMatch(page, /Base44/);
+  assert.match(page, /بكور موقع وتطبيق أندرويد بحساب واحد، في Appwrite/);
+  assert.match(page, /The website uses the same account, so what you change there reaches the app too/);
 });
 
 test("the privacy page says where a delete reason goes (post-beta batch 1)", () => {
