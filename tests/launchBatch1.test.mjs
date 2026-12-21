@@ -94,6 +94,6 @@ test("«احذف حسابي»: an account only, behind «أفهم أن الحذ�
   const page = read("public/privacy.html");
   assert.match(page, /من «حسابي» ثم «احذف حسابي»/);
   assert.match(page, /Account → "Delete my account"/);
-  assert.match(page, /آخر تحديث: 13 ديسمبر 2026/);
-  assert.match(page, /Last updated: 13 December 2026/);
+  assert.match(page, /آخر تحديث: 21 ديسمبر 2026/);
+  assert.match(page, /Last updated: 21 December 2026/);
 });
