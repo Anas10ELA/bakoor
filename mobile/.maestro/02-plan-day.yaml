@@ -1,0 +1,47 @@
+# «يومي»: one line becomes a task (duration and prayer read from the text),
+# «ابنِ مسار اليوم» builds the path around the prayers, «اعتماد المسار»
+# approves it, and the task is on the timeline.
+appId: app.bakoor
+name: Plan the day
+tags:
+  - smoke
+---
+- runFlow: subflows/start-demo.yaml
+- tapOn:
+    id: "tab-day"
+- runFlow:
+    when:
+      notVisible:
+        id: "quick-task-input"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "quick-task-input"
+          direction: DOWN
+          timeout: 10000
+- tapOn:
+    id: "quick-task-input"
+- inputText: "مراجعة درس 30د بعد العصر"
+- pressKey: Enter
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "build-day-path"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "build-day-path"
+- scrollUntilVisible:
+    element:
+      id: "approve-path"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: plan-proposal
+- tapOn:
+    id: "approve-path"
+- scrollUntilVisible:
+    element:
+      text: "مراجعة درس.*"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: plan-approved

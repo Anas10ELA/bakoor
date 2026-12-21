@@ -454,7 +454,7 @@ function Signed({ user, insets, blueprint, incoming = null, onIncoming, onOpenBl
           const label = t(lang(), labelKey);
           const on = tab === key;
           return (
-            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={styles.tab}>
+            <Pressable key={key} testID={`tab-${key}`} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label} style={styles.tab}>
               <View style={[styles.capsule, on && styles.capsuleOn]}>
                 <Icon size={22} color={on ? colors.ink : colors.muted} />
               </View>

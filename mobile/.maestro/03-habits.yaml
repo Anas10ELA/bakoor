@@ -1,0 +1,32 @@
+# «العادات»: a new habit is added from the form and listed.
+appId: app.bakoor
+name: Habits
+tags:
+  - smoke
+---
+- runFlow: subflows/start-demo.yaml
+- tapOn:
+    id: "tab-habits"
+- scrollUntilVisible:
+    element:
+      id: "new-habit"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "new-habit"
+# The name field has the focus when the form opens.
+- inputText: "قراءة صفحتين"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "save-habit"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "save-habit"
+- scrollUntilVisible:
+    element:
+      text: "قراءة صفحتين.*"
+    direction: DOWN
+    timeout: 10000
+- takeScreenshot: habits

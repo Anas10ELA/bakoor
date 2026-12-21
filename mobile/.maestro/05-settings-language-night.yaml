@@ -1,0 +1,43 @@
+# «حسابي» › «المظهر واللغة»: night theme, then English (drawn from the
+# left), then back to Arabic. Both choices stay on this phone only.
+appId: app.bakoor
+name: Settings, night mode and language
+tags:
+  - smoke
+---
+- runFlow: subflows/start-demo.yaml
+- tapOn:
+    id: "tab-account"
+- scrollUntilVisible:
+    element:
+      text: "المظهر: .*"
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    text: "المظهر: .*"
+- tapOn: "ليلي"
+- assertVisible:
+    text: "المظهر: ليلي"
+- takeScreenshot: settings-night
+- scrollUntilVisible:
+    element:
+      text: "English"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "English"
+- extendedWaitUntil:
+    visible: "Account"
+    timeout: 10000
+- assertVisible: "Now"
+- takeScreenshot: settings-english
+- tapOn:
+    id: "tab-account"
+- scrollUntilVisible:
+    element:
+      text: "العربية"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "العربية"
+- extendedWaitUntil:
+    visible: "حسابي"
+    timeout: 10000

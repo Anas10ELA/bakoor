@@ -30,11 +30,12 @@ export function Field({ style, ...props }) {
 }
 
 // One primary (gold) action per screen; the rest are outline or text.
-export function Button({ label, onPress, disabled, busy, kind = "primary", icon = null, style }) {
+export function Button({ label, onPress, disabled, busy, kind = "primary", icon = null, style, testID }) {
   const primary = kind === "primary";
   const outline = kind === "secondary";
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
       onPress={onPress}

@@ -234,7 +234,7 @@ export default function HabitsScreen({ user, today, todayDay, bottomInset, autho
               <Share2 size={20} color={colors.indigo} />
             </Pressable>
           )}
-          <Button label={t(lang(), "newHabit")} onPress={() => { setNote(null); setComposer({ habit: null }); }} icon={<Plus size={18} color={colors.dawnInk} />} />
+          <Button testID="new-habit" label={t(lang(), "newHabit")} onPress={() => { setNote(null); setComposer({ habit: null }); }} icon={<Plus size={18} color={colors.dawnInk} />} />
         </Row>
         {habits.length > 0 && (
           <Row style={styles.views} accessibilityRole="tablist" accessibilityLabel={t(lang(), "habitsTitle")}>
@@ -540,7 +540,7 @@ function HabitComposer({ habit, presetDays = null, onSave, onClose }) {
       kicker={t(lang(), "measurableHabit")}
       title={t(lang(), editing ? "habitEditTitle" : "buildHabitTitle")}
       onClose={onClose}
-      footer={<Button label={t(lang(), editing ? "saveHabitChanges" : "addHabit")} onPress={submit} busy={saving} icon={editing ? <Check size={18} color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />} />}
+      footer={<Button testID="save-habit" label={t(lang(), editing ? "saveHabitChanges" : "addHabit")} onPress={submit} busy={saving} icon={editing ? <Check size={18} color={colors.dawnInk} /> : <Plus size={18} color={colors.dawnInk} />} />}
     >
       {kindSwitch}
       <View style={{ gap: 6 }}>

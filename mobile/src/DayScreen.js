@@ -296,7 +296,7 @@ export default function DayScreen({ day, focus = null, bottomInset, header = nul
         )
       ) : (
         <View style={[styles.approveBar, { paddingBottom: bottomInset + 12 }]}>
-          <Button label={t(lang(), "approvePath")} onPress={day.approve} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
+          <Button testID="approve-path" label={t(lang(), "approvePath")} onPress={day.approve} busy={day.saving} icon={<CheckCircle2 size={18} color={colors.dawnInk} />} />
           <Button kind="secondary" label={t(lang(), "editProposal")} onPress={() => setStep("setup")} />
         </View>
       )}

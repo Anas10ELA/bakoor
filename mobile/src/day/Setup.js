@@ -54,6 +54,7 @@ export default function Setup({ day, onBuild, onSleep = null, incoming = null, o
         <Pressable
           onPress={onBuild}
           disabled={!count || !boundsValid || !day.timings}
+          testID="build-day-path"
           accessibilityRole="button"
           accessibilityState={{ disabled: !count || !boundsValid || !day.timings }}
           style={({ pressed }) => [styles.primary, (!count || !boundsValid || !day.timings) && styles.disabled, pressed && styles.pressed]}
@@ -191,6 +192,7 @@ function Composer({ day, tasks, incoming = null, onIncomingUsed = null }) {
           <Icon size={20} color={color} />
           <TextInput
             ref={input}
+            testID="quick-task-input"
             value={title}
             onChangeText={(value) => { setTitle(value); setError(""); }}
             placeholder={t(lang(), type === "task" ? "quickTaskPlaceholder" : "blockPlaceholder")}

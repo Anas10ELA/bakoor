@@ -33,4 +33,5 @@ Notes:
 - Packages in `mobile/` use **npm** and `npx expo install <pkg>` (its own `package-lock.json`); the website's root stays pnpm. Add a package only if the plan's size list (§3.2) allows it.
 - Shared logic is `../src/lib`, imported as `@/lib/...` (`mobile/jsconfig.json`, `mobile/metro.config.js`); keep it free of browser APIs and covered by `tests/*.test.mjs`.
 - Checks: `npx expo-doctor`, and `npx expo export --platform android` (bundles without a device). No Java/Android SDK on this machine: builds go through EAS (the owner's Expo account).
+- Screen tests: Maestro flows in `mobile/.maestro` (demo only; how to run in its README). They find controls by `testID`; keep those ids when editing a screen (`tests/maestroFlows.test.mjs` checks them).
 - Backend for the app: Appwrite (decided 2026-12-04). Prayer times: a month at a time in MMKV (`src/lib/prayerMonth.js`, `mobile/src/prayerTimes.js`).
