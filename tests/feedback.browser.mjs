@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // «أرسل ملاحظة» and the privacy page: a signed-in person sends a note (one
 // Feedback record, nothing about them but what the account already is), a
@@ -29,20 +30,15 @@ try {
     const context = await browser.newContext({ viewport: { width: 375, height: 812 }, timezoneId: "Africa/Cairo" });
     const notes = [];
     let noteStatus = 200;
-    await context.route("https://base44.app/**", async (route) => {
-      const request = route.request();
-      if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-      const url = new URL(request.url());
-      if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "note-user", email: "note-test@example.invalid", full_name: "Note Tester", created_date: "2026-10-01T08:00:00Z" } });
-      const entity = url.pathname.split("/").filter(Boolean).find((part, index, parts) => parts[index - 1] === "entities");
-      if (entity === "Feedback" && request.method() === "POST") {
-        if (noteStatus !== 200) return route.fulfill({ status: noteStatus, json: { message: "test outage" } });
-        const body = request.postDataJSON();
-        notes.push(body);
-        return route.fulfill({ json: { id: `note-${notes.length}`, ...body } });
-      }
-      if (request.method() !== "GET") return route.fulfill({ json: {} });
-      return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+    await mockAppwrite(context, {
+      user: { id: "note-user", email: "note-test@example.invalid", full_name: "Note Tester", created_date: "2026-10-01T08:00:00Z" },
+      records: { UserPreference: [preference] },
+      intercept: ({ method, entity, record }) => {
+        if (entity !== "Feedback" || method !== "POST") return undefined;
+        if (noteStatus !== 200) return { status: noteStatus, message: "test outage" };
+        notes.push(record);
+        return undefined;
+      },
     });
     await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
     await context.addInitScript((language) => {
@@ -50,7 +46,6 @@ try {
       localStorage.setItem("note-seed", "1");
       localStorage.setItem("bakoor-language", language);
       localStorage.setItem("bakoor-theme", "day");
-      localStorage.setItem("base44_access_token", "fake-local-test-token");
     }, language);
     const page = await newPage(context);
     const errors = [];

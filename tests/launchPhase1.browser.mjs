@@ -1,7 +1,7 @@
 // Launch readiness, phase 1 (2026-11-19): Asr school choice, "Download my
 // data", and the resend-code / unverified-login path on the sign-in screen.
-// Prayer data and Base44 auth are mocked; demo mode keeps everything in local
-// storage (nothing reaches Base44).
+// Prayer data and Appwrite sign-in are mocked; demo mode keeps everything in
+// local storage (nothing reaches Appwrite).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir, readFile } from "node:fs/promises";
@@ -98,12 +98,18 @@ try {
     // and then waits 60 seconds.
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: language });
     const calls = [];
-    await context.route(/\/auth\/(login|resend-otp)/, (route) => {
+    // Appwrite (appwriteAuth.js): the password sign-in is POST
+    // /account/sessions/email, a new code is POST /account/tokens/email. A
+    // 403 on sign-in is what AuthScreen reads as "email not confirmed yet".
+    const cors = (route) => ({ "access-control-allow-origin": route.request().headers().origin || "*", "access-control-allow-credentials": "true", "access-control-allow-headers": "*" });
+    await context.route(/fra\.cloud\.appwrite\.io\/v1\/account(\/sessions\/email|\/tokens\/email)?(\?|$)/, (route) => {
       const url = route.request().url();
-      calls.push(url.includes("resend-otp") ? "resend" : "login");
-      return url.includes("resend-otp")
-        ? route.fulfill({ json: { ok: true } })
-        : route.fulfill({ status: 403, json: { message: "not verified" } });
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(route) });
+      if (!/\/(sessions|tokens)\/email/.test(url)) return route.fulfill({ status: 401, headers: cors(route), json: { message: "guest", code: 401, type: "general_unauthorized_scope" } });
+      calls.push(url.includes("/tokens/email") ? "resend" : "login");
+      return url.includes("/tokens/email")
+        ? route.fulfill({ status: 201, headers: cors(route), json: { $id: "token-1", userId: "u-unverified", secret: "", expire: "2030-01-01T00:00:00.000+00:00" } })
+        : route.fulfill({ status: 403, headers: cors(route), json: { message: "not verified", code: 403, type: "user_email_not_verified" } });
     });
     await context.addInitScript((language) => { localStorage.setItem("bakoor-language", language); localStorage.setItem("bakoor-theme", "day"); }, language);
     const page = await context.newPage();

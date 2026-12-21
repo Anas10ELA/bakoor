@@ -3,14 +3,16 @@ import { createRequire } from "node:module";
 
 // «المتابعة عبر Google» (2026-11-30): the button is on sign-in and sign-up
 // only, below the submit button after «أو»; a tap (or Enter from the keyboard)
-// sends the page once to Base44's Google sign-in with this page as the way
-// back; offline and an app's own browser get their own message instead; a
-// cancelled sign-in comes back with its own message and a clean address. The
-// trip itself is stopped at /api/apps/auth/login: nothing reaches Google.
+// sends the page once to Appwrite's Google sign-in (OAuth2 token flow,
+// appwriteAuth.js) with this page as the way back; offline and an app's own
+// browser get their own message instead; a cancelled sign-in comes back with
+// its own message and a clean address. The trip itself is stopped at
+// /v1/account/tokens/oauth2/google: nothing reaches Appwrite or Google.
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
 const baseUrl = process.env.TEST_URL || "http://127.0.0.1:5173";
+const GOOGLE_TRIP = /fra\.cloud\.appwrite\.io\/v1\/account\/tokens\/oauth2\/google/;
 const INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 357.0.0.25.101";
 
 async function open({ userAgent, path = "/" } = {}) {
@@ -19,7 +21,7 @@ async function open({ userAgent, path = "/" } = {}) {
   await context.route("https://api.aladhan.com/**", (route) => route.abort());
   await context.addInitScript(() => { localStorage.setItem("bakoor-language", "ar"); });
   const trips = [];
-  await context.route(/\/api\/apps\/auth\/login/, (route) => { trips.push(route.request().url()); return route.fulfill({ contentType: "text/html", body: "<p id=google-door>Google</p>" }); });
+  await context.route(GOOGLE_TRIP, (route) => { trips.push(route.request().url()); return route.fulfill({ contentType: "text/html", body: "<p id=google-door>Google</p>" }); });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
@@ -55,13 +57,17 @@ try {
     const here = page.url();
     await page.locator(".google-button").focus();
     assert.equal(await page.evaluate(() => document.activeElement?.className), "google-button");
-    await Promise.all([page.waitForURL(/\/api\/apps\/auth\/login/), page.keyboard.press("Enter")]);
+    await Promise.all([page.waitForURL(GOOGLE_TRIP), page.keyboard.press("Enter")]);
     await page.locator("#google-door").waitFor();
     assert.equal(trips.length, 1, "one trip");
     const trip = new URL(trips[0]);
-    assert.equal(trip.searchParams.get("app_id"), "6a578ee7ef5ff0c842e34f57");
-    assert.equal(new URL(trip.searchParams.get("from_url")).pathname, "/", "back to this page");
-    assert.equal(trip.searchParams.get("from_url"), here, "the page's own address, as it was");
+    assert.equal(trip.searchParams.get("project"), "bakoor");
+    const back = new URL(trip.searchParams.get("success"));
+    assert.equal(trip.searchParams.get("failure"), back.href, "a cancel comes back to the same page");
+    assert.equal(back.pathname, "/", "back to this page");
+    assert.ok(back.searchParams.get("bakoor_oauth"), "with this tab's state, so no one else's link signs it in");
+    back.searchParams.delete("bakoor_oauth");
+    assert.equal(back.href, here, "the page's own address, as it was");
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -69,7 +75,7 @@ try {
   // A double tap leaves once and the button says it is leaving.
   {
     const { context, page, trips } = await open();
-    await context.route(/\/api\/apps\/auth\/login/, async (route) => { trips.push(route.request().url()); await new Promise((resolve) => setTimeout(resolve, 800)); return route.fulfill({ contentType: "text/html", body: "<p id=google-door>Google</p>" }); });
+    await context.route(GOOGLE_TRIP, async (route) => { trips.push(route.request().url()); await new Promise((resolve) => setTimeout(resolve, 800)); return route.fulfill({ contentType: "text/html", body: "<p id=google-door>Google</p>" }); });
     await page.locator(".google-button").dblclick();
     await page.waitForTimeout(150);
     if (await page.locator(".google-button").count()) assert.match(await page.locator(".google-button").innerText(), /ننقلك إلى Google/);
@@ -107,7 +113,7 @@ try {
     assert.doesNotMatch(page.url(), /error=/);
     await context.close();
   }
-  console.log("PASS googleSignIn: white button with Google's G under «دخول» after «أو» (sign-in and sign-up, not reset); Enter leaves once to /api/apps/auth/login with this page as the way back; offline and Instagram's browser get their own message; a cancel comes back with its own message and a clean address");
+  console.log("PASS googleSignIn: white button with Google's G under «دخول» after «أو» (sign-in and sign-up, not reset); Enter leaves once to Appwrite's Google sign-in with this page (and this tab's state) as the way back; offline and Instagram's browser get their own message; a cancel comes back with its own message and a clean address");
 } finally {
   await browser.close();
 }

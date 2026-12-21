@@ -1,7 +1,7 @@
 // Launch readiness, phase 2 (2026-11-19, first run updated 2026-11-23 for the
 // three-screen quick start): the first day built with taps only, one-tap awrad/habits, the completion
 // celebration, and the Settings screen. Prayer data is mocked; demo mode
-// keeps everything in local storage (nothing reaches Base44).
+// keeps everything in local storage (nothing reaches Appwrite).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";

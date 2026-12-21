@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // «قوالب» (Hevy-style shared routines, 2026-11-28): share habits as a link
 // with a picture; a friend opens the link — before sign-in it waits and can
@@ -155,25 +156,14 @@ try {
   const created = [];
   const createdTasks = [];
   const accountCtx = await context(null);
-  await accountCtx.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "bp-user", email: "bp-test@example.invalid", full_name: "Blueprint Tester", created_date: "2026-10-01T08:00:00Z" } });
-    if (url.pathname.endsWith("/entities/Task") && request.method() === "POST") {
-      const body = request.postDataJSON();
-      createdTasks.push(body);
-      return route.fulfill({ json: { id: `task-${createdTasks.length}`, ...body } });
-    }
-    if (url.pathname.endsWith("/entities/Habit") && request.method() === "POST") {
-      const body = request.postDataJSON();
-      created.push(body);
-      return route.fulfill({ json: { id: `acc-${created.length}`, ...body } });
-    }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+  await mockAppwrite(accountCtx, {
+    user: { id: "bp-user", email: "bp-test@example.invalid", full_name: "Blueprint Tester", created_date: "2026-10-01T08:00:00Z" },
+    records: { UserPreference: [preference] },
+    intercept: ({ method, entity, record }) => {
+      if (method === "POST" && entity === "Task") createdTasks.push(record);
+      if (method === "POST" && entity === "Habit") created.push(record);
+    },
   });
-  await accountCtx.addInitScript(() => localStorage.setItem("base44_access_token", "fake-local-test-token"));
   const account = await accountCtx.newPage();
   account.setDefaultTimeout(15000);
   account.on("pageerror", (error) => errors.push(error.message));

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // AUDIT.md batch 4 (2026-11-29), A-07: an error the app hits is kept on the
 // device, scrubbed; «أرسل ملاحظة» offers to attach it (unticked), shows what
@@ -15,15 +16,10 @@ await mkdir("test-results", { recursive: true });
 
 async function open(notes) {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, timezoneId: "Africa/Cairo" });
-  await context.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "b4-user", email: "b4-test@example.invalid", full_name: "B4 Tester", created_date: "2026-10-01T08:00:00Z" } });
-    const entity = url.pathname.split("/").filter(Boolean).find((part, index, parts) => parts[index - 1] === "entities");
-    if (entity === "Feedback" && request.method() === "POST") { const body = request.postDataJSON(); notes.push(body); return route.fulfill({ json: { id: `note-${notes.length}`, ...body } }); }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+  await mockAppwrite(context, {
+    user: { id: "b4-user", email: "b4-test@example.invalid", full_name: "B4 Tester", created_date: "2026-10-01T08:00:00Z" },
+    records: { UserPreference: [preference] },
+    intercept: ({ method, entity, record }) => { if (entity === "Feedback" && method === "POST") notes.push(record); },
   });
   await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
   await context.addInitScript(() => {
@@ -31,7 +27,6 @@ async function open(notes) {
     localStorage.setItem("b4-seed", "1");
     localStorage.setItem("bakoor-language", "ar");
     localStorage.setItem("bakoor-theme", "day");
-    localStorage.setItem("base44_access_token", "fake-local-test-token");
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -60,7 +55,10 @@ try {
   page.on("pageerror", (error) => pageErrors.push(error.message));
   const before = await page.evaluate(() => sessionStorage.getItem("bakoor-error-log-v1"));
   assert.equal(before, null, `no error before the test raises one: ${before}`);
-  await page.addScriptTag({ content: 'Promise.reject(new Error("save failed token=abc123secret")); throw new TypeError("timeline failed for someone@example.com");' });
+  // Raised by a same-origin script (served by the test): the built site's CSP
+  // refuses inline scripts, so the errors come the way real ones do.
+  await page.route("**/__test-raise-errors.js", (route) => route.fulfill({ contentType: "text/javascript", body: 'Promise.reject(new Error("save failed token=abc123secret")); throw new TypeError("timeline failed for someone@example.com");' }));
+  await page.addScriptTag({ url: `${baseUrl}/__test-raise-errors.js` });
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem("bakoor-error-log-v1") || "[]").length === 2);
   const kept = await page.evaluate(() => sessionStorage.getItem("bakoor-error-log-v1"));
   assert.ok(!kept.includes("someone@example.com") && !kept.includes("abc123secret"), `scrubbed: ${kept}`);

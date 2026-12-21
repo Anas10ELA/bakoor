@@ -1,7 +1,10 @@
 // `pnpm test:browser` (AUDIT.md A-12): runs every tests/*.browser.mjs one
-// after another against TEST_URL (default http://127.0.0.1:5173 — start the
-// dev or preview server first) and fails if any fails. PLAYWRIGHT_MODULE and
-// BROWSER_CHANNEL are passed through to each suite.
+// after another against TEST_URL (default http://127.0.0.1:5173) and fails if
+// any fails. PLAYWRIGHT_MODULE and BROWSER_CHANNEL are passed through to each
+// suite. Run it against a production build (`vite build --outDir <dir>`, then
+// `vite preview --outDir <dir>`): batch5–7 check what only the build has (the
+// CSP, lazy chunks, the service worker) and fail on the dev server. Signed-in
+// suites fake Appwrite in the test browser (tests/appwriteMock.mjs).
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";

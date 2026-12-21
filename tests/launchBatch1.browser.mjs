@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // Launch batch 1 (2026-12-02), with a mocked account (no real sign-in):
 // 1. what a visitor built in the demo on this device is offered once after
@@ -34,22 +35,15 @@ async function open({ failFirstTask = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Africa/Cairo", locale: "ar" });
   const posts = [];
   let taskFailures = failFirstTask ? 1 : 0;
-  let next = 0;
-  await context.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "b1-user", email: "b1@example.invalid", full_name: "B1 Tester", created_date: "2026-10-01T08:00:00Z" } });
-    const entity = url.pathname.split("/").filter(Boolean).find((part, index, parts) => parts[index - 1] === "entities");
-    if (request.method() === "POST" && entity && entity !== "DayPlan") {
-      if (entity === "Task" && taskFailures > 0) { taskFailures -= 1; return route.fulfill({ status: 500, json: { message: "test outage" } }); }
-      const body = request.postDataJSON();
-      const record = { id: `acc-${++next}`, ...body, created_date: new Date().toISOString() };
-      posts.push({ entity, body, id: record.id });
-      return route.fulfill({ json: record });
-    }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+  await mockAppwrite(context, {
+    user: { id: "b1-user", email: "b1@example.invalid", full_name: "B1 Tester", created_date: "2026-10-01T08:00:00Z" },
+    records: { UserPreference: [preference] },
+    intercept: ({ method, entity, id, record }) => {
+      if (method !== "POST" || !entity || entity === "DayPlan") return undefined;
+      if (entity === "Task" && taskFailures > 0) { taskFailures -= 1; return { status: 500, message: "test outage" }; }
+      posts.push({ entity, body: record, id });
+      return undefined;
+    },
   });
   await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
   await context.addInitScript((state) => {
@@ -57,7 +51,6 @@ async function open({ failFirstTask = false } = {}) {
     localStorage.setItem("b1-seed", "1");
     localStorage.setItem("bakoor-language", "ar");
     localStorage.setItem("bakoor-theme", "day");
-    localStorage.setItem("base44_access_token", "fake-local-test-token");
     localStorage.setItem("bakoor-demo-state-v5", JSON.stringify(state));
   }, demoState);
   const page = await context.newPage();

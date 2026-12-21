@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite, SESSION_KEY } from "./appwriteMock.mjs";
 
 // AUDIT.md batch 1 (2026-11-29):
 // A-18 — a typed city is never lost: «احفظ الموقع» saves it at once, and
@@ -19,24 +20,13 @@ await mkdir("test-results", { recursive: true });
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, timezoneId: "Africa/Cairo", locale: "ar" });
-  let preference = { id: "b1-pref", onboarding_complete: true, display_name: "أنس", day_start_time: "04:00", day_end_time: "23:00", city: "Cairo", country: "Egypt", location_source: "manual", calculation_method: 5, timezone: "Africa/Cairo" };
-  const writes = [];
+  const preference = { id: "b1-pref", onboarding_complete: true, display_name: "أنس", day_start_time: "04:00", day_end_time: "23:00", city: "Cairo", country: "Egypt", location_source: "manual", calculation_method: 5, timezone: "Africa/Cairo" };
   const prayerCities = [];
-  await ctx.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-    const url = new URL(request.url());
-    if (url.pathname.includes("/auth/logout")) return route.abort();
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: USER, email: "b1@example.invalid", full_name: "B1", created_date: "2026-10-01T08:00:00Z" } });
-    if (url.pathname.includes("/entities/UserPreference/") && request.method() !== "GET") {
-      const body = request.postDataJSON();
-      writes.push(body);
-      preference = { ...preference, ...body };
-      return route.fulfill({ json: preference });
-    }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+  const cloud = await mockAppwrite(ctx, {
+    user: { id: USER, email: "b1@example.invalid", full_name: "B1", created_date: "2026-10-01T08:00:00Z" },
+    records: { UserPreference: [preference] },
   });
+  const preferenceWrites = () => cloud.writes.filter((write) => write.entity === "UserPreference" && write.method === "update").map((write) => write.record);
   await ctx.route("https://api.aladhan.com/**", (route) => {
     const city = new URL(route.request().url()).searchParams.get("city");
     if (city) prayerCities.push(city);
@@ -47,7 +37,6 @@ try {
     localStorage.setItem("b1-seed", "1");
     localStorage.setItem("bakoor-language", "ar");
     localStorage.setItem("bakoor-theme", "day");
-    localStorage.setItem("base44_access_token", "fake-local-test-token");
   });
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
@@ -81,15 +70,15 @@ try {
   await page.waitForTimeout(300);
   assert.equal(dialogs.length, 2, "a bottom tab asks too");
   assert.equal(await page.locator(".fingerprint-main").count(), 1);
-  assert.equal(writes.length, 0, "nothing saved while staying");
+  assert.equal(preferenceWrites().length, 0, "nothing saved while staying");
   assert.equal(await page.getByLabel("المدينة").inputValue(), "الرياض", "the typed city is still there");
 
   // «احفظ الموقع» saves only the location, at once.
   await page.locator(".fingerprint-save-location button").click();
   await page.waitForFunction(() => !document.querySelector(".fingerprint-save-location"));
-  assert.equal(writes.length, 1);
-  assert.deepEqual(Object.keys(writes[0]).sort(), ["calculation_method", "city", "country", "location_source"]);
-  assert.equal(writes[0].city, "الرياض");
+  assert.equal(preferenceWrites().length, 1);
+  assert.deepEqual(Object.keys(preferenceWrites()[0]).sort(), ["calculation_method", "city", "country", "location_source"]);
+  assert.equal(preferenceWrites()[0].city, "الرياض");
   await page.waitForFunction(() => document.body.innerText.includes("حُفظ الموقع"));
   // Leaving now asks nothing.
   const unexpected = (dialog) => { dialogs.push("unexpected"); dialog.dismiss(); };
@@ -107,7 +96,7 @@ try {
   page.once("dialog", (dialog) => { dialogs.push(dialog.message()); dialog.accept(); });
   await page.locator(".fingerprint-intro button").click();
   await page.waitForFunction(() => !document.querySelector(".fingerprint-main"));
-  assert.equal(writes.at(-1).city, "جدة", "«موافق» saved before leaving");
+  assert.equal(preferenceWrites().at(-1).city, "جدة", "«موافق» saved before leaving");
   await page.screenshot({ path: "test-results/batch1-after-city.png" });
 
   // A-02: sign-out with unsent changes asks; «إلغاء» keeps everything.
@@ -121,16 +110,17 @@ try {
   await page.locator(".settings-exit").click();
   await page.waitForTimeout(300);
   assert.match(dialogs.at(-1), /لم تُرسل/);
-  assert.equal(await page.evaluate(() => localStorage.getItem("base44_access_token")), "fake-local-test-token", "still signed in");
+  assert.ok(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY), "still signed in");
   const before = await page.evaluate(() => Object.keys(localStorage).sort());
   assert.ok(before.some((key) => key.startsWith("bakoor-plan-outbox-v1:")));
   // «موافق»: signed out, the account's data gone, display choices kept.
   page.once("dialog", (dialog) => dialog.accept());
-  const logout = page.waitForRequest(/\/auth\/logout/);
+  const logout = page.waitForRequest((request) => request.method() === "DELETE" && request.url().includes("/account/sessions/"));
   await page.locator(".settings-exit").click();
   await logout;
+  await page.locator("main.auth-page").waitFor();
   const after = await page.evaluate(() => Object.keys(localStorage).sort());
-  for (const prefix of ["bakoor-plan-outbox-v1:", "bakoor-focus-v1:", "bakoor-prayer-cache-v1", "bakoor-city-zone-v1", "bakoor-offline-snapshot-v1", "base44_access_token"]) {
+  for (const prefix of ["bakoor-plan-outbox-v1:", "bakoor-focus-v1:", "bakoor-prayer-cache-v1", "bakoor-city-zone-v1", "bakoor-offline-snapshot-v1", SESSION_KEY]) {
     assert.equal(after.some((key) => key.startsWith(prefix)), false, `${prefix} removed on sign-out`);
   }
   assert.equal(await page.evaluate(() => localStorage.getItem("bakoor-language")), "ar", "display choices stay");

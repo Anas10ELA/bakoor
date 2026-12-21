@@ -1,6 +1,6 @@
 // Device location for prayer times (2026-11-18): the person allows location,
 // refuses it, or travels with it allowed. Prayer data is mocked; demo mode
-// keeps everything in local storage (nothing reaches Base44).
+// keeps everything in local storage (nothing reaches Appwrite).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
