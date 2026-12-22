@@ -6,7 +6,7 @@ Five flows drive the Android app on an emulator or a phone, in the demo
 | Flow | What it checks |
 |---|---|
 | `01-now.yaml` | «الآن»: the four tabs, «هذه اللحظة», «إعداد يومي» opens the day's setup |
-| `02-plan-day.yaml` | «يومي»: one line becomes a task, «ابنِ مسار اليوم», «اعتماد المسار», the task on the timeline |
+| `02-plan-day.yaml` | «يومي»: one line becomes a task in «ما أدخلته», «ابنِ مسار اليوم», «اعتماد المسار», the approved day from Fajr |
 | `03-habits.yaml` | «العادات»: a new habit from the form, then listed |
 | `04-sleep.yaml` | «حسابي» › «مواعيد نومي»: the calculator opens and its duration changes |
 | `05-settings-language-night.yaml` | «حسابي» › «المظهر واللغة»: night theme, English, back to Arabic |
@@ -21,15 +21,19 @@ still the app's text, so a renamed button fails there first.
 
 ## Running them
 
-Needs, on the computer that runs them (none of this is on the development
-machine as of 2026-12-21, so the flows have not been run yet):
+First run: 2026-12-22, all five passing on an API 35 emulator (Pixel 6,
+x86_64) with a local release build (signed with the debug key).
 
-1. Java 17+ and the Android SDK (an emulator, or a phone with USB debugging
-   and `adb devices` listing it).
+Needs, on the computer that runs them:
+
+1. Java 17 and the Android SDK (platform-tools, emulator, a system image),
+   or a phone with USB debugging that `adb devices` lists.
 2. Maestro: https://docs.maestro.dev/getting-started/installing-maestro
-   (on Windows: through WSL, or the Windows install in its docs).
-3. The app installed: the latest EAS `preview` APK (`eas build --profile
-   preview`), or a development build (`npx expo run:android`).
+   (on Windows its zip from GitHub, with `maestro.bat`).
+3. The app installed: the latest EAS `preview` APK, or a local build:
+   `npx expo prebuild --platform android --clean`, then in `android/`
+   `gradlew assembleRelease -PreactNativeArchitectures=x86_64` and
+   `adb install app/build/outputs/apk/release/app-release.apk`.
 
 Then, from `mobile/`:
 
@@ -40,3 +44,26 @@ maestro test .maestro/02-plan-day.yaml   # one flow
 
 Screenshots (`takeScreenshot`) land in the folder Maestro runs from. The
 flows tap the demo only, so they never need a password.
+
+## Windows notes (from the first run)
+
+- Build and run from a short path with no Arabic letters (for example a
+  `git worktree` at `C:\b`, with `mobile` renamed `m` there). Gradle's C++
+  step fails on Windows' 260-character path limit from deeper folders, and
+  Maestro cannot open its output folder under `بكور`. Even at `C:\b\m` the
+  C++ step needs its folder moved: after prebuild, add
+  `android { externalNativeBuild { cmake { buildStagingDirectory = file("C:/x") } } }`
+  to that copy's `android/app/build.gradle` (generated, never committed).
+- A shell with `NoDefaultCurrentDirectoryInExePath` set needs
+  `.\gradlew.bat`, not `gradlew.bat`.
+
+## Writing flows
+
+- Do not use `hideKeyboard`: on Android it presses Back, which closes a
+  form or leaves the app when the keyboard is already gone.
+- A scroll that starts on a focused text field moves the text, not the
+  page; swipe once from lower on the screen first (see `02-plan-day.yaml`).
+- Give long screens 30 s to scroll (the English settings page is longer
+  than the Arabic one, and an emulator is slower than a phone).
+- What lands on today's path depends on the clock, so check what the user
+  entered and that the path was approved, not a task's slot.

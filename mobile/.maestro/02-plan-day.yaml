@@ -1,6 +1,9 @@
-# «يومي»: one line becomes a task (duration and prayer read from the text),
+# «يومي»: one line becomes a task (its duration read from the text),
 # «ابنِ مسار اليوم» builds the path around the prayers, «اعتماد المسار»
-# approves it, and the task is on the timeline.
+# approves it, and the approved day is shown from Fajr.
+# Whether the new task makes today's path depends on the clock and on the
+# chosen level (the balanced path takes only some of the demo's tasks), so
+# the flow checks the task in «ما أدخلته» and the approval, not its slot.
 appId: app.bakoor
 name: Plan the day
 tags:
@@ -21,27 +24,45 @@ tags:
           timeout: 10000
 - tapOn:
     id: "quick-task-input"
-- inputText: "مراجعة درس 30د بعد العصر"
+- inputText: "مراجعة درس 10د"
 - pressKey: Enter
-- hideKeyboard
+# No hideKeyboard: on Android it presses Back, which leaves the app once
+# Enter has already closed the keyboard.
+# The button sits under the entered tasks, day bounds and suggestions.
+# The first swipe starts below the focused task field: a drag that starts
+# on the field moves its text, not the page.
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 30%"
+# The line became a task of its own in the entered list.
+- scrollUntilVisible:
+    element:
+      text: "مراجعة درس.*"
+    direction: DOWN
+    timeout: 30000
 - scrollUntilVisible:
     element:
       id: "build-day-path"
     direction: DOWN
-    timeout: 10000
+    timeout: 30000
 - tapOn:
     id: "build-day-path"
 - scrollUntilVisible:
     element:
       id: "approve-path"
     direction: DOWN
-    timeout: 15000
+    timeout: 30000
 - takeScreenshot: plan-proposal
 - tapOn:
     id: "approve-path"
+- extendedWaitUntil:
+    notVisible:
+      id: "approve-path"
+    timeout: 15000
+# The approved day opens at the current time; its top is Fajr.
 - scrollUntilVisible:
     element:
-      text: "مراجعة درس.*"
-    direction: DOWN
-    timeout: 15000
+      text: "صلاة الفجر.*"
+    direction: UP
+    timeout: 30000
 - takeScreenshot: plan-approved

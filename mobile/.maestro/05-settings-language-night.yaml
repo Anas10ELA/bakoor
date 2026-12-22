@@ -12,7 +12,7 @@ tags:
     element:
       text: "المظهر: .*"
     direction: DOWN
-    timeout: 15000
+    timeout: 30000
 - tapOn:
     text: "المظهر: .*"
 - tapOn: "ليلي"
@@ -23,20 +23,20 @@ tags:
     element:
       text: "English"
     direction: DOWN
-    timeout: 10000
+    timeout: 30000
 - tapOn: "English"
 - extendedWaitUntil:
     visible: "Account"
     timeout: 10000
 - assertVisible: "Now"
 - takeScreenshot: settings-english
-- tapOn:
-    id: "tab-account"
+# The English page opens at the top again and is longer (lines wrap more),
+# so the way down to the language switch takes longer.
 - scrollUntilVisible:
     element:
       text: "العربية"
     direction: DOWN
-    timeout: 10000
+    timeout: 30000
 - tapOn: "العربية"
 - extendedWaitUntil:
     visible: "حسابي"

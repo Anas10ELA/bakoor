@@ -16,7 +16,7 @@ tags:
     id: "new-habit"
 # The name field has the focus when the form opens.
 - inputText: "قراءة صفحتين"
-- hideKeyboard
+# No hideKeyboard: on Android it presses Back, which closes the form.
 - scrollUntilVisible:
     element:
       id: "save-habit"
