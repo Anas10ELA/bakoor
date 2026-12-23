@@ -1,0 +1,10 @@
+{
+  "name": "bakoor-delete-account",
+  "private": true,
+  "description": "Appwrite Function: deletes the calling person's rows and account (docs/play-store.md §5)",
+  "type": "module",
+  "main": "src/main.js",
+  "dependencies": {
+    "node-appwrite": "^33.1.0"
+  }
+}

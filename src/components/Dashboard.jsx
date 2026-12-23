@@ -1972,6 +1972,8 @@ export default function Dashboard({
   onSyncDayPlan,
   onExportData,
   onSendFeedback = null,
+  onDeleteAccount = null,
+  onAccountDeleted = null,
   onCreateAccount = null,
   // Launch batch 1: the demo's own work, offered once after sign-in (App.jsx).
   carryOffer = null,
@@ -3375,6 +3377,8 @@ export default function Dashboard({
           onCalendarChange={changeCalendar}
           onSaveProfile={(changes) => savePreference(changes)}
           onSendFeedback={onSendFeedback}
+          onDeleteAccount={onDeleteAccount}
+          onAccountDeleted={onAccountDeleted}
           onCreateAccount={onCreateAccount}
           stats={profileStats}
           onExit={onExit}

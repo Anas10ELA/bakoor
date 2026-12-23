@@ -1,6 +1,7 @@
-import { Account, Client, ID, Query, TablesDB } from "appwrite";
+import { Account, Client, Functions, ID, Query, TablesDB } from "appwrite";
 import { createAppwriteEntities } from "@/lib/appwriteEntities";
 import { OAUTH_STATE_KEY, createAppwriteAuth } from "@/lib/appwriteAuth";
+import { runAccountDeletion } from "@/lib/accountDeletion";
 
 // The website's account platform: Appwrite (docs/website-move-plan.md;
 // Base44 was dropped on 2026-12-13, its test accounts not moved). The project is the phone app's (mobile/src/backend.js), so both read and
@@ -13,6 +14,7 @@ export const APPWRITE_PROJECT = "bakoor";
 const appwrite = new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT);
 const account = new Account(appwrite);
 const tables = new TablesDB(appwrite);
+const functions = new Functions(appwrite);
 
 // Appwrite keeps the session in its own cookie, which the page cannot read,
 // so the page notes who signed in: to know on opening whether to restore a
@@ -67,6 +69,8 @@ export const client = Object.freeze({
   // «زيد» is switched off on the site (zaid.js). On Appwrite it would need a function of its own with an AI key: until then, a clear
   // refusal instead of a missing method.
   integrations: Object.freeze({ Core: Object.freeze({ InvokeLLM: async () => { throw Object.assign(new Error("ZAID_UNAVAILABLE"), { code: "ZAID_UNAVAILABLE" }); } }) }),
+  // «احذف حسابي الآن»: the delete-account function (functions/delete-account).
+  deleteAccount: () => runAccountDeletion(functions),
   cleanup: () => {},
 });
 

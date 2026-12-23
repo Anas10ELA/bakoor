@@ -86,7 +86,10 @@ function applyQueries(rows, queries) {
   return { total, rows: result.slice(offset, offset + limit) };
 }
 
-export async function mockAppwrite(context, { user = null, records = {}, intercept = null } = {}) {
+// deleteAccount: fake the delete-account function (functions/delete-account):
+// "ok" deletes every row and the account, "fail" answers 500 and deletes
+// nothing. Left out, the function is not deployed (404), as today.
+export async function mockAppwrite(context, { user = null, records = {}, intercept = null, deleteAccount = null } = {}) {
   let signedIn = user;
   let clock = 0;
   const stamp = () => new Date(Date.UTC(2026, 9, 1, 8, 0, clock++)).toISOString().replace("Z", "+00:00");
@@ -100,6 +103,7 @@ export async function mockAppwrite(context, { user = null, records = {}, interce
   for (const [entity, list] of Object.entries(records)) for (const record of list) put(entity, record);
   const writes = [];
   const requests = [];
+  const executions = [];
 
   await context.route(`${APPWRITE_ENDPOINT}/**`, async (route) => {
     const request = route.request();
@@ -127,6 +131,18 @@ export async function mockAppwrite(context, { user = null, records = {}, interce
       return signedIn ? json(appwriteUser(signedIn)) : reply(appwriteError(401, "User (role: guests) missing scope (account)", "general_unauthorized_scope"));
     }
     if (path.startsWith("/account/sessions") && method === "DELETE") { signedIn = null; return reply({ status: 204, body: "" }); }
+    if (path === "/functions/delete-account/executions" && method === "POST" && deleteAccount) {
+      if (!signedIn) return reply(appwriteError(401, "User (role: guests) missing scope (execute)", "general_unauthorized_scope"));
+      executions.push({ functionId: "delete-account", body });
+      const ok = deleteAccount === "ok";
+      let total = 0;
+      if (ok) {
+        for (const [entity, table] of store) { total += table.size; for (const rowId of table.keys()) writes.push({ method: "delete", entity, id: rowId, record: null }); table.clear(); }
+        signedIn = null;
+      }
+      const answer = ok ? { ok: true, total } : { ok: false, code: "ROW_DELETE_FAILED" };
+      return json({ $id: `exec-${executions.length}`, functionId: "delete-account", trigger: "http", status: "completed", requestMethod: "POST", requestPath: "/", requestHeaders: [], responseStatusCode: ok ? 200 : 500, responseBody: JSON.stringify(answer), responseHeaders: [], logs: "", errors: "", duration: 0.1 }, 201);
+    }
     if (!rowsMatch || !entity) return reply(appwriteError(404, `not faked: ${method} ${path}`, "general_route_not_found"));
     if (!signedIn) return reply(appwriteError(401, "User (role: guests) missing scope", "general_unauthorized_scope"));
 
@@ -159,6 +175,7 @@ export async function mockAppwrite(context, { user = null, records = {}, interce
   return {
     writes,
     requests,
+    executions,
     created: (entity) => writes.filter((write) => write.method === "create" && write.entity === entity).map((write) => write.record),
     all: (entity) => [...store.get(entity).values()].map((row) => fromRow(entity, row)),
     signOutServer: () => { signedIn = null; },

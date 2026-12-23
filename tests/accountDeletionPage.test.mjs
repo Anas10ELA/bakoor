@@ -50,8 +50,12 @@ test("both sections name the app, the way without the app, what is deleted and w
   assert.match(en, /within 30 days/);
   for (const word of ["المهام", "العادات", "الإعدادات", "ملاحظاتك"]) assert.ok(ar.includes(word), word);
   for (const word of ["tasks", "habits", "settings", "feedback"]) assert.ok(en.includes(word), word);
-  // The same promise as the in-app sheet.
+  // In the app: at once (the delete-account function); by email: 30 days,
+  // the same promise as the in-app request sent while the function is not deployed.
+  assert.match(ar, /في الحال|فوراً/);
+  assert.match(en, /right away|at once/);
   assert.ok(t("ar", "deleteSentBody").includes("30"));
+  assert.ok(!t("ar", "deleteBody").includes("30"), "the sheet promises deletion now");
 });
 
 test("the app's contact email is in both sections, and deploy refuses the placeholder", () => {
