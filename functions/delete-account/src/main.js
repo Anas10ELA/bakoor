@@ -1,4 +1,4 @@
-import { Client, Query, TablesDB, Users } from "node-appwrite";
+import { Account, Client, Query, TablesDB, Users } from "node-appwrite";
 import { DeletionError, deleteAccount } from "./deleteAccount.js";
 
 // Appwrite runs this for a signed-in person who taps «احذف حسابي الآن»
@@ -17,11 +17,13 @@ export default async ({ req, res, log, error }) => {
 
   const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
   const project = process.env.APPWRITE_FUNCTION_PROJECT_ID;
-  const asUser = new TablesDB(new Client().setEndpoint(endpoint).setProject(project).setJWT(jwt));
+  const session = new Client().setEndpoint(endpoint).setProject(project).setJWT(jwt);
+  const asUser = new TablesDB(session);
+  const whoAmI = () => new Account(session).get();
   const server = new Client().setEndpoint(endpoint).setProject(project).setKey(key);
 
   try {
-    const result = await deleteAccount({ userId, asUser, asServer: { tables: new TablesDB(server), users: new Users(server) }, Query, log });
+    const result = await deleteAccount({ userId, whoAmI, asUser, asServer: { tables: new TablesDB(server), users: new Users(server) }, Query, log });
     return res.json({ ok: true, ...result });
   } catch (issue) {
     const failure = issue instanceof DeletionError ? issue : new DeletionError("FAILED", 500, issue);

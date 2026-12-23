@@ -49,11 +49,17 @@ async function ownedRows(asUser, tableId, userId, Query) {
   }
 }
 
-// asUser: TablesDB on the person's JWT; asServer: TablesDB and Users on the
-// ephemeral key. Returns how many rows went from each table.
-export async function deleteAccount({ userId, asUser, asServer, Query, log = () => {} }) {
+// asUser: TablesDB on the person's JWT, and whoAmI (Account.get on the same
+// JWT); asServer: TablesDB and Users on the ephemeral key. Returns how many
+// rows went from each table.
+export async function deleteAccount({ userId, whoAmI, asUser, asServer, Query, log = () => {} }) {
   const id = String(userId || "");
   if (!USER_ID.test(id)) throw new DeletionError("NOT_SIGNED_IN", 401);
+  // The session must be that same person's: a request that names one
+  // account and carries another account's session deletes nothing.
+  let me;
+  try { me = await whoAmI(); } catch (error) { throw new DeletionError("NOT_SIGNED_IN", 401, error); }
+  if (me?.$id !== id) throw new DeletionError("NOT_SIGNED_IN", 401);
   const deleted = {};
   for (const tableId of TABLE_IDS) {
     let ids;

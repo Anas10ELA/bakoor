@@ -53,7 +53,9 @@ function fakeAppwrite(rowsByTable, { viewer, users = new Set([viewer]), visibleT
       },
     },
   };
-  return { tables, users, calls, asUser, asServer };
+  // Account.get on the session: the viewer, while their account exists.
+  const whoAmI = async () => { if (!users.has(viewer)) throw Object.assign(new Error("Unauthorized"), { code: 401 }); return { $id: viewer }; };
+  return { tables, users, calls, asUser, asServer, whoAmI };
 }
 
 test("the function's nine tables are the apps' nine tables", () => {
@@ -67,7 +69,7 @@ test("deletes every row of the caller in every table, then the account; nobody e
     { $id: `${table}-theirs`, $permissions: perms("u2") },
   ]]));
   const db = fakeAppwrite(rowsByTable, { viewer: "u1", users: new Set(["u1", "u2"]) });
-  const result = await deleteAccount({ userId: "u1", asUser: db.asUser, asServer: db.asServer, Query });
+  const result = await deleteAccount({ userId: "u1", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query });
   assert.equal(result.total, 9);
   for (const table of TABLE_IDS) {
     assert.equal(result.deleted[table], 1, table);
@@ -83,7 +85,7 @@ test("Feedback rows (the person may only read them) go too, with the function's 
   // An admin sees every note through the team's table-wide right, but only
   // notes whose permissions name them are theirs.
   const db = fakeAppwrite({ feedback }, { viewer: "u1", visibleToViewer: () => true });
-  const result = await deleteAccount({ userId: "u1", asUser: db.asUser, asServer: db.asServer, Query });
+  const result = await deleteAccount({ userId: "u1", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query });
   assert.equal(result.deleted.feedback, 1);
   assert.deepEqual(db.tables.get("feedback").map((row) => row.$id), ["f2"]);
 });
@@ -91,7 +93,7 @@ test("Feedback rows (the person may only read them) go too, with the function's 
 test("pages through many rows", async () => {
   const task = Array.from({ length: 250 }, (_, i) => ({ $id: `t${String(i).padStart(3, "0")}`, $permissions: perms("u1") }));
   const db = fakeAppwrite({ task }, { viewer: "u1" });
-  const result = await deleteAccount({ userId: "u1", asUser: db.asUser, asServer: db.asServer, Query });
+  const result = await deleteAccount({ userId: "u1", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query });
   assert.equal(result.deleted.task, 250);
   assert.equal(db.tables.get("task").length, 0);
   assert.equal(db.calls.list.filter((call) => call.tableId === "task").length, 3);
@@ -102,25 +104,25 @@ test("safe to run again: rows or an account already gone count as done", async (
   // The row disappears between listing and deleting (another try running).
   const deleteRow = db.asServer.tables.deleteRow;
   db.asServer.tables.deleteRow = async (args) => { await deleteRow(args); throw notFound(); };
-  const first = await deleteAccount({ userId: "u1", asUser: db.asUser, asServer: db.asServer, Query });
+  const first = await deleteAccount({ userId: "u1", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query });
   assert.equal(first.deleted.habit, 0);
   assert.equal(db.tables.get("habit").length, 0);
   // The account is gone, so a second try has no session: refused, nothing deleted.
-  await assert.rejects(deleteAccount({ userId: "u1", asUser: db.asUser, asServer: db.asServer, Query }), { code: "NOT_SIGNED_IN", status: 401 });
+  await assert.rejects(deleteAccount({ userId: "u1", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query }), { code: "NOT_SIGNED_IN", status: 401 });
   // And if only the account deletion is repeated, a missing account is fine.
   const again = fakeAppwrite({}, { viewer: "u1", users: new Set(["u1"]) });
   again.asServer.users.delete = async () => { throw Object.assign(new Error("User not found"), { code: 404 }); };
-  assert.equal((await deleteAccount({ userId: "u1", asUser: again.asUser, asServer: again.asServer, Query })).total, 0);
+  assert.equal((await deleteAccount({ userId: "u1", whoAmI: again.whoAmI, asUser: again.asUser, asServer: again.asServer, Query })).total, 0);
 });
 
 test("refuses without a caller, and stops (account kept) when a row cannot be deleted", async () => {
   const db = fakeAppwrite({ task: [{ $id: "t1", $permissions: perms("u1") }] }, { viewer: "u1" });
   for (const userId of ["", null, undefined, "../u1", "a".repeat(40)]) {
-    await assert.rejects(deleteAccount({ userId, asUser: db.asUser, asServer: db.asServer, Query }), { code: "NOT_SIGNED_IN" });
+    await assert.rejects(deleteAccount({ userId, whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query }), { code: "NOT_SIGNED_IN" });
   }
   assert.equal(db.calls.list.length, 0);
   db.asServer.tables.deleteRow = async () => { throw Object.assign(new Error("boom"), { code: 500 }); };
-  await assert.rejects(deleteAccount({ userId: "u1", asUser: db.asUser, asServer: db.asServer, Query }), { code: "ROW_DELETE_FAILED", status: 500 });
+  await assert.rejects(deleteAccount({ userId: "u1", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query }), { code: "ROW_DELETE_FAILED", status: 500 });
   assert.deepEqual(db.calls.deleteUser, [], "the account stays, so the person can try again");
 });
 
@@ -212,4 +214,15 @@ test("a deleted account leaves nothing of it on the website's device, the carry-
   const storage = { get length() { return data.size; }, key: (i) => [...data.keys()][i] ?? null, removeItem: (key) => data.delete(key) };
   clearDeletedAccountDevice(storage, "u1");
   assert.deepEqual([...data.keys()].sort(), ["bakoor-demo-carry-v1:u2", "bakoor-theme"]);
+});
+
+test("a request naming one account with another account's session deletes nothing", async () => {
+  const rows = { task: [{ $id: "victim-task", $permissions: perms("victim") }, { $id: "own-task", $permissions: perms("attacker") }] };
+  const db = fakeAppwrite(rows, { viewer: "attacker", users: new Set(["attacker", "victim"]) });
+  await assert.rejects(deleteAccount({ userId: "victim", whoAmI: db.whoAmI, asUser: db.asUser, asServer: db.asServer, Query }), { code: "NOT_SIGNED_IN", status: 401 });
+  assert.deepEqual(db.calls.list, []);
+  assert.deepEqual(db.calls.deleteRow, []);
+  assert.deepEqual(db.calls.deleteUser, []);
+  assert.deepEqual([...db.users].sort(), ["attacker", "victim"]);
+  assert.match(read("functions/delete-account/src/main.js"), /const whoAmI = \(\) => new Account\(session\)\.get\(\);/);
 });
