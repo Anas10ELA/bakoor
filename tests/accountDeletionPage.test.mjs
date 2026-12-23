@@ -1,8 +1,8 @@
 // Google Play's "Delete account URL" (docs/play-store.md §5): the #delete
 // sections of public/privacy.html. The steps quote the app's own button
-// names, so a renamed button fails here before the page goes stale; the
-// public contact email is a placeholder until the owner gives it, and the
-// deploy script refuses to publish while it is there.
+// names, so a renamed button fails here before the page goes stale. The
+// public contact email (the owner's, 2026-12-23) is in both sections; the
+// deploy script still refuses a page that has the old placeholder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ const { t } = await import("../src/lib/i18n.js");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const page = read("public/privacy.html");
 const PLACEHOLDER = "BAKOOR_CONTACT_EMAIL";
+const EMAIL = "bakoor.app@gmail.com";
 
 const section = (id) => {
   const start = page.indexOf(`<h2 id="${id}">`);
@@ -53,12 +54,17 @@ test("both sections name the app, the way without the app, what is deleted and w
   assert.ok(t("ar", "deleteSentBody").includes("30"));
 });
 
-test("the contact email is one placeholder, in the two sections only, and deploy refuses it", () => {
-  const count = (text) => text.split(PLACEHOLDER).length - 1;
-  if (count(page) === 0) return; // the owner's email is in place
-  assert.equal(count(section("delete")), 2, "mailto + shown address (Arabic)");
-  assert.equal(count(section("delete-en")), 2, "mailto + shown address (English)");
-  assert.equal(count(page), 4, "nowhere else on the page");
+test("the app's contact email is in both sections, and deploy refuses the placeholder", () => {
+  const count = (text, word) => text.split(word).length - 1;
+  assert.equal(count(page, PLACEHOLDER), 0, "no placeholder left");
+  for (const id of ["delete", "delete-en"]) {
+    const text = section(id);
+    assert.equal(count(text, EMAIL), 2, `${id}: mailto + shown address`);
+    assert.ok(text.includes(`mailto:${EMAIL}?subject=Delete%20my%20Bakoor%20account`), id);
+  }
+  // Only the app's address: no other email anywhere on the page.
+  const emails = new Set(page.match(/[\w.+-]+@[\w-]+\.[\w.]+/g));
+  assert.deepEqual([...emails], [EMAIL]);
   const deploy = read("scripts/deploy.mjs");
   assert.match(deploy, new RegExp(`CONTACT_PLACEHOLDER = "${PLACEHOLDER}"`));
   assert.match(deploy, /else fail\(message\)/);

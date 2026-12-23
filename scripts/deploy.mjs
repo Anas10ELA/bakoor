@@ -41,8 +41,8 @@ const appwrite = (commandArgs, options = {}) => {
 };
 
 // The account-deletion section (public/privacy.html#delete, Google Play's
-// "Delete account URL") needs the public contact email. Until the owner
-// gives it, CONTACT_PLACEHOLDER stands in its place, and no release goes live.
+// "Delete account URL") needs the public contact email (in place since
+// 2026-12-23). A page that has CONTACT_PLACEHOLDER again never goes live.
 const CONTACT_PLACEHOLDER = "BAKOOR_CONTACT_EMAIL";
 const unfilled = readdirSync(path.join(root, "public")).filter((name) => name.endsWith(".html") && readFileSync(path.join(root, "public", name), "utf8").includes(CONTACT_PLACEHOLDER));
 if (unfilled.length) {

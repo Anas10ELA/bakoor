@@ -51,5 +51,7 @@ test("the privacy page states the retention the code uses, and names no person",
   assert.match(app, /model: "gemini_3_flash"/);
   if (zaidOn) { assert.match(page, /Gemini/); assert.match(page, /زيد/); }
   else { assert.doesNotMatch(page, /Gemini|زيد|Zaid/); }
-  assert.doesNotMatch(page, /@[a-z0-9-]+\.[a-z]{2,}/i);
+  // The only address on the page is the app's own (2026-12-23), never a person's.
+  const addresses = new Set(page.match(/[\w.+-]*@[a-z0-9-]+\.[a-z]{2,}/gi));
+  assert.deepEqual([...addresses], ["bakoor.app@gmail.com"]);
 });
