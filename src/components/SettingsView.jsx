@@ -74,6 +74,8 @@ export default function SettingsView({
   onCalendarChange = null,
   onSaveProfile = null,
   onSendFeedback = null,
+  onDeleteAccount = null,
+  onAccountDeleted = null,
   onCreateAccount = null,
   onExit,
 }) {
@@ -144,7 +146,7 @@ export default function SettingsView({
         )}
       </section>
       {offsetsOpen && prayerRules && onPrayerRulesChange && <PrayerOffsetsSheet language={language} offsets={prayerRules.offsets} onSave={(offsets) => onPrayerRulesChange({ ...prayerRules, offsets })} onClose={() => setOffsetsOpen(false)} />}
-      {deleteOpen && onSendFeedback && <AccountDeleteSheet language={language} onSend={onSendFeedback} onExport={onExportData} onSignOut={onExit} onClose={() => setDeleteOpen(false)} />}
+      {deleteOpen && onSendFeedback && <AccountDeleteSheet language={language} onDelete={onDeleteAccount} onSend={onSendFeedback} onExport={onExportData} onSignOut={onExit} onDeleted={onAccountDeleted} onClose={() => setDeleteOpen(false)} />}
       {noteOpen && onSendFeedback && <FeedbackSheet language={language} isDemo={isDemo} onSend={onSendFeedback} onCreateAccount={onCreateAccount} onClose={() => setNoteOpen(false)} />}
       {profileOpen && onSaveProfile && <ProfileSheet language={language} name={displayName === t(language, "profileGuest") ? "" : displayName} avatarKey={preference?.avatar_key} onSave={onSaveProfile} onClose={() => setProfileOpen(false)} />}
 

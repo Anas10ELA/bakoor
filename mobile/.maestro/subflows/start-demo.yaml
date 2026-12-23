@@ -1,0 +1,25 @@
+# A fresh install in Arabic, then the demo day. Clearing the app's data
+# also clears the demo, so each flow starts from the same seeded day.
+appId: app.bakoor
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible:
+      id: "explore-demo"
+    timeout: 20000
+- tapOn:
+    id: "explore-demo"
+- runFlow:
+    when:
+      visible:
+        id: "quick-start-skip"
+    commands:
+      - tapOn:
+          id: "quick-start-skip"
+- extendedWaitUntil:
+    visible:
+      id: "tab-now"
+    timeout: 15000

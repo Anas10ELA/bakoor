@@ -16,5 +16,33 @@
       "deploymentRetention": 30,
       "path": "dist"
     }
+  ],
+  "functions": [
+    {
+      "$id": "delete-account",
+      "name": "Delete my account",
+      "runtime": "node-22",
+      "path": "functions/delete-account",
+      "entrypoint": "src/main.js",
+      "commands": "npm ci --omit=dev",
+      "execute": [
+        "users"
+      ],
+      "events": [],
+      "schedule": "",
+      "timeout": 60,
+      "enabled": true,
+      "logging": true,
+      "ignore": [
+        "node_modules",
+        ".git"
+      ],
+      "scopes": [
+        "rows.read",
+        "rows.write",
+        "users.write"
+      ],
+      "vars": []
+    }
   ]
 }

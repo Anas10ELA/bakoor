@@ -1,0 +1,23 @@
+# Sleep, from «حسابي» › «مواعيد نومي»: the calculator opens and its
+# duration can be changed.
+appId: app.bakoor
+name: Sleep
+tags:
+  - smoke
+---
+- runFlow: subflows/start-demo.yaml
+- tapOn:
+    id: "tab-account"
+- scrollUntilVisible:
+    element:
+      text: "مواعيد نومي"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "مواعيد نومي"
+- scrollUntilVisible:
+    element:
+      text: "أقل بربع ساعة"
+    direction: DOWN
+    timeout: 10000
+- tapOn: "أقل بربع ساعة"
+- takeScreenshot: sleep

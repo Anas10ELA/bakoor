@@ -1,4 +1,4 @@
-import { Account, Client, ID, OAuthProvider, Query, TablesDB } from "react-native-appwrite";
+import { Account, Client, Functions, ID, OAuthProvider, Query, TablesDB } from "react-native-appwrite";
 import * as WebBrowser from "expo-web-browser";
 import { newOAuthState, oauthCallback, readOAuthReturn } from "@/lib/oauthReturn";
 import { createLocalRecords, demoStartStore } from "@/lib/localRecords";
@@ -7,6 +7,7 @@ import { APPWRITE_DATABASE, fromRow, rowPermissions, tableId, toRow } from "@/li
 import { failureKind } from "@/lib/offlineSync";
 import { createAccountSync } from "./accountSync";
 import { EXPORT_COLLECTIONS, collectAccountExport } from "@/lib/accountExport";
+import { runAccountDeletion } from "@/lib/accountDeletion";
 import app from "../app.json";
 
 // Appwrite for the app (docs/native-app-plan.md §2.2). The endpoint and
@@ -20,6 +21,7 @@ const client = new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_P
 if (packageName) client.setPlatform(packageName);
 const account = new Account(client);
 const tables = new TablesDB(client);
+const functions = new Functions(client);
 
 // Sign-in: the session is kept by the Appwrite package on the phone, and
 // the person is remembered (letter U), so the app opens without a
@@ -214,4 +216,14 @@ export async function sendFeedback(user, record) {
   } catch (error) {
     throw offlineAware(error);
   }
+}
+
+// «احذف حسابي الآن» (src/lib/accountDeletion.js): what this phone has not
+// sent goes first, so the function deletes it with the rest and nothing
+// arrives after the account is gone; then the function deletes the account
+// and its rows. AccountScreen signs out after (signOut forgets the copy).
+export async function deleteAccount(user) {
+  if (demo || user?.demo) throw fail("DEMO");
+  await syncNow().catch(() => {});
+  return runAccountDeletion(functions);
 }

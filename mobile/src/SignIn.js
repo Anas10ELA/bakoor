@@ -106,7 +106,7 @@ export default function SignIn({ onSignedIn }) {
             <Txt weight={600} color="#1f1f1f">{t(lang(), google ? "googleLoading" : "googleLogin")}</Txt>
           </Pressable>
           {/* «استكشف يومًا تجريبيًا» (letter Q): the website's demo, on this phone only. */}
-          <Button label={t(lang(), "exploreDemo")} plain onPress={run(startDemo)} disabled={busy || google} />
+          <Button testID="explore-demo" label={t(lang(), "exploreDemo")} plain onPress={run(startDemo)} disabled={busy || google} />
         </>
       )}
       {busy && <ActivityIndicator />}
@@ -115,9 +115,9 @@ export default function SignIn({ onSignedIn }) {
   );
 }
 
-function Button({ label, onPress, disabled, plain }) {
+function Button({ label, onPress, disabled, plain, testID }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, plain && styles.plain, disabled && styles.disabled]}>
+    <Pressable testID={testID} accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, plain && styles.plain, disabled && styles.disabled]}>
       <Txt weight={600} align="center" color={plain ? colors.indigo : colors.dawnInk}>{label}</Txt>
     </Pressable>
   );

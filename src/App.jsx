@@ -12,7 +12,7 @@ import { collectAccountExport, downloadJson, exportFileName, exportRecordCount }
 import { OfflineError, clearOfflineSnapshot, looksOffline, readOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offlineSnapshot";
 import { ZAID_SCHEMA } from "@/lib/zaid";
 import { clearPending, readBlueprintHash, readPending, savePending, starterBlueprint } from "@/lib/blueprint";
-import { clearAccountDevice, pendingChangeKeys } from "@/lib/signOut";
+import { clearAccountDevice, clearDeletedAccountDevice, pendingChangeKeys } from "@/lib/signOut";
 import { getLocalDate } from "@/lib/dayPath";
 import { carryCount, demoCarryOver, findInAccount, readCarryFlag, readDemoState, relinkBlock, writeCarryFlag } from "@/lib/demoCarry";
 
@@ -432,6 +432,23 @@ export default function App() {
     }
   };
 
+  // «احذف حسابي الآن» (accountDeletion.js): the function deletes the account
+  // and its rows; then this device forgets it, as signing out does, without
+  // asking about unsent changes (they belonged to the deleted account).
+  const deleteAccount = async () => {
+    const fail = (code) => Object.assign(new Error(code), { code });
+    if (isDemo) throw fail("DEMO");
+    if (offlineSince || (typeof navigator !== "undefined" && navigator.onLine === false)) throw fail("OFFLINE");
+    return account.deleteAccount();
+  };
+  const leaveDeletedAccount = () => {
+    const store = deviceStorage();
+    signingOut.current = true;
+    clearOfflineSnapshot(store);
+    clearDeletedAccountDevice(store, user?.id, (() => { try { return window.sessionStorage; } catch { return null; } })());
+    account.auth.logout(window.location.origin);
+  };
+
   // From a demo or the showcase to the sign-up form.
   const startSignUp = () => {
     window.sessionStorage.removeItem(DEMO_SESSION_KEY);
@@ -522,6 +539,8 @@ export default function App() {
       onSyncDayPlan={syncDayPlan}
       onExportData={exportData}
       onSendFeedback={sendFeedback}
+      onDeleteAccount={isDemo ? null : deleteAccount}
+      onAccountDeleted={leaveDeletedAccount}
       onAskZaid={askZaid}
       blueprint={pendingBlueprint}
       onBlueprintDone={finishBlueprint}

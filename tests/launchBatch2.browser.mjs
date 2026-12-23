@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // Launch L2 (2026-12-02) in the browser:
 // 2. «احصد يومك» after Isha in «الآن»: the score, and the open tasks to
@@ -19,15 +20,10 @@ const preference = { id: "b2-pref", onboarding_complete: true, day_start_time: "
 async function account({ permissions = [] } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Africa/Cairo", locale: "ar", permissions });
   const posts = [];
-  await context.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "b2-user", email: "b2@example.invalid", full_name: "B2 Tester", created_date: "2026-11-22T08:00:00Z" } });
-    const entity = url.pathname.split("/").filter(Boolean).find((part, index, parts) => parts[index - 1] === "entities");
-    if (request.method() === "POST" && entity && entity !== "DayPlan") { const body = request.postDataJSON(); posts.push({ entity, body }); return route.fulfill({ json: { id: `acc-${posts.length}`, ...body } }); }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+  await mockAppwrite(context, {
+    user: { id: "b2-user", email: "b2@example.invalid", full_name: "B2 Tester", created_date: "2026-11-22T08:00:00Z" },
+    records: { UserPreference: [preference] },
+    intercept: ({ method, entity, record }) => { if (method === "POST" && entity && entity !== "DayPlan") posts.push({ entity, body: record }); },
   });
   await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
   await context.addInitScript(() => {
@@ -35,7 +31,6 @@ async function account({ permissions = [] } = {}) {
     localStorage.setItem("b2-seed", "1");
     localStorage.setItem("bakoor-language", "ar");
     localStorage.setItem("bakoor-theme", "day");
-    localStorage.setItem("base44_access_token", "fake-local-test-token");
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);

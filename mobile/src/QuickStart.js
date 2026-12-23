@@ -160,7 +160,7 @@ export default function QuickStart({ preference, habits = [], today, onFinish, o
             <Txt size="meta" weight={700} color={colors.goldText}>{t(lang(), "quickStep", { step, total: STEPS })}</Txt>
             <Txt weight={700} style={styles.title} accessibilityRole="header">{t(lang(), `quickTitle_${step}`)}</Txt>
           </View>
-          <Pressable onPress={onSkip} accessibilityRole="button" style={styles.skip}>
+          <Pressable testID="quick-start-skip" onPress={onSkip} accessibilityRole="button" style={styles.skip}>
             <Txt weight={600} color={colors.muted}>{t(lang(), "welcomeSkip")}</Txt>
           </Pressable>
         </Row>

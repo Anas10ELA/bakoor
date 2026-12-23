@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite, SESSION_KEY } from "./appwriteMock.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -33,42 +34,38 @@ try {
     let authStatus = 500;
     let failLatePage = true;
     const offsets = [];
-    const mutations = [];
-    await context.route("https://base44.app/**", async (route) => {
-      const request = route.request();
-      if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-      const url = new URL(request.url());
-      if (url.pathname.endsWith("/User/me")) return route.fulfill({ status: authStatus, json: authStatus === 200 ? { id: "release-user", email: "release-test@example.invalid", full_name: "Release Tester" } : { message: "test outage" } });
-      if (request.method() !== "GET") { mutations.push(url.pathname); return route.fulfill({ json: {} }); }
-      const entity = url.pathname.split("/").at(-1);
-      const offset = Number(url.searchParams.get("skip") || 0);
-      if (entity === "Task") {
-        offsets.push(offset);
-        if (offset === 200 && failLatePage) return route.fulfill({ status: 503, json: { message: "test page outage" } });
-        return route.fulfill({ json: tasks.slice(offset, offset + Number(url.searchParams.get("limit"))) });
-      }
-      return route.fulfill({ json: entity === "UserPreference" ? [preference] : [] });
+    const cloud = await mockAppwrite(context, {
+      user: { id: "release-user", email: "release-test@example.invalid", full_name: "Release Tester" },
+      records: { UserPreference: [preference], Task: tasks },
+      intercept: ({ method, path, entity, offset }) => {
+        if (path === "/account" && method === "GET" && authStatus !== 200) return { status: authStatus, message: "test outage", type: authStatus === 401 ? "user_unauthorized" : "general_server_error" };
+        if (entity === "Task" && method === "GET") {
+          offsets.push(offset);
+          if (offset === 200 && failLatePage) return { status: 503, message: "test page outage" };
+        }
+        return undefined;
+      },
     });
+    const mutations = () => cloud.writes.map((write) => `${write.method} ${write.entity}`);
     await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
     await context.addInitScript((language) => {
       if (localStorage.getItem("release-seed")) return;
       localStorage.setItem("release-seed", "1");
       localStorage.setItem("bakoor-language", language);
       localStorage.setItem("bakoor-theme", "day");
-      localStorage.setItem("base44_access_token", "fake-local-test-token");
     }, language);
     const page = await newPage(context);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(baseUrl);
     await page.locator(".session-recovery").waitFor();
-    assert.equal(await page.evaluate(() => localStorage.getItem("base44_access_token")), "fake-local-test-token");
+    assert.ok(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY), "the session is kept");
     assert.equal(await page.locator(".auth-form").count(), 0);
     await noOverflow(page, `session-${language}`);
     authStatus = 403;
     await page.locator(".session-recovery .primary-button").click();
     await page.locator(".session-recovery").waitFor();
-    assert.equal(await page.evaluate(() => localStorage.getItem("base44_access_token")), "fake-local-test-token");
+    assert.ok(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY), "a 403 keeps the session");
     authStatus = 200;
     await page.locator(".session-recovery .primary-button").click();
     await page.locator(".planner-app > .memory-error").waitFor();
@@ -84,11 +81,11 @@ try {
     await page.getByText("Release task 200", { exact: true }).waitFor();
     assert.ok(offsets.includes(200));
     assert.equal(await page.locator(".planner-app > .memory-error").count(), 0);
-    assert.deepEqual(mutations, []);
+    assert.deepEqual(mutations(), []);
     authStatus = 401;
     await page.reload();
     await page.locator(".auth-form").waitFor();
-    assert.equal(await page.evaluate(() => localStorage.getItem("base44_access_token")), null);
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), SESSION_KEY), null, "a 401 ends the session");
     // «المتابعة عبر Google» (2026-11-30, the owner's request): one real button.
     assert.equal(await page.getByRole("button", { name: language === "ar" ? "المتابعة عبر Google" : "Continue with Google", exact: true }).count(), 1);
     await noOverflow(page, `auth-${language}`);

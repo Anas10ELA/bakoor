@@ -1,0 +1,27 @@
+# «الآن»: the four tabs, the moment between two prayers, and «إعداد يومي»
+# leading to the day's setup when the day is not planned yet.
+appId: app.bakoor
+name: Now screen
+tags:
+  - smoke
+---
+- runFlow: subflows/start-demo.yaml
+- tapOn:
+    id: "tab-now"
+- assertVisible:
+    id: "tab-day"
+- assertVisible:
+    id: "tab-habits"
+- assertVisible:
+    id: "tab-account"
+# «هذه اللحظة» heads the moment card at any hour (between two prayers,
+# after Isha or before Fajr).
+- assertVisible: "هذه اللحظة"
+- takeScreenshot: now
+- runFlow:
+    when:
+      visible: "إعداد يومي"
+    commands:
+      - tapOn: "إعداد يومي"
+      - assertVisible:
+          id: "quick-task-input"

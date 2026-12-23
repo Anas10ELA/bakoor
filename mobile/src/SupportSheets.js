@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { t } from "@/lib/i18n";
 import { ACCOUNT_DELETE_SCREEN, NOTE_CATEGORIES, NOTE_MAX, cleanNote, noteErrorKey, notePayload } from "@/lib/feedbackNote";
+import { deleteOrRequest, deletionErrorKey } from "@/lib/accountDeletion";
 import { Choices } from "./FingerprintScreen";
 import { Bug, Check, Download, Lightbulb, LogOut, MessageSquareText, Send, Trash2, UserRound } from "./icons";
 import Sheet from "./Sheet";
@@ -79,13 +80,15 @@ export function FeedbackSheet({ isDemo, onSend, onCreateAccount, onClose }) {
 }
 
 // «احذف حسابي» (the website's AccountDeleteSheet; Google Play asks for an
-// in-app way): one request to the operator, who deletes the account and all
-// its data within 30 days. Nothing is deleted from the phone, so a mistaken
-// tap loses nothing. A copy of the data can be saved first.
-export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
+// in-app way). Behind «أفهم أن الحذف نهائي», «احذف حسابي الآن» runs the
+// delete-account function (src/lib/accountDeletion.js): the account and all
+// its data go at once, then the phone signs out. Until that function is
+// deployed, the same button sends the old request (deleted by hand within
+// 30 days). A copy of the data can be saved first.
+export function DeleteAccountSheet({ onDelete, onSend, onExport, onSignOut, onClose }) {
   const [understood, setUnderstood] = useState(false);
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null); // "deleted" | "requested"
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState("");
@@ -94,11 +97,11 @@ export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
     if (!understood || sending) return;
     setSending(true);
     setError("");
+    const request = () => onSend(notePayload({ message: t(lang(), "deleteRequestMessage"), category: "other", language: lang(), screen: ACCOUNT_DELETE_SCREEN }).record);
     try {
-      await onSend(notePayload({ message: t(lang(), "deleteRequestMessage"), category: "other", language: lang(), screen: ACCOUNT_DELETE_SCREEN }).record);
-      setSent(true);
+      setSent(await deleteOrRequest({ run: onDelete, request }));
     } catch (issue) {
-      setError(t(lang(), noteErrorKey(issue)));
+      setError(t(lang(), issue?.code === "UNAVAILABLE" ? noteErrorKey(issue) : deletionErrorKey(issue)));
     } finally {
       setSending(false);
     }
@@ -115,6 +118,18 @@ export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
     }
   };
 
+  // Once the account is gone there is nothing to go back to: closing signs out.
+  if (sent === "deleted") {
+    return (
+      <Sheet
+        title={t(lang(), "deleteDoneTitle")}
+        onClose={onSignOut}
+        footer={<Button label={t(lang(), "deleteDoneLeave")} onPress={onSignOut} />}
+      >
+        <Done text={t(lang(), "deleteDoneBody")} />
+      </Sheet>
+    );
+  }
   if (sent) {
     return (
       <Sheet
@@ -136,7 +151,7 @@ export function DeleteAccountSheet({ onSend, onExport, onSignOut, onClose }) {
       title={t(lang(), "deleteTitle")}
       lead={t(lang(), "deleteBody")}
       onClose={() => { if (!sending) onClose(); }}
-      footer={<Button label={t(lang(), sending ? "noteSending" : "deleteSend")} onPress={send} disabled={!understood} busy={sending} icon={<Trash2 size={18} color={colors.dawnInk} />} />}
+      footer={<Button label={t(lang(), sending ? "deleteWorking" : "deleteSend")} onPress={send} disabled={!understood} busy={sending} icon={<Trash2 size={18} color={colors.dawnInk} />} />}
     >
       <View style={{ gap: 6 }}>
         <Button kind="secondary" label={t(lang(), exporting ? "exportWorking" : "deleteExportFirst")} onPress={download} busy={exporting} icon={<Download size={17} color={colors.ink} />} />

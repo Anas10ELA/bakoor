@@ -1,0 +1,8 @@
+# Maestro screen tests for the Bakoor Android app (docs/native-app-plan.md §5).
+# Run from mobile/:  maestro test .maestro
+# Every flow starts the demo («استكشف يومًا تجريبيًا»): no account, nothing
+# is sent to Appwrite. Subflows in subflows/ are not run on their own.
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { LIVE_SUITES, liveCopy } from "./run-live-suites.mjs";
+import { LIVE_SUITES, liveSafe } from "./run-live-suites.mjs";
 
 // AUDIT.md batch 6 (2026-11-29): A-24 Latin digits, A-26 template link after
 // ?demo=1, A-15 errors stay in their part, A-17 pnpm, one deploy command, and
@@ -53,13 +53,14 @@ test("operations: one deploy command, which refuses without a label or the owner
   assert.doesNotMatch(code, /entities", "push"/, "the deploy command never pushes entities");
 });
 
-test("tests: the live suites run from copies that hide the badge and import from the repository", () => {
-  const testsUrl = new URL("./", import.meta.url).href;
+test("tests: the live suites never reach a real account (Appwrite faked, or no sign-in)", () => {
   for (const name of LIVE_SUITES) {
-    const { code, injected } = liveCopy(read(`tests/${name}.browser.mjs`), testsUrl);
-    assert.ok(injected >= 1, name);
-    assert.match(code, /#base44-edit-badge\{display:none!important\}/, name);
-    assert.doesNotMatch(code, /from "\.\.?\//, `${name}: a relative import left`);
-    assert.doesNotMatch(code, /base44_access_token", "(?!fake-)/, `${name}: no real session`);
+    const source = read(`tests/${name}.browser.mjs`);
+    assert.ok(liveSafe(source), name);
+    assert.doesNotMatch(source, /base44\.app|base44_access_token/, `${name}: still calls Base44`);
   }
+  // The check itself: a suite that signs in without the fake is refused.
+  assert.equal(liveSafe('localStorage.setItem("bakoor-session-v1", "x");'), false);
+  assert.equal(liveSafe('import { mockAppwrite } from "./appwriteMock.mjs";\nawait mockAppwrite(context, {});'), true);
+  assert.equal(liveSafe('await page.goto(`${baseUrl}/?demo=1`);'), true);
 });

@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
 
 // Competitive batch C1 (2026-12-02) in the browser, demo mode (nothing reaches
-// Base44); the fixture's times: Dhuhr 12:00, Maghrib 17:40, Isha 19:00.
+// Appwrite); the fixture's times: Dhuhr 12:00, Maghrib 17:40, Isha 19:00.
 // - Friday: the proposal shows «صلاة الجمعة» 11:30–12:45 instead of Dhuhr;
 // - «مواقيت مسجدك»: +5 on Isha moves the Isha block to 19:05 and is kept on
 //   the device and in the (demo) account;

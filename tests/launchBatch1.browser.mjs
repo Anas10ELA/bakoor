@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // Launch batch 1 (2026-12-02), with a mocked account (no real sign-in):
 // 1. what a visitor built in the demo on this device is offered once after
 //    sign-in, and «انقلها إلى حسابي» creates exactly it (habits, tasks, blocks
 //    re-linked to their task), never the demo's samples, never twice — also
 //    after a failure halfway and a retry; «لا، ابدأ من جديد» creates nothing;
-// 2. «احذف حسابي» (accounts only) sends one request once «أفهم» is ticked.
+// 2. «احذف حسابي» (accounts only), once «أفهم» is ticked: with the
+//    delete-account function deployed, the account goes at once and the
+//    device is signed out; if it fails, nothing goes; until it is deployed,
+//    one request is sent instead.
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
@@ -30,26 +34,20 @@ const demoState = {
   habitLogs: [], goals: [], reviews: [], preferences: [],
 };
 
-async function open({ failFirstTask = false } = {}) {
+async function open({ failFirstTask = false, deleteAccount = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "Africa/Cairo", locale: "ar" });
   const posts = [];
   let taskFailures = failFirstTask ? 1 : 0;
-  let next = 0;
-  await context.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
-    const url = new URL(request.url());
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "b1-user", email: "b1@example.invalid", full_name: "B1 Tester", created_date: "2026-10-01T08:00:00Z" } });
-    const entity = url.pathname.split("/").filter(Boolean).find((part, index, parts) => parts[index - 1] === "entities");
-    if (request.method() === "POST" && entity && entity !== "DayPlan") {
-      if (entity === "Task" && taskFailures > 0) { taskFailures -= 1; return route.fulfill({ status: 500, json: { message: "test outage" } }); }
-      const body = request.postDataJSON();
-      const record = { id: `acc-${++next}`, ...body, created_date: new Date().toISOString() };
-      posts.push({ entity, body, id: record.id });
-      return route.fulfill({ json: record });
-    }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+  const mock = await mockAppwrite(context, {
+    deleteAccount,
+    user: { id: "b1-user", email: "b1@example.invalid", full_name: "B1 Tester", created_date: "2026-10-01T08:00:00Z" },
+    records: { UserPreference: [preference] },
+    intercept: ({ method, entity, id, record }) => {
+      if (method !== "POST" || !entity || entity === "DayPlan") return undefined;
+      if (entity === "Task" && taskFailures > 0) { taskFailures -= 1; return { status: 500, message: "test outage" }; }
+      posts.push({ entity, body: record, id });
+      return undefined;
+    },
   });
   await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
   await context.addInitScript((state) => {
@@ -57,7 +55,6 @@ async function open({ failFirstTask = false } = {}) {
     localStorage.setItem("b1-seed", "1");
     localStorage.setItem("bakoor-language", "ar");
     localStorage.setItem("bakoor-theme", "day");
-    localStorage.setItem("base44_access_token", "fake-local-test-token");
     localStorage.setItem("bakoor-demo-state-v5", JSON.stringify(state));
   }, demoState);
   const page = await context.newPage();
@@ -66,7 +63,18 @@ async function open({ failFirstTask = false } = {}) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.clock.install({ time: new Date(`${TODAY}T09:00:00+02:00`) });
   await page.goto(baseUrl);
-  return { context, page, posts, errors };
+  return { context, page, posts, errors, mock };
+}
+
+// Settings → «احذف حسابي», past the carry-over offer; returns the sheet.
+async function openDeleteSheet(page) {
+  await page.locator(".demo-carry-sheet").waitFor();
+  await page.locator(".demo-carry-actions .planner-secondary").click();
+  await page.locator('nav.workspace-nav [data-view="settings"]').click();
+  await page.locator(".settings-delete-account").click();
+  const sheet = page.locator(".account-delete-sheet");
+  await sheet.waitFor();
+  return sheet;
 }
 
 try {
@@ -138,7 +146,46 @@ try {
     await context.close();
   }
 
-  // 2. «احذف حسابي».
+  // 2a. «احذف حسابي الآن» with the function deployed: deleted at once.
+  {
+    const { context, page, posts, mock } = await open({ deleteAccount: "ok" });
+    const sheet = await openDeleteSheet(page);
+    const send = sheet.locator(".account-delete-send");
+    assert.equal(await send.innerText(), "احذف حسابي الآن");
+    assert.equal(await send.isDisabled(), true, "not before «أفهم أن الحذف نهائي»");
+    await sheet.locator(".account-delete-confirm").click();
+    await send.click();
+    await sheet.locator(".account-delete-done").waitFor();
+    assert.equal(await sheet.locator("h2").innerText(), "حُذف حسابك");
+    assert.equal(mock.executions.length, 1, "the function runs once");
+    assert.deepEqual(mock.executions[0].body.async, false);
+    assert.equal(JSON.stringify(mock.executions[0].body).includes("b1-user"), false, "the app sends nothing about the account");
+    assert.equal(posts.filter((post) => post.entity === "Feedback").length, 0, "no request: it is done");
+    assert.equal(mock.all("UserPreference").length, 0);
+    await page.screenshot({ path: "test-results/launch-b1-deleted.png" });
+    await sheet.locator(".planner-primary").filter({ hasText: "تم" }).click();
+    await page.locator(".auth-form").waitFor();
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((key) => key === "bakoor-session-v1" || key.includes("b1-user")));
+    assert.deepEqual(left, [], "the device forgets the account");
+    await context.close();
+  }
+
+  // 2b. The function fails: an error, nothing deleted, still signed in.
+  {
+    const { context, page, posts, mock } = await open({ deleteAccount: "fail" });
+    const sheet = await openDeleteSheet(page);
+    await sheet.locator(".account-delete-confirm").click();
+    await sheet.locator(".account-delete-send").click();
+    await sheet.locator(".gap-sheet-error").waitFor();
+    assert.match(await sheet.locator(".gap-sheet-error").innerText(), /لم يكتمل الحذف/);
+    assert.equal(mock.executions.length, 1);
+    assert.equal(mock.all("UserPreference").length, 1, "nothing was deleted");
+    assert.equal(posts.filter((post) => post.entity === "Feedback").length, 0, "a failure sends no request");
+    assert.equal(await sheet.locator(".account-delete-send").isDisabled(), false, "can try again");
+    await context.close();
+  }
+
+  // 2c. Not deployed yet (Appwrite answers 404): one request instead.
   {
     const { context, page, posts } = await open();
     await page.locator(".demo-carry-sheet").waitFor();
@@ -178,7 +225,7 @@ try {
     assert.equal(await page.locator(".demo-carry-sheet").count(), 0);
     await context.close();
   }
-  console.log("PASS launchBatch1: the demo's own work is offered once and carried exactly (not the samples, not yesterday, the block re-linked), declining creates nothing, a retry after a failure does not double; «احذف حسابي» sends one request only after «أفهم», and not in the demo");
+  console.log("PASS launchBatch1: the demo's own work is offered once and carried exactly (not the samples, not yesterday, the block re-linked), declining creates nothing, a retry after a failure does not double; «احذف حسابي» only after «أفهم»: deleted at once with the function (device signed out), nothing on failure, one request while it is not deployed; not in the demo");
 } finally {
   await browser.close();
 }

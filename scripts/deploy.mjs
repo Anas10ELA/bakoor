@@ -11,7 +11,7 @@
 // It deploys only with --yes, which is given only after the owner approves
 // that release (CLAUDE.md). --dry-run does 1–4 and stops. (Base44 was
 // dropped on 2026-12-13: docs/website-move-plan.md.)
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -39,6 +39,17 @@ const appwrite = (commandArgs, options = {}) => {
   const result = spawnSync(`appwrite ${commandArgs.join(" ")}`, { cwd: root, stdio: options.capture ? "pipe" : "inherit", encoding: "utf8", shell: true });
   if (result.status !== 0) fail(options.failure || `appwrite ${commandArgs.join(" ")} failed`);
 };
+
+// The account-deletion section (public/privacy.html#delete, Google Play's
+// "Delete account URL") needs the public contact email (in place since
+// 2026-12-23). A page that has CONTACT_PLACEHOLDER again never goes live.
+const CONTACT_PLACEHOLDER = "BAKOOR_CONTACT_EMAIL";
+const unfilled = readdirSync(path.join(root, "public")).filter((name) => name.endsWith(".html") && readFileSync(path.join(root, "public", name), "utf8").includes(CONTACT_PLACEHOLDER));
+if (unfilled.length) {
+  const message = `replace ${CONTACT_PLACEHOLDER} with the public contact email in public/${unfilled.join(", public/")}`;
+  if (dryRun) console.warn(`deploy: before a real release, ${message}`);
+  else fail(message);
+}
 
 const dirty = run("git", ["status", "--porcelain"], { capture: true });
 if (dirty) fail(`commit first; uncommitted:\n${dirty}`);

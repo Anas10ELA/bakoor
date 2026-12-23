@@ -81,19 +81,19 @@ test("the app offers it after sign-in, never in the demo, and carries habits, th
   assert.match(app, /findInAccount\(type, payload, dataRef\.current\) \|\| await addRecord\(type, payload\)/, "a retry never doubles");
 });
 
-test("«احذف حسابي»: an account only, behind «أفهم أن الحذف نهائي», one request to the operator", async () => {
+test("«احذف حسابي»: an account only, behind «أفهم أن الحذف نهائي»; the function deletes, the request is the fallback", async () => {
   const settings = read("src/components/SettingsView.jsx");
   assert.match(settings, /\{!isDemo && onSendFeedback && <button type="button" className="settings-link settings-delete-account"/);
   const sheet = read("src/components/AccountDeleteSheet.jsx");
   assert.match(sheet, /disabled=\{!understood \|\| sending\}/);
   assert.match(sheet, /screen: ACCOUNT_DELETE_SCREEN/);
-  assert.doesNotMatch(sheet, /\.delete\(|entities\./, "nothing is deleted from the app itself");
+  assert.doesNotMatch(sheet, /\.delete\(|entities\./, "the sheet deletes nothing itself: the function does (tests/deleteAccountFunction.test.mjs)");
   const i18n = read("src/lib/i18n.js");
   for (const name of ["demoCarryTitle", "demoCarryLead", "demoCarryAccept", "demoCarryDecline", "demoCarryError", "demoCarryOffline", "deleteOpen", "deleteBody", "deleteUnderstood", "deleteSend", "deleteSentBody", "deleteRequestMessage"]) assert.equal((i18n.match(new RegExp(`\\b${name}:`, "g")) || []).length, 2, name);
   assert.equal((i18n.match(/\blistComma:/g) || []).length, 2, "no duplicate key");
   const page = read("public/privacy.html");
   assert.match(page, /من «حسابي» ثم «احذف حسابي»/);
   assert.match(page, /Account → "Delete my account"/);
-  assert.match(page, /آخر تحديث: 13 ديسمبر 2026/);
-  assert.match(page, /Last updated: 13 December 2026/);
+  assert.match(page, /آخر تحديث: 23 ديسمبر 2026/);
+  assert.match(page, /Last updated: 23 December 2026/);
 });

@@ -21,7 +21,7 @@ import { alarmSupported, fajrAlarmSetting, nextFajrAlarmText, saveFajrAlarmSetti
 import { liveSetting, liveSupported, saveLiveSetting } from "./live";
 import { openQuietAccess, quietAccess, quietSetting, quietSupported, saveQuietSetting } from "./focusQuiet";
 import { askCalendarAccess, calendarAccess, calendarSetting, calendarSupported, openPhoneSettings, saveCalendarSetting } from "./phoneCalendar";
-import { clearRejected, exportAccount, habitWeek, savePreference, sendFeedback, syncNow, syncStatus, useSyncStatus } from "./backend";
+import { clearRejected, deleteAccount, exportAccount, habitWeek, savePreference, sendFeedback, syncNow, syncStatus, useSyncStatus } from "./backend";
 import { saveJson } from "./exportFile";
 import { askDeviceLocation } from "./location";
 import { DeleteAccountSheet, FeedbackSheet } from "./SupportSheets";
@@ -554,7 +554,7 @@ export default function AccountScreen({ user, preference, timings = null, today,
         </Sheet>
       )}
       {support === "note" && <FeedbackSheet isDemo={Boolean(user.demo)} onSend={(record) => sendFeedback(user, record)} onCreateAccount={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
-      {support === "delete" && <DeleteAccountSheet onSend={(record) => sendFeedback(user, record)} onExport={async () => (await runExport()).text} onSignOut={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
+      {support === "delete" && <DeleteAccountSheet onDelete={() => deleteAccount(user)} onSend={(record) => sendFeedback(user, record)} onExport={async () => (await runExport()).text} onSignOut={() => { setSupport(null); onSignOut(); }} onClose={() => setSupport(null)} />}
       {profileOpen && <ProfileSheet name={shownName === t(lang(), "profileGuest") ? "" : shownName} avatarKey={preference?.avatar_key} onSave={saveProfile} onClose={() => setProfileOpen(false)} />}
       {sheet === "offsets" && <OffsetsSheet offsets={rules.offsets} onSave={(offsets) => saveRules({ ...rules, offsets })} onClose={() => setSheet(null)} />}
     </View>

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { prayerFixture } from "./prayerFixture.mjs";
+import { mockAppwrite } from "./appwriteMock.mjs";
 
 // «زيد» (2026-11-27): a coach that builds one habit by talking and books it
 // after a yes. Demo: fixed questions, no AI. Signed in: each answer is one
-// Base44 InvokeLLM call (mocked here); the app — not the model — books.
+// AI call; on Appwrite there is none yet, so the signed-in part checks the
+// clear refusal. The app — not the model — books.
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const browser = await chromium.launch({ headless: true, channel: process.env.BROWSER_CHANNEL || "msedge" });
@@ -93,33 +95,20 @@ try {
     await context.close();
   }
 
-  // 2. Signed in: answers come from InvokeLLM; only the person's yes books.
+  // 2. Signed in: the website runs on Appwrite now (Base44, and its InvokeLLM,
+  // were dropped on 2026-12-13), and Zaid has no AI there yet
+  // (accountClient.js: ZAID_UNAVAILABLE). Even with the preview switched on,
+  // a message gets a clear error, nothing is booked, and nothing is sent
+  // anywhere but the account's own Appwrite calls.
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, timezoneId: "Africa/Cairo", locale: "ar" });
-  const prompts = [];
-  const created = [];
-  const answers = [
-    { reply: "جميل! ما رأيك بعد العصر مباشرة؟ عندك أكثر من ساعتين قبل المغرب.", chips: ["بعد العصر", "بعد المغرب"], stage: "cue", draft: { title: "المشي 10 دقائق", category: "health", amount: 10, unit: "دقيقة", duration_minutes: 10 } },
-    "garbage",
-    { reply: "اتفقنا: المشي 10 دقائق بعد العصر، وأقله لبس الحذاء. أحجزها في يومك؟", chips: ["نعم، احجزها", "عدّل الوقت"], stage: "done", draft: { preferred_anchor: "after_asr", minimum_duration_minutes: 5, prep_step: "الحذاء عند الباب", identity: "أنت شخص يتحرك كل يوم", reward_note: "كوب شاي" } },
-  ];
-  await context.route("https://base44.app/**", async (route) => {
-    const request = route.request();
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204 });
+  const cloud = await mockAppwrite(context, {
+    user: { id: "zaid-user", email: "zaid-test@example.invalid", full_name: "Zaid Tester", created_date: "2026-10-01T08:00:00Z" },
+    records: { UserPreference: [preference] },
+  });
+  const outside = [];
+  context.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname.endsWith("/User/me")) return route.fulfill({ json: { id: "zaid-user", email: "zaid-test@example.invalid", full_name: "Zaid Tester", created_date: "2026-10-01T08:00:00Z" } });
-    if (url.pathname.includes("/integration-endpoints/Core/InvokeLLM")) {
-      const body = request.postDataJSON();
-      prompts.push(body);
-      const answer = answers.shift();
-      return answer === "garbage" ? route.fulfill({ json: { nonsense: true } }) : route.fulfill({ json: answer });
-    }
-    if (url.pathname.endsWith("/entities/Habit") && request.method() === "POST") {
-      const body = request.postDataJSON();
-      created.push(body);
-      return route.fulfill({ json: { id: `habit-${created.length}`, ...body } });
-    }
-    if (request.method() !== "GET") return route.fulfill({ json: {} });
-    return route.fulfill({ json: url.pathname.endsWith("/UserPreference") ? [preference] : [] });
+    if (!["127.0.0.1", "localhost", "fra.cloud.appwrite.io", "api.aladhan.com"].includes(url.hostname)) outside.push(url.hostname);
   });
   await context.route("https://api.aladhan.com/**", (route) => route.fulfill({ json: prayerFixture(route.request().url()) }));
   await context.addInitScript(() => {
@@ -128,7 +117,6 @@ try {
     localStorage.setItem("bakoor-zaid-preview", "1");
     localStorage.setItem("bakoor-language", "ar");
     localStorage.setItem("bakoor-theme", "day");
-    localStorage.setItem("base44_access_token", "fake-local-test-token");
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
@@ -141,32 +129,13 @@ try {
   await page.locator(".zaid-entry").click();
   await page.locator(".zaid-input input").fill("أريد المشي 10 دقائق يومياً");
   await page.locator(".zaid-input button").click();
-  await page.waitForFunction(() => document.querySelectorAll(".zaid-bubble.from-zaid:not(.is-typing)").length === 2);
-  assert.equal(prompts.length, 1);
-  assert.equal(prompts[0].model, "gemini_3_flash");
-  assert.ok(prompts[0].response_json_schema?.properties?.reply, "structured answer requested");
-  assert.match(prompts[0].prompt, /أريد المشي 10 دقائق يومياً/);
-  assert.match(prompts[0].prompt, /after_asr/, "prayer windows are in the context");
-  assert.doesNotMatch(prompts[0].prompt, /zaid-test@example\.invalid|Zaid Tester/, "no e-mail or account name goes to the AI");
-  // An unreadable answer: an error with «أعد المحاولة», nothing booked.
-  await page.locator(".zaid-chips button").first().click();
   await page.locator(".zaid-sheet .gap-sheet-error").waitFor();
-  assert.equal(created.length, 0);
-  await page.locator(".zaid-sheet .gap-sheet-error button").click();
-  await page.locator(".zaid-habit").waitFor();
-  assert.equal(created.length, 0, "the model saying «done» books nothing");
-  assert.equal(await page.locator(".zaid-bubble.from-me").count(), 2, "retry does not repeat the message");
-  await page.locator(".zaid-book").click();
-  await page.locator(".zaid-habit.is-booked").waitFor();
-  assert.equal(created.length, 1);
-  assert.equal(created[0].preferred_anchor, "after_asr");
-  assert.equal(created[0].title, "المشي 10 دقائق");
-  assert.equal(created[0].identity, "أنت شخص يتحرك كل يوم");
-  assert.equal(prompts.length, 3, "booking itself needs no AI call");
+  assert.equal(cloud.created("Habit").length, 0, "nothing booked");
+  assert.deepEqual(outside, [], "no AI service or other site is called");
   await noOverflow(page, "zaid-signed-in");
   assert.deepEqual(errors, []);
   await context.close();
-  console.log("PASS zaid: demo walks and books without AI (ar, en), undo and typed yes; signed-in answers via InvokeLLM with prayer context and no e-mail, bad answer retried, only the person's yes books");
+  console.log("PASS zaid: demo walks and books without AI (ar, en), undo and typed yes; signed in on Appwrite, Zaid has no AI yet: a clear error, nothing booked, nothing sent elsewhere");
 } finally {
   await browser.close();
 }

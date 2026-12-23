@@ -32,5 +32,6 @@ Notes:
 - Expo (SDK 58) with Prebuild (CNG): `android/` and `ios/` are generated, git-ignored, never edited by hand; native settings go in `app.json` / config plugins.
 - Packages in `mobile/` use **npm** and `npx expo install <pkg>` (its own `package-lock.json`); the website's root stays pnpm. Add a package only if the plan's size list (§3.2) allows it.
 - Shared logic is `../src/lib`, imported as `@/lib/...` (`mobile/jsconfig.json`, `mobile/metro.config.js`); keep it free of browser APIs and covered by `tests/*.test.mjs`.
-- Checks: `npx expo-doctor`, and `npx expo export --platform android` (bundles without a device). No Java/Android SDK on this machine: builds go through EAS (the owner's Expo account).
+- Checks: `npx expo-doctor`, and `npx expo export --platform android` (bundles without a device). Store builds go through EAS (the owner's Expo account). Since 2026-12-22 this machine also has Java 17, the Android SDK and an emulator (`bakoor35`) in `%USERPROFILE%\Android`, for local test builds and the Maestro flows (see `mobile/.maestro/README.md`).
+- Screen tests: Maestro flows in `mobile/.maestro` (demo only; how to run in its README). They find controls by `testID`; keep those ids when editing a screen (`tests/maestroFlows.test.mjs` checks them).
 - Backend for the app: Appwrite (decided 2026-12-04). Prayer times: a month at a time in MMKV (`src/lib/prayerMonth.js`, `mobile/src/prayerTimes.js`).

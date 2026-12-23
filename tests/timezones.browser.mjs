@@ -1,6 +1,6 @@
 // International time in the real UI (2026-11-18): a device on London time
 // planning for Makkah, and a high-latitude summer day in Oslo. Prayer data is
-// mocked; nothing is written to Base44 (demo mode, local storage only).
+// mocked; nothing is written to Appwrite (demo mode, local storage only).
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";

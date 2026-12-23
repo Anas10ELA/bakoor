@@ -43,3 +43,13 @@ export function clearAccountDevice(storage, userId, session = null) {
   SESSION_KEYS.forEach((key) => { try { session?.removeItem(key); } catch { /* left as is */ } });
   return keys.length;
 }
+
+// A deleted account («احذف حسابي الآن», accountDeletion.js): everything
+// signing out removes, and also what signing out keeps for the next sign-in
+// with that account (the demo carry-over answer), since there is none.
+export function clearDeletedAccountDevice(storage, userId, session = null) {
+  const extra = userId ? [`bakoor-demo-carry-v1:${userId}`] : [];
+  const present = new Set(keysOf(storage));
+  extra.filter((key) => present.has(key)).forEach((key) => { try { storage.removeItem(key); } catch { /* left as is */ } });
+  return clearAccountDevice(storage, userId, session) + extra.filter((key) => present.has(key)).length;
+}
